@@ -5,6 +5,7 @@ import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.OutgoingAttachment
 import com.example.mail.core.model.OutgoingMessage
 import com.icegreen.greenmail.util.GreenMail
+import com.icegreen.greenmail.util.ServerSetup
 import com.icegreen.greenmail.util.ServerSetupTest
 import jakarta.mail.AuthenticationFailedException
 import jakarta.mail.Flags
@@ -30,12 +31,13 @@ class ImapClientTest {
 
     @Before
     fun setUp() {
-        greenMail = GreenMail(ServerSetupTest.SMTP_IMAP).apply { start() }
+        // Free ports picked at start: Gradle runs the debug and release unit tests at the same time.
+        greenMail = GreenMail(ServerSetup.dynamicPort(ServerSetupTest.SMTP_IMAP)).apply { start() }
         greenMail.setUser(me, me, "secret")
         greenMail.setUser("bob@local.test", "bob@local.test", "bobpw")
         config = ImapConfig(
-            imapHost = "127.0.0.1", imapPort = ServerSetupTest.IMAP.port, imapSecurity = Security.NONE,
-            smtpHost = "127.0.0.1", smtpPort = ServerSetupTest.SMTP.port, smtpSecurity = Security.NONE,
+            imapHost = "127.0.0.1", imapPort = greenMail.imap.port, imapSecurity = Security.NONE,
+            smtpHost = "127.0.0.1", smtpPort = greenMail.smtp.port, smtpSecurity = Security.NONE,
             username = me,
         )
         client().use { c -> c.ensureFolder("Sent"); c.ensureFolder("Trash") }
