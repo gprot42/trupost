@@ -1,0 +1,241 @@
+package com.example.mail.core.data
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.example.mail.core.common.MailLog
+import com.example.mail.core.database.dao.AccountDao
+import com.example.mail.core.database.dao.MessageDao
+import com.example.mail.core.database.dao.PendingOpDao
+import com.example.mail.core.database.entity.MessageEntity
+import com.example.mail.core.database.entity.PendingOpEntity
+import com.example.mail.core.database.entity.toModel
+import com.example.mail.core.model.MessageId
+import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.model.ThreadId
+import com.example.mail.core.sync.PendingOp
+import com.example.mail.core.sync.PermanentFailureException
+import com.example.mail.core.sync.ReauthRequiredException
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class UndoKind { ARCHIVED, DELETED, SNOOZED, MUTED, BLOCKED }
+
+/** The most recent reversible action, shown as an "Undo" snackbar on whatever screen is visible. */
+data class UndoableAction(val id: Long, val kind: UndoKind, val threadCount: Int, val undo: suspend () -> Unit)
+
+@Singleton
+class UndoCenter @Inject constructor() {
+    private val ids = AtomicLong()
+    private val _current = MutableStateFlow<UndoableAction?>(null)
+    val current: StateFlow<UndoableAction?> = _current.asStateFlow()
+
+    fun post(kind: UndoKind, threadCount: Int, undo: suspend () -> Unit) {
+        _current.value = UndoableAction(ids.incrementAndGet(), kind, threadCount, undo)
+    }
+
+    fun dismiss(id: Long) {
+        if (_current.value?.id == id) _current.value = null
+    }
+}
+
+/**
+ * User actions on mail. Each one changes the local database immediately (so the UI responds at once)
+ * and queues the same change for the server. [OpsRunner] pushes the queue in order.
+ */
+@Singleton
+class MailActions @Inject constructor(
+    private val messageDao: MessageDao,
+    private val pendingOpDao: PendingOpDao,
+    private val ops: OpsScheduler,
+    private val undo: UndoCenter,
+) {
+    suspend fun archive(threadIds: List<ThreadId>) {
+        val messages = messagesOf(threadIds)
+        val inInbox = messageDao.idsWithLabel(messages.map { it.id }, SystemLabels.INBOX).toSet()
+        val affected = messages.filter { it.id in inInbox }
+        change(affected, remove = setOf(SystemLabels.INBOX))
+        undo.post(UndoKind.ARCHIVED, threadIds.size) { change(affected, add = setOf(SystemLabels.INBOX)) }
+    }
+
+    suspend fun trash(threadIds: List<ThreadId>) {
+        val messages = messagesOf(threadIds)
+        trashMessages(messages)
+        undo.post(UndoKind.DELETED, threadIds.size) { untrashMessages(messages) }
+    }
+
+    suspend fun setRead(threadIds: List<ThreadId>, read: Boolean) {
+        val messages = messagesOf(threadIds).filter { it.isRead != read }
+        if (read) change(messages, remove = setOf(SystemLabels.UNREAD)) else change(messages, add = setOf(SystemLabels.UNREAD))
+    }
+
+    /** Marks only the newest message unread, like other clients: the thread shows as unread again. */
+    suspend fun markThreadUnread(threadId: ThreadId) {
+        val latest = messagesOf(listOf(threadId)).maxByOrNull { it.receivedAtMillis } ?: return
+        change(listOf(latest), add = setOf(SystemLabels.UNREAD))
+    }
+
+    suspend fun setStarred(messageId: MessageId, starred: Boolean) {
+        val message = messageDao.get(messageId.value) ?: return
+        if (starred) change(listOf(message), add = setOf(SystemLabels.STARRED)) else change(listOf(message), remove = setOf(SystemLabels.STARRED))
+    }
+
+    // --- Building blocks for rules (snooze, mute, block): no undo snackbar of their own. ---
+
+    /** Removes INBOX from these threads; returns the messages that had it, so the change can be reverted. */
+    suspend fun archiveQuietly(threadIds: List<ThreadId>): List<MessageEntity> {
+        val messages = messagesOf(threadIds)
+        val inInbox = messageDao.idsWithLabel(messages.map { it.id }, SystemLabels.INBOX).toSet()
+        val affected = messages.filter { it.id in inInbox }
+        change(affected, remove = setOf(SystemLabels.INBOX))
+        return affected
+    }
+
+    suspend fun restoreToInbox(messages: List<MessageEntity>) = change(messages, add = setOf(SystemLabels.INBOX))
+
+    suspend fun restoreThreadsToInbox(threadIds: List<ThreadId>) {
+        // Inbound messages only: your own sent replies never had INBOX.
+        val messages = messagesOf(threadIds).filter { m -> messageDao.idsWithLabel(listOf(m.id), SystemLabels.SENT).isEmpty() }
+        change(messages, add = setOf(SystemLabels.INBOX))
+    }
+
+    suspend fun trashMessagesQuietly(messages: List<MessageEntity>) = trashMessages(messages)
+
+    suspend fun untrashMessagesQuietly(messages: List<MessageEntity>) = untrashMessages(messages)
+
+    private suspend fun messagesOf(threadIds: List<ThreadId>) =
+        threadIds.map { it.value }.chunked(SQL_CHUNK).flatMap { messageDao.messagesInThreads(it) }
+
+    private suspend fun change(messages: List<MessageEntity>, add: Set<String> = emptySet(), remove: Set<String> = emptySet()) {
+        enqueue(messages, KIND_MODIFY, add, remove) { ids -> messageDao.applyLabelChange(ids, add, remove) }
+    }
+
+    private suspend fun trashMessages(messages: List<MessageEntity>) =
+        enqueue(messages, KIND_TRASH) { ids -> messageDao.applyLabelChange(ids, add = setOf(SystemLabels.TRASH), remove = emptySet()) }
+
+    private suspend fun untrashMessages(messages: List<MessageEntity>) =
+        enqueue(messages, KIND_UNTRASH) { ids -> messageDao.applyLabelChange(ids, add = emptySet(), remove = setOf(SystemLabels.TRASH)) }
+
+    private suspend fun enqueue(
+        messages: List<MessageEntity>,
+        kind: String,
+        add: Set<String> = emptySet(),
+        remove: Set<String> = emptySet(),
+        applyLocally: suspend (List<String>) -> Unit,
+    ) {
+        if (messages.isEmpty()) return
+        val now = System.currentTimeMillis()
+        messages.groupBy { it.accountId }.forEach { (accountId, group) ->
+            group.map { it.id }.chunked(SQL_CHUNK).forEach { ids ->
+                applyLocally(ids)
+                pendingOpDao.enqueue(
+                    PendingOpEntity(
+                        accountId = accountId,
+                        kind = kind,
+                        addLabels = add.joinToString(","),
+                        removeLabels = remove.joinToString(","),
+                        createdAtMillis = now,
+                    ),
+                    ids,
+                )
+            }
+        }
+        ops.schedule()
+    }
+
+    companion object {
+        const val KIND_MODIFY = "MODIFY"
+        const val KIND_TRASH = "TRASH"
+        const val KIND_UNTRASH = "UNTRASH"
+        private const val SQL_CHUNK = 200
+    }
+}
+
+/** Pushes queued operations to the server, oldest first, stopping at the first transient failure. */
+class OpsRunner @Inject constructor(
+    private val pendingOpDao: PendingOpDao,
+    private val accountDao: AccountDao,
+    private val engines: EngineRegistry,
+) {
+    /** @return true if something should be retried later. */
+    suspend fun drainAll(): Boolean = pendingOpDao.accountsWithOps().map { drain(it) }.any { it }
+
+    suspend fun drain(accountId: String): Boolean {
+        val account = accountDao.get(accountId)?.toModel()
+        if (account == null) {
+            pendingOpDao.forAccount(accountId).forEach { pendingOpDao.delete(it.id) } // account removed
+            return false
+        }
+        if (account.needsReauth) return false
+        val engine = engines.forAccount(account)
+        for (op in pendingOpDao.forAccount(accountId)) {
+            val ids = pendingOpDao.messageIds(op.id).map(::MessageId)
+            val model = when (op.kind) {
+                MailActions.KIND_TRASH -> PendingOp.Trash(ids)
+                MailActions.KIND_UNTRASH -> PendingOp.Untrash(ids)
+                else -> PendingOp.Modify(ids, op.addLabels.toLabelSet(), op.removeLabels.toLabelSet())
+            }
+            try {
+                engine.apply(account, model)
+                pendingOpDao.delete(op.id)
+            } catch (e: PermanentFailureException) {
+                MailLog.w(TAG, "dropping op ${op.kind}", e)
+                pendingOpDao.delete(op.id)
+            } catch (e: ReauthRequiredException) {
+                accountDao.setNeedsReauth(accountId, true)
+                return false
+            } catch (e: Exception) {
+                // Keep order: later ops may depend on this one (e.g. archive then undo).
+                MailLog.w(TAG, "op failed, will retry", e)
+                pendingOpDao.incrementAttempts(op.id)
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun String.toLabelSet() = split(',').filter { it.isNotBlank() }.toSet()
+
+    private companion object {
+        const val TAG = "OpsRunner"
+    }
+}
+
+@Singleton
+class OpsScheduler @Inject constructor(@ApplicationContext context: Context) {
+    private val workManager = WorkManager.getInstance(context).also {
+        // Earlier builds queued this with a network constraint that can wait forever; retire it.
+        it.cancelUniqueWork("pending-ops")
+    }
+
+    fun schedule() {
+        // No network constraint (see SyncScheduler.syncNow): try now, back off on failure.
+        val request = OneTimeWorkRequestBuilder<OpsWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
+            .build()
+        // APPEND_OR_REPLACE: ops queued while a drain is running get their own run after it.
+        workManager.enqueueUniqueWork("pending-ops-v2", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+}
+
+@HiltWorker
+class OpsWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val runner: OpsRunner,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = if (runner.drainAll()) Result.retry() else Result.success()
+}

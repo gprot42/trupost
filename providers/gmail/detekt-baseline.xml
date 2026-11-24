@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:GmailMimeParser.kt$GmailMimeParser$fun parse(payload: MessagePart): ParsedBody</ID>
+    <ID>ThrowsCount:GmailAuthorizer.kt$GmailAuthorizer$suspend fun accessToken(account: Account): String</ID>
+  </CurrentIssues>
+</SmellBaseline>

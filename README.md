@@ -1,0 +1,91 @@
+# Mail (working title)
+
+A privacy-first Android email client. It keeps your mail on your phone: the app talks straight to your mail provider, no server of ours sits in between, and we never see your email.
+
+See [PLAN.md](PLAN.md) for the roadmap and architecture.
+
+## Inspired by Edison, not a clone
+
+Edison Mail showed that a free email app can sort your mail for you, with packages, travel and receipts surfaced automatically and one-tap unsubscribe. We liked that idea and asked what it would look like **without anyone else reading your mail**.
+
+This project is not a copy of Edison:
+- **Its own name, branding, design and code.** It uses none of Edison's code, artwork, icons, layouts or wording.
+- **Its own feature set.** Some features overlap, because any modern email app has a unified inbox, snooze and undo send. The features below are what make this app different. Items marked *planned* are on the roadmap and not built yet.
+
+| Feature | What it does |
+|---|---|
+| **On-device everything** | Sorting, search and extraction run on the phone. There is no account with us and nothing to opt out of. |
+| **Privacy report on every message** *(built)* | A small shield on each email shows how many trackers were blocked, whether the sender passed authentication (SPF/DKIM/DMARC), and any suspicious links. |
+| **Today strip** *(built)* | Packages arriving, flights, bills due and events show as cards at the top of the inbox, instead of in a separate tab. |
+| **Sender screener** *(built)* | First-time senders wait in a screener until you allow them. Blocked senders never reach the inbox. |
+| **"Why is this here?"** *(built)* | Every automatic category or importance decision can be explained and corrected in one tap. |
+| **Undo for everything** *(built)* | Archive, delete and send can all be undone. Sending waits 5–30 seconds (you choose) before anything leaves your phone. |
+| **Suggested replies that stay on the phone** *(built, optional)* | Short replies under conversations with people, worked out on the device. Off by default and clearly labelled, because the ML Kit library it uses checks in with Google. |
+| **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. |
+| **Remote images off by default** *(built)* | Email HTML is sanitised and shown with scripts and network access disabled. You choose when to load images. |
+
+## Design direction
+
+The goal is a calmer, clearer interface than other email apps, not a reskin of one:
+
+1. **Content first.** Typography and spacing do the work, so there's no avatar clutter by default. The sender, subject and first line are readable at a glance, and the unread state is obvious without colour alone.
+2. **One-handed.** Search, compose and account switching sit at the bottom of the screen within thumb reach.
+3. **Smart features in context.** Assistant cards, unsubscribe and the privacy shield appear where you're already looking, not behind extra tabs.
+4. **Honest and quiet.** No dark patterns, no upsell banners, no badge spam. Every automatic action can be undone.
+5. **Accessible by default.** It works with TalkBack, supports 200% font scaling, meets WCAG AA contrast, and every swipe action has a visible label and an undo.
+6. **A distinct identity.** It has its own palette, type scale, icon and motion. It never borrows Edison's colours, logo or screen layouts.
+
+The current screens are functional Material 3 placeholders. A dedicated design pass replaces them before the inbox-management features land (see the plan).
+
+## Why build another email app? What Edison does with your data
+
+Edison Mail is a popular free email app with features similar to the ones this project wants. Its business model works differently, though. The summary below comes from Edison's own [privacy policy](https://www.edisonmail.com/privacy) (last revised 23 September 2026), mostly paraphrased. Policies change, so read the current version yourself before relying on this. This is not legal advice.
+
+### Edison processes your mail, not just your phone
+- When you connect an account, the policy says you authorize Edison to access and process the email in it. Edison also collects the content you receive.
+- The policy says the mobile app connects directly to your mail provider. It does **not** say whether push notifications, the Assistant or cross-device sync run through Edison's servers. It also does not say whether your login tokens are stored on those servers.
+- It mentions outside service providers for hosting and data storage. Data is encrypted in transit and at rest, and may be kept for as long as your account is active.
+
+### It extracts purchase data from your email and sells it
+- Edison scans your mail to find commercial messages: purchases, receipts, bills, subscriptions, boarding passes and package shipments.
+- Information from those emails is de-identified and used for analytics and research. It is provided to Edison's affiliates, including the research firm **YipitData**, and sold to business subscribers.
+- The policy says Edison doesn't try to re-identify the data it sells to business subscribers.
+
+### What you can opt out of, and what you can't
+- The **Manage Privacy** page in the app's settings lets you ask Edison to stop providing your information to business subscribers.
+- That opt-out only stops the data from being passed on. The policy does not offer a way to stop the scanning itself. Opting out also doesn't remove information already included in the de-identified data.
+- Residents of the EU, UK and Switzerland have extra rights to object to this processing.
+- The policy describes no "local only" or on-device mode.
+
+### Gmail-specific terms
+- Edison's Gmail section says it won't transfer Gmail data to others unless that is needed to provide or improve its features. These restrictions don't apply to accounts connected with an app password. The policy doesn't explain how this fits with the purchase-data sharing described above.
+
+### Past incident
+- In May 2020, a server-side bug briefly let some Edison iOS users see and send mail from other people's accounts ([MacRumors report](https://forums.macrumors.com/threads/edison-mail-sync-bug-allowing-access-to-other-users-email-accounts-updated.2236378/post-28475843)). Edison fixed it within a day. It shows the risk of any design where a company's servers can read your mail.
+
+### How this app is different
+
+| | Edison Mail | This app |
+|---|---|---|
+| Who reads your email | The app, plus Edison's processing for features and commercial data | Only the app on your phone |
+| Purchase or receipt data sold | Yes (de-identified), with an opt-out from sharing only | Never: there is no server to send it to |
+| Assistant categories (packages, travel, receipts) | Processed by Edison | Computed on your device |
+| Login tokens | Storage location not stated | Gmail: held by Google Play services. Other accounts: encrypted on your device with a key kept in the phone's secure hardware. |
+| Backups | n/a | Mail and tokens are excluded from Android cloud backup |
+
+## Building
+
+Requires the Android SDK and JDK 17–21. Android Studio's bundled JDK works:
+
+```bash
+JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug test lintDebug
+```
+
+To sign in with Gmail in a debug build, set up an OAuth client first: see [docs/gmail-setup.md](docs/gmail-setup.md).
+
+Performance: `./gradlew :app:generateReleaseBaselineProfile` regenerates the baseline profile on a connected
+device or emulator, and `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` measures start-up
+and scrolling with and without it.
+
+Releasing: [docs/release-checklist.md](docs/release-checklist.md) (signing, Google and Microsoft verification,
+Play Console), [docs/privacy-policy.md](docs/privacy-policy.md) and [docs/store-listing.md](docs/store-listing.md).

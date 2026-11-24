@@ -1,0 +1,25 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>Filename:Unsubscribe.kt$com.example.mail.core.data.Unsubscribe.kt</ID>
+    <ID>LongParameterList:Notifier.kt$NotifyFilter$( candidates: List&lt;MessageEntity&gt;, mode: NotifyMode, screenerEnabled: Boolean, allowed: Set&lt;String&gt;, vips: Set&lt;String&gt;, blocked: Set&lt;String&gt;, muted: Set&lt;String&gt;, ownAddresses: Set&lt;String&gt;, )</ID>
+    <ID>LoopWithTooManyJumpStatements:AssistantRepository.kt$AssistantRepository$while</ID>
+    <ID>LoopWithTooManyJumpStatements:MailRepository.kt$MailRepository$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Notifier.kt$Notifier$for</ID>
+    <ID>MaxLineLength:Notifier.kt$Notifier$(Build.VERSION.SDK_INT &lt; 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)</ID>
+    <ID>MaxLineLength:Outbox.kt$DraftRepository$draftDao.insertAttachment(DraftAttachmentEntity(draftId = draftId, filename = filename, mimeType = mime, path = file.absolutePath, sizeBytes = file.length()))</ID>
+    <ID>MaximumLineLength:Notifier.kt$Notifier$ </ID>
+    <ID>MaximumLineLength:Outbox.kt$DraftRepository$ </ID>
+    <ID>PropertyWrapping:AssistantRepository.kt$AssistantRepository$val input = AssistantInput(m.subject, m.fromAddress, m.fromName, Instant.ofEpochMilli(m.receivedAtMillis), row.html, row.plainText)</ID>
+    <ID>ReturnCount:MailActions.kt$OpsRunner$suspend fun drain(accountId: String): Boolean</ID>
+    <ID>ReturnCount:Outbox.kt$SendWorker$override suspend fun doWork(): Result</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:AssistantRepository.kt$AssistantRepository.Companion$/** Two weeks ahead: next week's flight matters, next year's doesn't (yet). */</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:Outbox.kt$SendWorker.Companion$/** ~8 minutes of retries (15s, 30s, 1m, 2m, 4m) before showing "Couldn't send". */</ID>
+    <ID>SwallowedException:MailActions.kt$OpsRunner$e: ReauthRequiredException</ID>
+    <ID>SwallowedException:Outbox.kt$SendWorker$e: ReauthRequiredException</ID>
+    <ID>TooGenericExceptionCaught:MailActions.kt$OpsRunner$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Outbox.kt$SendWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Syncer.kt$Syncer$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

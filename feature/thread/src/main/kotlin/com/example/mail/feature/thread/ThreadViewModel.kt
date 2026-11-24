@@ -1,0 +1,217 @@
+package com.example.mail.feature.thread
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mail.core.common.MailLog
+import com.example.mail.core.data.AccountRepository
+import com.example.mail.core.data.AssistantCard
+import com.example.mail.core.data.AssistantRepository
+import com.example.mail.core.data.MessageSecurity
+import com.example.mail.core.data.SecurityRepository
+import com.example.mail.core.data.SettingsRepository
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
+import com.example.mail.core.data.MailActions
+import com.example.mail.core.data.MailRules
+import com.example.mail.core.data.UnsubscribeOptions
+import com.example.mail.core.data.Unsubscriber
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import com.example.mail.core.data.MailRepository
+import com.example.mail.core.model.MessageId
+import com.example.mail.core.model.MessageDetail
+import com.example.mail.core.model.ThreadId
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+data class SenderInfo(
+    val address: String,
+    val name: String,
+    val vip: Boolean,
+    val unsubscribe: UnsubscribeOptions?,
+    val accountId: String,
+)
+
+private val MessageDetail.unsubscribe: UnsubscribeOptions?
+    get() = UnsubscribeOptions.parse(summary.listUnsubscribe, summary.listUnsubscribePost)
+
+sealed interface ThreadEvent {
+    data class OpenFile(val file: File, val mimeType: String) : ThreadEvent
+    data object AttachmentFailed : ThreadEvent
+    /** The thread left the inbox (archived/deleted/marked unread): go back; the inbox offers Undo. */
+    data object Close : ThreadEvent
+    data object Unsubscribed : ThreadEvent
+    data object UnsubscribeFailed : ThreadEvent
+    data class OpenUnsubscribePage(val url: String) : ThreadEvent
+}
+
+@HiltViewModel
+class ThreadViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val mail: MailRepository,
+    private val actions: MailActions,
+    private val rules: MailRules,
+    private val unsubscriber: Unsubscriber,
+    accounts: AccountRepository,
+    private val assistant: AssistantRepository,
+    private val securityRepo: SecurityRepository,
+    private val smartReplies: SmartReplySource,
+    private val settings: SettingsRepository,
+) : ViewModel() {
+
+    private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
+
+    /** Null while loading; empty if the thread was deleted on the server. */
+    val messages: StateFlow<List<MessageDetail>?> = mail.observeThread(threadId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Privacy & security assessment per message ID, for messages whose body is loaded. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val security: StateFlow<Map<String, MessageSecurity>> = messages.filterNotNull()
+        .mapLatest { ms -> ms.filter { it.body != null }.associate { it.summary.id.value to securityRepo.assess(it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val cards: StateFlow<List<AssistantCard>> =
+        assistant.observeThread(threadId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun hideCard(card: AssistantCard) {
+        viewModelScope.launch { assistant.hide(card) }
+    }
+
+    fun cardNotCorrect(card: AssistantCard) {
+        viewModelScope.launch { assistant.notCorrect(card) }
+    }
+
+    val muted: StateFlow<Boolean> = rules.observeMuted(threadId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Short reply suggestions for the newest message, when it's from a person and the setting is on. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val suggestions: StateFlow<List<String>> = combine(messages.filterNotNull(), accounts.accounts, settings.settings) { ms, acc, s ->
+        if (!s.smartReplies) null else SmartReplyInput.turns(ms, acc.map { it.email.lowercase() }.toSet())
+    }.distinctUntilChanged().mapLatest { turns ->
+        if (turns == null) emptyList() else runCatching { smartReplies.suggest(turns) }.getOrDefault(emptyList()).take(3)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The other party: the newest message not sent by one of your own accounts. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val sender: StateFlow<SenderInfo?> = combine(messages.filterNotNull(), accounts.accounts) { ms, acc ->
+        val own = acc.map { it.email.lowercase() }.toSet()
+        val m = ms.lastOrNull { it.summary.from.address.lowercase() !in own } ?: return@combine null
+        m to ms.lastOrNull { it.unsubscribe != null }
+    }.flatMapLatest { pair ->
+        val (m, listMessage) = pair ?: return@flatMapLatest flowOf(null)
+        rules.observeSender(m.summary.from.address).map { s ->
+            SenderInfo(
+                address = m.summary.from.address,
+                name = m.summary.from.displayName,
+                vip = s?.vip == true,
+                unsubscribe = listMessage?.unsubscribe,
+                accountId = m.summary.accountId.value,
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _bodyLoadFailed = MutableStateFlow(false)
+    val bodyLoadFailed: StateFlow<Boolean> = _bodyLoadFailed.asStateFlow()
+
+    private val _events = Channel<ThreadEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    init {
+        loadBodies()
+        // Opening a conversation reads it.
+        viewModelScope.launch { actions.setRead(listOf(threadId), read = true) }
+    }
+
+    fun archive() = closeAfter { actions.archive(listOf(threadId)) }
+
+    fun delete() = closeAfter { actions.trash(listOf(threadId)) }
+
+    fun markUnread() = closeAfter { actions.markThreadUnread(threadId) }
+
+    fun snooze(atMillis: Long) = closeAfter { rules.snooze(threadId, atMillis) }
+
+    fun toggleMute() {
+        viewModelScope.launch {
+            if (muted.value) rules.unmute(threadId) else {
+                rules.mute(threadId)
+                _events.send(ThreadEvent.Close)
+            }
+        }
+    }
+
+    fun blockSender() {
+        val s = sender.value ?: return
+        closeAfter { rules.block(s.address) }
+    }
+
+    fun toggleVip() {
+        val s = sender.value ?: return
+        viewModelScope.launch { rules.setVip(s.address, !s.vip) }
+    }
+
+    fun unsubscribe() {
+        val s = sender.value ?: return
+        val options = s.unsubscribe ?: return
+        viewModelScope.launch {
+            _events.send(
+                when (val outcome = unsubscriber.unsubscribe(s.address, s.accountId, options)) {
+                    Unsubscriber.Outcome.Done -> ThreadEvent.Unsubscribed
+                    is Unsubscriber.Outcome.OpenPage -> ThreadEvent.OpenUnsubscribePage(outcome.url)
+                    Unsubscriber.Outcome.Failed -> ThreadEvent.UnsubscribeFailed
+                },
+            )
+        }
+    }
+
+    fun setStarred(messageId: MessageId, starred: Boolean) {
+        viewModelScope.launch { actions.setStarred(messageId, starred) }
+    }
+
+    private fun closeAfter(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            block()
+            _events.send(ThreadEvent.Close)
+        }
+    }
+
+    fun loadBodies() {
+        _bodyLoadFailed.value = false
+        viewModelScope.launch {
+            runCatching { mail.ensureBodies(threadId) }.onFailure {
+                MailLog.w(TAG, "body load failed", it)
+                _bodyLoadFailed.value = true
+            }
+        }
+    }
+
+    fun openAttachment(attachmentId: String, mimeType: String) {
+        viewModelScope.launch {
+            runCatching { mail.attachmentFile(attachmentId) }
+                .onSuccess { _events.send(ThreadEvent.OpenFile(it, mimeType)) }
+                .onFailure {
+                    MailLog.w(TAG, "attachment failed", it)
+                    _events.send(ThreadEvent.AttachmentFailed)
+                }
+        }
+    }
+
+    companion object {
+        const val ARG_THREAD_ID = "threadId"
+        private const val TAG = "Thread"
+    }
+}

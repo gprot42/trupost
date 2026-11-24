@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:SettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SettingsRoute(onBack: () -&gt; Unit, viewModel: SettingsViewModel = hiltViewModel())</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$ListRow(title = b.address, trailing = { TextButton(onClick = { viewModel.unblock(b.address) }) { Text(stringResource(R.string.settings_unblock)) } })</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$ListRow(title = v.address, trailing = { TextButton(onClick = { viewModel.removeVip(v.address) }) { Text(stringResource(R.string.settings_remove)) } })</ID>
+    <ID>MaximumLineLength:SettingsScreen.kt$ </ID>
+  </CurrentIssues>
+</SmellBaseline>

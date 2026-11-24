@@ -1,0 +1,28 @@
+plugins {
+    alias(libs.plugins.mail.android.library)
+    alias(libs.plugins.mail.hilt)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "com.example.mail.providers.gmail"
+}
+
+dependencies {
+    api(projects.core.sync)
+    implementation(projects.core.common)
+    implementation(projects.core.database)
+    implementation(projects.core.mime)
+
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.jsoup)
+    api(libs.play.services.auth)
+    implementation(libs.kotlinx.coroutines.play.services)
+
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.coroutines.test)
+}

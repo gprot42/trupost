@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:Trackers.kt$Trackers$(w != null &amp;&amp; w &lt;= 2) || (h != null &amp;&amp; h &lt;= 2)</ID>
+    <ID>PropertyWrapping:HtmlSanitizerTest.kt$HtmlSanitizerTest$val out = clean("""&lt;a href="javascript:alert(1)"&gt;a&lt;/a&gt;&lt;a href="data:text/html,x"&gt;b&lt;/a&gt;&lt;a href="https://ok.example"&gt;c&lt;/a&gt;""")</ID>
+    <ID>PropertyWrapping:HtmlSanitizerTest.kt$HtmlSanitizerTest$val out = clean("""&lt;table bgcolor="#fff" cellpadding="4"&gt;&lt;tr&gt;&lt;td style="color:red" colspan="2"&gt;x&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;""")</ID>
+    <ID>PropertyWrapping:Trackers.kt$Trackers$private val HIDDEN_STYLE = Regex("""(?i)(display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(\.0+)?\s*(;|$)|(width|height)\s*:\s*[01]px)""")</ID>
+    <ID>PropertyWrapping:Trackers.kt$Trackers$private val PATH = Regex("""(?i)(/open(ed)?\b|/track(ing)?/|/pixel|/beacon|/wf/open|/e/o/|/o\.(gif|png)|/t\.(gif|png)|/1x1|/spacer\.gif)""")</ID>
+    <ID>ReturnCount:Trackers.kt$Trackers$fun isTracker(img: Element): Boolean</ID>
+  </CurrentIssues>
+</SmellBaseline>

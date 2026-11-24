@@ -1,0 +1,585 @@
+package com.example.mail.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.example.mail.core.database.entity.AccountEntity
+import com.example.mail.core.database.entity.AttachmentEntity
+import com.example.mail.core.database.entity.AttachmentRow
+import com.example.mail.core.database.entity.PersonRow
+import com.example.mail.core.database.entity.DraftAttachmentEntity
+import com.example.mail.core.database.entity.DraftEntity
+import com.example.mail.core.database.entity.DraftWithAttachments
+import com.example.mail.core.database.entity.AssistantItemEntity
+import com.example.mail.core.database.entity.AssistantProcessedEntity
+import com.example.mail.core.database.entity.AssistantSuppressionEntity
+import com.example.mail.core.database.entity.FolderStateEntity
+import com.example.mail.core.database.entity.PendingAnalysis
+import com.example.mail.core.database.entity.SenderEntity
+import com.example.mail.core.database.entity.SnoozeEntity
+import com.example.mail.core.database.entity.SubscriptionRow
+import com.example.mail.core.database.entity.PendingOpEntity
+import com.example.mail.core.database.entity.PendingOpMessageEntity
+import com.example.mail.core.database.entity.MessageBodyEntity
+import com.example.mail.core.database.entity.MessageEntity
+import com.example.mail.core.database.entity.MessageLabelEntity
+import com.example.mail.core.database.entity.MessageWithDetails
+import com.example.mail.core.database.entity.ThreadRow
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AccountDao {
+    @Query("SELECT * FROM accounts ORDER BY email")
+    fun observeAll(): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM accounts ORDER BY email")
+    suspend fun getAll(): List<AccountEntity>
+
+    @Query("SELECT * FROM accounts WHERE id = :id")
+    suspend fun get(id: String): AccountEntity?
+
+    /** Adds a new account; keeps the existing row (and its sync cursor) if it is already there. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(account: AccountEntity)
+
+    @Query("UPDATE accounts SET syncCursor = :cursor, lastSyncAtMillis = :at WHERE id = :id")
+    suspend fun updateCursor(id: String, cursor: String?, at: Long)
+
+    @Query("UPDATE accounts SET needsReauth = :needsReauth WHERE id = :id")
+    suspend fun setNeedsReauth(id: String, needsReauth: Boolean)
+
+    @Query("UPDATE accounts SET serverConfig = :config WHERE id = :id")
+    suspend fun setServerConfig(id: String, config: String?)
+
+    @Query("UPDATE accounts SET signature = :signature WHERE id = :id")
+    suspend fun setSignature(id: String, signature: String)
+
+    @Query("DELETE FROM accounts WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface MessageDao {
+
+    /**
+     * One row per thread that has at least one message with [labelId], newest thread first.
+     * Uses SQLite's bare-column rule: with a single MAX() aggregate, m.* comes from the row holding the max.
+     */
+    /**
+     * One row per thread that has at least one message with [labelId], newest first.
+     * A thread that just came back from snooze sorts by its wake-up time.
+     * [screen]: 0 = everything, 1 = only screened-in threads, 2 = only threads waiting in the screener.
+     * A thread is screened in if any message in it is from an ALLOWED sender or was sent by you.
+     * Uses SQLite's bare-column rule: with a single MAX() aggregate, m.* comes from the row holding the max.
+     */
+    @Query(
+        """
+        SELECT m.*, COUNT(*) AS messageCount,
+               SUM(CASE WHEN m.isRead = 0 THEN 1 ELSE 0 END) AS unreadCount,
+               MAX(m.receivedAtMillis) AS latestAt,
+               (SELECT COALESCE(NULLIF(f.fromName, ''), f.fromAddress) FROM messages f
+                WHERE f.threadId = m.threadId ORDER BY f.receivedAtMillis LIMIT 1) AS firstSender,
+               (SELECT f.fromAddress FROM messages f
+                WHERE f.threadId = m.threadId ORDER BY f.receivedAtMillis LIMIT 1) AS firstSenderAddress,
+               (SELECT s.wokeAtMillis FROM snoozes s WHERE s.threadId = m.threadId AND s.state = 'WOKEN') AS wokeAt
+        FROM messages m
+        WHERE m.threadId IN (
+            SELECT m2.threadId FROM messages m2
+            JOIN message_labels l ON l.messageId = m2.id
+            WHERE l.labelId = :labelId AND (:accountId IS NULL OR m2.accountId = :accountId)
+              AND (:labelId IN ('TRASH', 'SPAM') OR NOT EXISTS (
+                  SELECT 1 FROM message_labels x
+                  WHERE x.messageId = m2.id AND x.labelId IN ('TRASH', 'SPAM')
+              ))
+        )
+        AND (:screen = 0 OR (:screen = 1) = EXISTS (
+            SELECT 1 FROM messages t
+            WHERE t.threadId = m.threadId AND (
+                lower(t.fromAddress) IN (SELECT address FROM senders WHERE decision = 'ALLOWED')
+                OR EXISTS (SELECT 1 FROM message_labels tl WHERE tl.messageId = t.id AND tl.labelId = 'SENT')
+            )
+        ))
+        GROUP BY m.threadId
+        ORDER BY MAX(latestAt, COALESCE(wokeAt, 0)) DESC
+        LIMIT :limit
+        """,
+    )
+    @androidx.room.RewriteQueriesToDropUnusedColumns
+    fun observeThreadsWithLabel(labelId: String, accountId: String? = null, screen: Int = 0, limit: Int = 500): Flow<List<ThreadRow>>
+
+    /** Snoozed conversations (still waiting), soonest first. */
+    @Query(
+        """
+        SELECT m.*, COUNT(*) AS messageCount,
+               SUM(CASE WHEN m.isRead = 0 THEN 1 ELSE 0 END) AS unreadCount,
+               MAX(m.receivedAtMillis) AS latestAt,
+               (SELECT COALESCE(NULLIF(f.fromName, ''), f.fromAddress) FROM messages f
+                WHERE f.threadId = m.threadId ORDER BY f.receivedAtMillis LIMIT 1) AS firstSender,
+               (SELECT f.fromAddress FROM messages f
+                WHERE f.threadId = m.threadId ORDER BY f.receivedAtMillis LIMIT 1) AS firstSenderAddress,
+               s.untilMillis AS snoozedUntil
+        FROM messages m JOIN snoozes s ON s.threadId = m.threadId
+        WHERE s.state = 'PENDING' AND (:accountId IS NULL OR m.accountId = :accountId)
+        GROUP BY m.threadId
+        ORDER BY snoozedUntil
+        """,
+    )
+    @androidx.room.RewriteQueriesToDropUnusedColumns
+    fun observeSnoozed(accountId: String? = null): Flow<List<ThreadRow>>
+
+    @Transaction
+    @Query("SELECT * FROM messages WHERE threadId = :threadId ORDER BY receivedAtMillis")
+    fun observeThread(threadId: String): Flow<List<MessageWithDetails>>
+
+    @Query("SELECT * FROM messages WHERE threadId = :threadId ORDER BY receivedAtMillis")
+    suspend fun getThread(threadId: String): List<MessageEntity>
+
+    @Transaction
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun getWithDetails(id: String): MessageWithDetails?
+
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun get(id: String): MessageEntity?
+
+    @Query(
+        """
+        SELECT m.* FROM messages m
+        JOIN message_labels l ON l.messageId = m.id
+        LEFT JOIN message_bodies b ON b.messageId = m.id
+        WHERE m.accountId = :accountId AND l.labelId = :labelId AND b.messageId IS NULL
+        ORDER BY m.receivedAtMillis DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun missingBodies(accountId: String, labelId: String, limit: Int): List<MessageEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM message_bodies WHERE messageId = :messageId)")
+    suspend fun hasBody(messageId: String): Boolean
+
+    @Upsert
+    suspend fun upsertMessages(messages: List<MessageEntity>)
+
+    @Query("DELETE FROM message_labels WHERE messageId IN (:messageIds)")
+    suspend fun clearLabels(messageIds: List<String>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLabels(labels: List<MessageLabelEntity>)
+
+    /** Upsert keeps existing rows in place (no delete), so cached bodies and attachments survive. */
+    @Transaction
+    suspend fun upsertWithLabels(messages: List<MessageEntity>, labels: List<MessageLabelEntity>) {
+        if (messages.isEmpty()) return
+        upsertMessages(messages)
+        clearLabels(messages.map { it.id })
+        insertLabels(labels)
+    }
+
+    @Query("DELETE FROM messages WHERE id IN (:ids)")
+    suspend fun delete(ids: List<String>)
+
+    @Query("DELETE FROM messages WHERE accountId = :accountId")
+    suspend fun deleteAllForAccount(accountId: String)
+
+    @Upsert
+    suspend fun upsertBody(body: MessageBodyEntity)
+
+    @Query("DELETE FROM attachments WHERE messageId = :messageId")
+    suspend fun clearAttachments(messageId: String)
+
+    @Upsert
+    suspend fun upsertAttachments(attachments: List<AttachmentEntity>)
+
+    @Transaction
+    suspend fun saveBody(body: MessageBodyEntity, attachments: List<AttachmentEntity>) {
+        upsertBody(body)
+        clearAttachments(body.messageId)
+        upsertAttachments(attachments)
+    }
+
+    @Query("SELECT * FROM attachments WHERE id = :id")
+    suspend fun attachment(id: String): AttachmentEntity?
+
+    @Query("UPDATE attachments SET localPath = :path WHERE id = :id")
+    suspend fun setAttachmentPath(id: String, path: String)
+
+    @Query("SELECT * FROM messages WHERE threadId IN (:threadIds)")
+    suspend fun messagesInThreads(threadIds: List<String>): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE id IN (:ids)")
+    suspend fun getMany(ids: List<String>): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE accountId = :accountId AND remoteId IN (:remoteIds)")
+    suspend fun findByRemoteIds(accountId: String, remoteIds: List<String>): List<MessageEntity>
+
+    /** Remote IDs starting with [prefix] (IMAP encodes the folder as a prefix). */
+    @Query("SELECT remoteId FROM messages WHERE accountId = :accountId AND substr(remoteId, 1, length(:prefix)) = :prefix")
+    suspend fun remoteIdsWithPrefix(accountId: String, prefix: String): List<String>
+
+    @Query("DELETE FROM messages WHERE accountId = :accountId AND remoteId IN (:remoteIds)")
+    suspend fun deleteByRemoteIds(accountId: String, remoteIds: List<String>)
+
+    @Query("UPDATE messages SET remoteId = :remoteId WHERE id = :id")
+    suspend fun updateRemoteId(id: String, remoteId: String)
+
+    @Query("UPDATE messages SET snippet = :snippet WHERE id = :id AND snippet = ''")
+    suspend fun setSnippetIfEmpty(id: String, snippet: String)
+
+    /** [match] must already be FTS syntax; see SearchQuery. */
+    @Query(
+        """
+        SELECT m.* FROM messages m JOIN messages_fts f ON m.rowid = f.rowid
+        WHERE messages_fts MATCH :match
+        ORDER BY m.receivedAtMillis DESC LIMIT :limit
+        """,
+    )
+    suspend fun searchLocal(match: String, limit: Int = 200): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE id IN (:ids) ORDER BY receivedAtMillis DESC")
+    fun observeMessages(ids: List<String>): Flow<List<MessageEntity>>
+
+    /** INBOX messages received after [since], for notifications and post-sync rules. */
+    @Query(
+        """
+        SELECT m.* FROM messages m JOIN message_labels l ON l.messageId = m.id
+        WHERE l.labelId = 'INBOX' AND m.accountId = :accountId AND m.receivedAtMillis > :since
+        ORDER BY m.receivedAtMillis
+        """,
+    )
+    suspend fun inboxSince(accountId: String, since: Long): List<MessageEntity>
+
+    @Query(
+        """
+        SELECT m.* FROM messages m JOIN message_labels l ON l.messageId = m.id
+        WHERE l.labelId = 'INBOX' AND m.receivedAtMillis > :since
+        """,
+    )
+    suspend fun inboxAfter(since: Long): List<MessageEntity>
+
+    @Query("SELECT MAX(receivedAtMillis) FROM messages WHERE accountId = :accountId")
+    suspend fun latestReceivedAt(accountId: String): Long?
+
+    /** Senders that offer unsubscribe, newest first, excluding ones already unsubscribed or blocked. */
+    @Query(
+        """
+        SELECT lower(m.fromAddress) AS fromAddress, m.fromName AS fromName, COUNT(*) AS messageCount,
+               MAX(m.receivedAtMillis) AS latestAt, m.listUnsubscribe AS listUnsubscribe,
+               m.listUnsubscribePost AS listUnsubscribePost, m.accountId AS accountId
+        FROM messages m
+        WHERE m.listUnsubscribe IS NOT NULL AND m.listUnsubscribe != ''
+          AND lower(m.fromAddress) NOT IN (
+              SELECT address FROM senders WHERE unsubscribedAtMillis IS NOT NULL OR decision = 'BLOCKED'
+          )
+        GROUP BY lower(m.fromAddress)
+        ORDER BY messageCount DESC, latestAt DESC
+        """,
+    )
+    fun observeSubscriptions(): Flow<List<SubscriptionRow>>
+
+    @Query("SELECT * FROM messages WHERE lower(fromAddress) = :address")
+    suspend fun fromSender(address: String): List<MessageEntity>
+
+    @Query(
+        """
+        SELECT lower(m.fromAddress) AS address, MAX(m.fromName) AS name, COUNT(*) AS messageCount,
+               MAX(m.receivedAtMillis) AS lastAt, COALESCE(MAX(s.vip), 0) AS vip
+        FROM messages m LEFT JOIN senders s ON s.address = lower(m.fromAddress)
+        WHERE m.fromAddress != ''
+        GROUP BY lower(m.fromAddress)
+        ORDER BY lastAt DESC
+        """,
+    )
+    fun observePeople(): Flow<List<PersonRow>>
+
+    @Query(
+        """
+        SELECT a.*, m.fromAddress AS fromAddress, m.fromName AS fromName, m.subject AS subject,
+               m.receivedAtMillis AS receivedAtMillis, m.threadId AS threadId
+        FROM attachments a JOIN messages m ON m.id = a.messageId
+        WHERE a.isInline = 0
+        ORDER BY m.receivedAtMillis DESC LIMIT 1000
+        """,
+    )
+    fun observeAttachments(): Flow<List<AttachmentRow>>
+
+    @Query("SELECT COUNT(*) FROM messages WHERE lower(fromAddress) = :address")
+    suspend fun countFrom(address: String): Int
+
+    @Query("UPDATE messages SET authResults = :value WHERE id = :id")
+    suspend fun setAuthResults(id: String, value: String?)
+
+    @Query("UPDATE messages SET listUnsubscribe = :value, listUnsubscribePost = :post WHERE id = :id")
+    suspend fun setUnsubscribe(id: String, value: String?, post: String?)
+
+    @Query("SELECT messageId FROM message_labels WHERE messageId IN (:messageIds) AND labelId = :label")
+    suspend fun idsWithLabel(messageIds: List<String>, label: String): List<String>
+
+    @Query("DELETE FROM message_labels WHERE messageId IN (:messageIds) AND labelId IN (:labels)")
+    suspend fun removeLabels(messageIds: List<String>, labels: List<String>)
+
+    /** Keeps the denormalised read/star columns in step with the label rows. */
+    @Query(
+        """
+        UPDATE messages SET
+            isRead = NOT EXISTS (SELECT 1 FROM message_labels l WHERE l.messageId = messages.id AND l.labelId = 'UNREAD'),
+            isStarred = EXISTS (SELECT 1 FROM message_labels l WHERE l.messageId = messages.id AND l.labelId = 'STARRED')
+        WHERE id IN (:messageIds)
+        """,
+    )
+    suspend fun refreshFlags(messageIds: List<String>)
+
+    /** Applies a label change locally (the optimistic half of a PendingOp). */
+    @Transaction
+    suspend fun applyLabelChange(messageIds: List<String>, add: Set<String>, remove: Set<String>) {
+        if (messageIds.isEmpty()) return
+        if (remove.isNotEmpty()) removeLabels(messageIds, remove.toList())
+        if (add.isNotEmpty()) insertLabels(messageIds.flatMap { id -> add.map { MessageLabelEntity(id, it) } })
+        refreshFlags(messageIds)
+    }
+}
+
+@Dao
+interface RulesDao {
+    @Upsert
+    suspend fun upsertSnooze(snooze: SnoozeEntity)
+
+    @Query("SELECT * FROM snoozes WHERE state = 'PENDING' AND untilMillis <= :now")
+    suspend fun dueSnoozes(now: Long): List<SnoozeEntity>
+
+    @Query("SELECT * FROM snoozes WHERE threadId = :threadId")
+    suspend fun snooze(threadId: String): SnoozeEntity?
+
+    @Query("DELETE FROM snoozes WHERE threadId = :threadId")
+    suspend fun deleteSnooze(threadId: String)
+
+    @Query("SELECT * FROM senders WHERE address = :address")
+    suspend fun sender(address: String): SenderEntity?
+
+    @Query("SELECT * FROM senders WHERE address = :address")
+    fun observeSender(address: String): Flow<SenderEntity?>
+
+    @Upsert
+    suspend fun upsertSender(sender: SenderEntity)
+
+    @Query("INSERT OR IGNORE INTO senders(address, decision, automatic, vip) VALUES (:address, NULL, 1, 0)")
+    suspend fun insertSenderIfAbsent(address: String)
+
+    @Query("UPDATE senders SET decision = 'ALLOWED', automatic = 1 WHERE address = :address AND decision IS NULL")
+    suspend fun allowIfUndecided(address: String)
+
+    /**
+     * Records an automatic "allowed" decision unless the user already decided something.
+     * Also fills in senders that exist only because of a VIP flag or an unsubscribe (decision still null).
+     * Two statements because minSdk 26's SQLite predates UPSERT.
+     */
+    @Transaction
+    suspend fun allowAutomatically(address: String) {
+        insertSenderIfAbsent(address)
+        allowIfUndecided(address)
+    }
+
+    @Query("SELECT address FROM senders WHERE decision = 'BLOCKED'")
+    suspend fun blockedAddresses(): List<String>
+
+    @Query("SELECT * FROM senders WHERE decision = 'BLOCKED' ORDER BY address")
+    fun observeBlocked(): Flow<List<SenderEntity>>
+
+    @Query("SELECT * FROM senders WHERE vip = 1 ORDER BY address")
+    fun observeVips(): Flow<List<SenderEntity>>
+
+    @Query("SELECT address FROM senders WHERE vip = 1")
+    suspend fun vipAddresses(): List<String>
+
+    @Query("SELECT address FROM senders WHERE decision = 'ALLOWED'")
+    suspend fun allowedAddresses(): List<String>
+
+    @Query("INSERT OR IGNORE INTO muted_threads(threadId) VALUES (:threadId)")
+    suspend fun mute(threadId: String)
+
+    @Query("DELETE FROM muted_threads WHERE threadId = :threadId")
+    suspend fun unmute(threadId: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM muted_threads WHERE threadId = :threadId)")
+    fun observeMuted(threadId: String): Flow<Boolean>
+
+    @Query("SELECT threadId FROM muted_threads")
+    suspend fun mutedThreads(): List<String>
+
+    /** Every address you have sent mail to (To/Cc of SENT messages), raw header text to be parsed. */
+    @Query(
+        """
+        SELECT m.toLine || ',' || m.ccLine FROM messages m
+        JOIN message_labels l ON l.messageId = m.id WHERE l.labelId = 'SENT'
+        """,
+    )
+    suspend fun sentRecipientLines(): List<String>
+
+    /** Senders of INBOX mail, used to grandfather existing mail when the screener is switched on. */
+    @Query(
+        """
+        SELECT DISTINCT lower(m.fromAddress) FROM messages m
+        JOIN message_labels l ON l.messageId = m.id WHERE l.labelId = 'INBOX'
+        """,
+    )
+    suspend fun inboxSenders(): List<String>
+}
+
+@Dao
+interface AssistantDao {
+    @Query(
+        """
+        SELECT m.*, b.html AS html, b.plainText AS plainText FROM messages m
+        JOIN message_bodies b ON b.messageId = m.id
+        WHERE NOT EXISTS (SELECT 1 FROM assistant_processed p WHERE p.messageId = m.id)
+        ORDER BY m.receivedAtMillis DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun pending(limit: Int): List<PendingAnalysis>
+
+    /** IGNORE: re-analysis must never bring back an item the user dismissed. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertItems(items: List<AssistantItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun markProcessed(rows: List<AssistantProcessedEntity>)
+
+    @Transaction
+    suspend fun saveResults(items: List<AssistantItemEntity>, processed: List<AssistantProcessedEntity>) {
+        insertItems(items)
+        markProcessed(processed)
+    }
+
+    @Query("SELECT address || '|' || kind FROM assistant_suppressions")
+    suspend fun suppressions(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun suppress(s: AssistantSuppressionEntity)
+
+    @Query("UPDATE assistant_items SET dismissed = 1 WHERE id = :id")
+    suspend fun dismiss(id: String)
+
+    @Query("UPDATE assistant_items SET dismissed = 1 WHERE lower(fromAddress) = :address AND kind = :kind")
+    suspend fun dismissAllFrom(address: String, kind: String)
+
+    @Query("SELECT * FROM assistant_items WHERE id = :id")
+    suspend fun item(id: String): AssistantItemEntity?
+
+    /**
+     * The Today strip: upcoming events in the next [horizon] ms (or just past), plus recent items with no date.
+     * Receipts are excluded: they're history, not something coming up.
+     */
+    @Query(
+        """
+        SELECT * FROM assistant_items
+        WHERE dismissed = 0 AND kind != 'RECEIPT' AND (
+            (eventAtMillis IS NOT NULL AND eventAtMillis BETWEEN :now - 43200000 AND :now + :horizon)
+            OR (eventAtMillis IS NULL AND createdAtMillis > :now - 604800000)
+        )
+        ORDER BY COALESCE(eventAtMillis, createdAtMillis + 604800000)
+        """,
+    )
+    fun observeToday(now: Long, horizon: Long): Flow<List<AssistantItemEntity>>
+
+    @Query("SELECT * FROM assistant_items WHERE dismissed = 0 AND kind IN (:kinds) ORDER BY COALESCE(eventAtMillis, createdAtMillis) DESC")
+    fun observeKinds(kinds: List<String>): Flow<List<AssistantItemEntity>>
+
+    @Query("SELECT * FROM assistant_items WHERE dismissed = 0 AND threadId = :threadId ORDER BY createdAtMillis")
+    fun observeThread(threadId: String): Flow<List<AssistantItemEntity>>
+}
+
+@Dao
+interface FolderStateDao {
+    @Query("SELECT * FROM folder_state WHERE accountId = :accountId AND folder = :folder")
+    suspend fun get(accountId: String, folder: String): FolderStateEntity?
+
+    @Upsert
+    suspend fun upsert(state: FolderStateEntity)
+
+    @Query("DELETE FROM folder_state WHERE accountId = :accountId")
+    suspend fun clear(accountId: String)
+}
+
+@Dao
+interface PendingOpDao {
+    @Insert
+    suspend fun insertOp(op: PendingOpEntity): Long
+
+    @Insert
+    suspend fun insertMessages(rows: List<PendingOpMessageEntity>)
+
+    @Transaction
+    suspend fun enqueue(op: PendingOpEntity, messageIds: List<String>): Long {
+        val id = insertOp(op)
+        insertMessages(messageIds.map { PendingOpMessageEntity(id, it) })
+        return id
+    }
+
+    @Query("SELECT * FROM pending_ops WHERE accountId = :accountId ORDER BY id")
+    suspend fun forAccount(accountId: String): List<PendingOpEntity>
+
+    @Query("SELECT DISTINCT accountId FROM pending_ops")
+    suspend fun accountsWithOps(): List<String>
+
+    @Query("SELECT messageId FROM pending_op_messages WHERE opId = :opId")
+    suspend fun messageIds(opId: Long): List<String>
+
+    /** Messages with unconfirmed local edits; sync must not overwrite them. */
+    @Query(
+        """
+        SELECT DISTINCT pm.messageId FROM pending_op_messages pm
+        JOIN pending_ops o ON o.id = pm.opId WHERE o.accountId = :accountId
+        """,
+    )
+    suspend fun pendingMessageIds(accountId: String): List<String>
+
+    @Query("UPDATE pending_ops SET attempts = attempts + 1 WHERE id = :id")
+    suspend fun incrementAttempts(id: Long)
+
+    @Query("DELETE FROM pending_ops WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface DraftDao {
+    @Transaction
+    @Query("SELECT * FROM drafts ORDER BY updatedAtMillis DESC")
+    fun observeAll(): Flow<List<DraftWithAttachments>>
+
+    @Transaction
+    @Query("SELECT * FROM drafts WHERE id = :id")
+    suspend fun get(id: String): DraftWithAttachments?
+
+    @Upsert
+    suspend fun upsert(draft: DraftEntity)
+
+    @Insert
+    suspend fun insertAttachment(attachment: DraftAttachmentEntity): Long
+
+    @Query("DELETE FROM draft_attachments WHERE id = :id")
+    suspend fun deleteAttachment(id: Long)
+
+    @Query("DELETE FROM drafts WHERE id = :id")
+    suspend fun delete(id: String)
+
+    /** Atomic state transitions: each returns 1 if it happened, 0 if the draft was in another state. */
+    @Query("UPDATE drafts SET status = 'QUEUED', sendAtMillis = :sendAt, error = NULL, updatedAtMillis = :now WHERE id = :id AND status IN ('DRAFT', 'FAILED')")
+    suspend fun markQueued(id: String, sendAt: Long, now: Long): Int
+
+    @Query("UPDATE drafts SET status = 'SCHEDULED', sendAtMillis = :sendAt, error = NULL, updatedAtMillis = :now WHERE id = :id AND status IN ('DRAFT', 'FAILED')")
+    suspend fun markScheduled(id: String, sendAt: Long, now: Long): Int
+
+    @Query("UPDATE drafts SET status = 'DRAFT', sendAtMillis = NULL WHERE id = :id AND status = 'SCHEDULED'")
+    suspend fun cancelScheduled(id: String): Int
+
+    @Query("UPDATE drafts SET status = 'SENDING' WHERE id = :id AND status IN ('QUEUED', 'SCHEDULED')")
+    suspend fun markSending(id: String): Int
+
+    @Query("UPDATE drafts SET status = 'DRAFT', sendAtMillis = NULL WHERE id = :id AND status = 'QUEUED'")
+    suspend fun cancelQueued(id: String): Int
+
+    @Query("UPDATE drafts SET status = :status, error = :error WHERE id = :id")
+    suspend fun setStatus(id: String, status: String, error: String?)
+}

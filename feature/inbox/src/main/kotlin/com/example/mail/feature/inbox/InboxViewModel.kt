@@ -1,0 +1,263 @@
+package com.example.mail.feature.inbox
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mail.core.assistant.Kind
+import com.example.mail.core.data.AccountRepository
+import com.example.mail.core.data.AssistantCard
+import com.example.mail.core.data.AssistantRepository
+import com.example.mail.core.data.DemoMailbox
+import com.example.mail.core.data.DraftRepository
+import com.example.mail.core.data.MailActions
+import com.example.mail.core.data.MailRepository
+import com.example.mail.core.data.MailRules
+import com.example.mail.core.data.MailSettings
+import com.example.mail.core.data.Notifier
+import com.example.mail.core.data.NotifyMode
+import com.example.mail.core.data.SettingsRepository
+import com.example.mail.core.data.SwipeAction
+import com.example.mail.core.data.SyncScheduler
+import com.example.mail.core.data.UndoCenter
+import com.example.mail.core.data.UndoableAction
+import com.example.mail.core.model.Account
+import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.Draft
+import com.example.mail.core.model.DraftStatus
+import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.model.ThreadSummary
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Optional
+import javax.inject.Inject
+
+/** The unified views shown in the account sheet. Each is a label, across all (or one) accounts. */
+enum class Mailbox(val label: String) {
+    INBOX(SystemLabels.INBOX),
+    /** First-time senders waiting for a decision (only when the screener is on). */
+    SCREENER(SystemLabels.INBOX),
+    SNOOZED(""),
+    PACKAGES(""),
+    TRAVEL(""),
+    RECEIPTS(""),
+    STARRED(SystemLabels.STARRED),
+    SENT(SystemLabels.SENT),
+    TRASH(SystemLabels.TRASH),
+}
+
+/** Assistant views list cards, not conversations. */
+val Mailbox.assistantKinds: Set<Kind>?
+    get() = when (this) {
+        Mailbox.PACKAGES -> setOf(Kind.PACKAGE)
+        Mailbox.TRAVEL -> setOf(Kind.FLIGHT, Kind.HOTEL)
+        Mailbox.RECEIPTS -> setOf(Kind.BILL, Kind.RECEIPT)
+        else -> null
+    }
+
+enum class InboxFilter { ALL, PEOPLE, UPDATES }
+
+data class InboxUiState(
+    val loading: Boolean = true,
+    val accounts: List<Account> = emptyList(),
+    /** Null means the unified inbox. */
+    val selectedAccount: AccountId? = null,
+    val mailbox: Mailbox = Mailbox.INBOX,
+    val threads: List<ThreadSummary> = emptyList(),
+    val refreshing: Boolean = false,
+    val demoAvailable: Boolean = false,
+    val drafts: List<Draft> = emptyList(),
+    val settings: MailSettings = MailSettings(),
+    val undo: UndoableAction? = null,
+    val screenerWaiting: Int = 0,
+    /** Notifications are wanted (setting not Off) but Android isn't allowing them. */
+    val notificationsBlocked: Boolean = false,
+    val today: List<AssistantCard> = emptyList(),
+    val cards: List<AssistantCard> = emptyList(),
+    val filter: InboxFilter = InboxFilter.ALL,
+) {
+    val visibleThreads: List<ThreadSummary>
+        get() = when (filter) {
+            InboxFilter.ALL -> threads
+            InboxFilter.PEOPLE -> threads.filterNot { it.isUpdate(ownAddresses) }
+            InboxFilter.UPDATES -> threads.filter { it.isUpdate(ownAddresses) }
+        }
+
+    val scheduled: List<Draft> get() = drafts.filter { it.status == DraftStatus.SCHEDULED }
+
+    val hasAccounts: Boolean get() = accounts.isNotEmpty()
+    val reauthEmails: List<String> get() = accounts.filter { it.needsReauth }.map { it.email }
+    val ownAddresses: Set<String> get() = accounts.map { it.email.lowercase() }.toSet()
+    val unreadThreads: Int get() = threads.count { it.isUnread }
+    val selected: Account? get() = accounts.firstOrNull { it.id == selectedAccount }
+
+    /** Messages in the undo window or being sent right now. */
+    val outgoing: List<Draft> get() = drafts.filter { it.status == DraftStatus.QUEUED || it.status == DraftStatus.SENDING }
+    val failed: List<Draft> get() = drafts.filter { it.status == DraftStatus.FAILED }
+    val savedDrafts: List<Draft> get() = drafts.filter { it.status == DraftStatus.DRAFT }
+
+    /** Initial shown on the account button: the selected account's, or the first account's. */
+    val accountInitial: String
+        get() = ((selected ?: accounts.firstOrNull())?.email?.firstOrNull()?.uppercase()) ?: "+"
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class InboxViewModel @Inject constructor(
+    accounts: AccountRepository,
+    mail: MailRepository,
+    private val scheduler: SyncScheduler,
+    private val demo: Optional<DemoMailbox>,
+    private val actions: MailActions,
+    private val drafts: DraftRepository,
+    settings: SettingsRepository,
+    private val undoCenter: UndoCenter,
+    private val rules: MailRules,
+    private val notifier: Notifier,
+    private val assistant: AssistantRepository,
+) : ViewModel() {
+
+    private val filter = MutableStateFlow(InboxFilter.ALL)
+
+    private val canNotify = MutableStateFlow(notifier.canPost())
+
+    private val selectedAccount = MutableStateFlow<AccountId?>(null)
+    private val mailbox = MutableStateFlow(Mailbox.INBOX)
+
+    private val core = combine(
+        accounts.accounts,
+        combine(selectedAccount, mailbox, ::Pair),
+        combine(selectedAccount, mailbox, settings.settings.map { it.screenerEnabled }.distinctUntilChanged(), ::Triple)
+            .flatMapLatest { (account, box, screener) ->
+                when (box) {
+                    Mailbox.SNOOZED -> mail.observeSnoozed(account)
+                    Mailbox.PACKAGES, Mailbox.TRAVEL, Mailbox.RECEIPTS -> flowOf(emptyList())
+                    Mailbox.SCREENER -> mail.observeInbox(account, SystemLabels.INBOX, MailRepository.Screen.WAITING)
+                    Mailbox.INBOX -> mail.observeInbox(
+                        account, SystemLabels.INBOX,
+                        if (screener) MailRepository.Screen.SCREENED_IN else MailRepository.Screen.ALL,
+                    )
+                    else -> mail.observeInbox(account, box.label)
+                }
+            },
+        scheduler.isSyncing,
+    ) { a, (selected, box), threads, syncing ->
+        // If the selected account was removed, fall back to the unified inbox.
+        val effective = selected?.takeIf { id -> a.any { it.id == id } }
+        InboxUiState(
+            loading = false,
+            accounts = a,
+            selectedAccount = effective,
+            mailbox = box,
+            threads = threads,
+            refreshing = syncing,
+            demoAvailable = demo.isPresent,
+        )
+    }
+
+    private val waiting = settings.settings.map { it.screenerEnabled }.distinctUntilChanged().flatMapLatest { on ->
+        if (on) mail.observeInbox(null, SystemLabels.INBOX, MailRepository.Screen.WAITING).map { it.size } else flowOf(0)
+    }
+
+    private val assistantState = combine(
+        assistant.observeToday(),
+        mailbox.flatMapLatest { box -> box.assistantKinds?.let { assistant.observe(it) } ?: flowOf(emptyList()) },
+        filter,
+        ::Triple,
+    )
+
+    val uiState: StateFlow<InboxUiState> =
+        combine(core, drafts.drafts, settings.settings, undoCenter.current, combine(waiting, canNotify, assistantState, ::Triple)) { base, d, s, undo, (w, can, a) ->
+            base.copy(
+                drafts = d, settings = s, undo = undo, screenerWaiting = w,
+                notificationsBlocked = base.hasAccounts && s.notifyMode != NotifyMode.OFF && !can,
+                today = a.first, cards = a.second, filter = a.third,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState(demoAvailable = demo.isPresent))
+
+    fun refresh() = scheduler.syncNow()
+
+    fun setFilter(f: InboxFilter) {
+        filter.value = f
+    }
+
+    fun hideCard(card: AssistantCard) {
+        viewModelScope.launch { assistant.hide(card) }
+    }
+
+    fun cardNotCorrect(card: AssistantCard) {
+        viewModelScope.launch { assistant.notCorrect(card) }
+    }
+
+    /** Call when returning to the screen (e.g. after the permission dialog or system settings). */
+    fun recheckNotifications() {
+        canNotify.value = notifier.canPost()
+    }
+
+    fun snooze(thread: ThreadSummary, atMillis: Long) {
+        viewModelScope.launch { rules.snooze(thread.threadId, atMillis) }
+    }
+
+    fun unsnooze(thread: ThreadSummary) {
+        viewModelScope.launch { rules.unsnooze(thread.threadId) }
+    }
+
+    fun allowSender(address: String) {
+        viewModelScope.launch { rules.allow(address) }
+    }
+
+    fun blockSender(address: String) {
+        viewModelScope.launch { rules.block(address) }
+    }
+
+    fun cancelScheduled(draftId: String, onCancelled: (String) -> Unit) {
+        viewModelScope.launch { if (drafts.cancelSchedule(draftId)) onCancelled(draftId) }
+    }
+
+    fun selectAccount(id: AccountId?) {
+        selectedAccount.value = id
+    }
+
+    fun selectMailbox(box: Mailbox) {
+        mailbox.value = box
+    }
+
+    fun loadDemo() {
+        val mailbox = demo.orElse(null) ?: return
+        viewModelScope.launch {
+            mailbox.load()
+            selectedAccount.value = null
+        }
+    }
+
+    fun onSwipe(thread: ThreadSummary, action: SwipeAction) {
+        viewModelScope.launch {
+            when (action) {
+                SwipeAction.ARCHIVE -> actions.archive(listOf(thread.threadId))
+                SwipeAction.DELETE -> actions.trash(listOf(thread.threadId))
+                SwipeAction.READ_TOGGLE -> actions.setRead(listOf(thread.threadId), read = thread.isUnread)
+                SwipeAction.SNOOZE, SwipeAction.NONE -> Unit // snooze needs a time; the screen asks first
+            }
+        }
+    }
+
+    fun undo(action: UndoableAction) {
+        undoCenter.dismiss(action.id)
+        viewModelScope.launch { action.undo() }
+    }
+
+    fun dismissUndo(id: Long) = undoCenter.dismiss(id)
+
+    /** @param onTooLate called if the message had already started sending. */
+    fun undoSend(draftId: String, onUndone: (String) -> Unit, onTooLate: () -> Unit) {
+        viewModelScope.launch { if (drafts.undoSend(draftId)) onUndone(draftId) else onTooLate() }
+    }
+}

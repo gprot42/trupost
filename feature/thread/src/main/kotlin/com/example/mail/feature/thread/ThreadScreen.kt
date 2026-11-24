@@ -1,0 +1,661 @@
+package com.example.mail.feature.thread
+
+import androidx.compose.ui.platform.LocalDensity
+import com.example.mail.core.designsystem.component.SettingsButton
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import android.net.Uri
+import androidx.compose.ui.res.pluralStringResource
+import com.example.mail.core.data.MessageSecurity
+import com.example.mail.core.safety.Level
+import com.example.mail.core.assistant.Kind
+import com.example.mail.core.data.AssistantCard
+import com.example.mail.core.designsystem.component.ExplainSheet
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.example.mail.core.data.UnsubscribeOptions
+import com.example.mail.core.data.currentTimePresets
+import com.example.mail.core.designsystem.component.TimeChoiceSheet
+import com.example.mail.core.designsystem.component.TimeOption
+import com.example.mail.core.designsystem.component.timeCancelLabel
+import com.example.mail.core.designsystem.component.timeOkLabel
+import com.example.mail.core.designsystem.component.timePickLabel
+import com.example.mail.core.designsystem.component.timePresetLabel
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mail.core.designsystem.component.AttachmentTile
+import com.example.mail.core.designsystem.component.ListDivider
+import com.example.mail.core.designsystem.component.Notice
+import com.example.mail.core.designsystem.component.NoticeTone
+import com.example.mail.core.designsystem.component.PrivacyShield
+import com.example.mail.core.designsystem.icon.MailIcons
+import com.example.mail.core.designsystem.rememberLongDate
+import com.example.mail.core.designsystem.rememberShortDate
+import com.example.mail.core.designsystem.theme.MailTheme
+import com.example.mail.core.designsystem.theme.Motion
+import com.example.mail.core.designsystem.theme.Space
+import com.example.mail.core.html.HtmlSanitizer
+import com.example.mail.core.model.Attachment
+import com.example.mail.core.model.MessageDetail
+import com.example.mail.core.model.MessageId
+import java.io.File
+
+enum class ReplyKind { REPLY, REPLY_ALL, FORWARD }
+
+@Composable
+fun ThreadRoute(
+    onBack: () -> Unit,
+    onReply: (MessageId, ReplyKind) -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
+    onSmartReply: (MessageId, String) -> Unit = { id, _ -> onReply(id, ReplyKind.REPLY) },
+    viewModel: ThreadViewModel = hiltViewModel(),
+) {
+    val messages by viewModel.messages.collectAsStateWithLifecycle()
+    val failed by viewModel.bodyLoadFailed.collectAsStateWithLifecycle()
+    val muted by viewModel.muted.collectAsStateWithLifecycle()
+    val sender by viewModel.sender.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val security by viewModel.security.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    var report by remember { mutableStateOf<MessageSecurity?>(null) }
+    var confirmLink by remember { mutableStateOf<Pair<Uri, String>?>(null) }
+    var explaining by remember { mutableStateOf<AssistantCard?>(null) }
+    val context = LocalContext.current
+    var confirmPage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ThreadEvent.OpenFile -> openFile(context, event.file, event.mimeType)
+                ThreadEvent.AttachmentFailed ->
+                    Toast.makeText(context, R.string.thread_attachment_failed, Toast.LENGTH_SHORT).show()
+                ThreadEvent.Close -> onBack()
+                ThreadEvent.Unsubscribed -> Toast.makeText(context, R.string.thread_unsubscribed, Toast.LENGTH_LONG).show()
+                ThreadEvent.UnsubscribeFailed -> Toast.makeText(context, R.string.thread_unsubscribe_failed, Toast.LENGTH_LONG).show()
+                is ThreadEvent.OpenUnsubscribePage -> confirmPage = event.url
+            }
+        }
+    }
+    LaunchedEffect(messages) {
+        if (messages?.isEmpty() == true) onBack() // thread deleted elsewhere
+    }
+
+    ThreadScreen(
+        messages = messages,
+        bodyLoadFailed = failed,
+        actions = ThreadActions(
+            onBack = onBack,
+            onRetry = viewModel::loadBodies,
+            onOpenAttachment = { viewModel.openAttachment(it.id, it.mimeType) },
+            onArchive = viewModel::archive,
+            onDelete = viewModel::delete,
+            onMarkUnread = viewModel::markUnread,
+            onStar = viewModel::setStarred,
+            onReply = onReply,
+            onSnooze = viewModel::snooze,
+            onToggleMute = viewModel::toggleMute,
+            onBlock = viewModel::blockSender,
+            onToggleVip = viewModel::toggleVip,
+            onUnsubscribe = viewModel::unsubscribe,
+        ),
+        muted = muted,
+        sender = sender,
+        cards = cards,
+        onTrack = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+        onWhy = { explaining = it },
+        security = security,
+        onReport = { _, sec -> report = sec },
+        suggestions = suggestions,
+        onSmartReply = onSmartReply,
+        onOpenSettings = onOpenSettings,
+        onLink = { uri, sec ->
+            val host = uri.host.orEmpty()
+            val flagged = sec?.safety?.linkIssues?.firstOrNull { it.actualHost.equals(host, ignoreCase = true) }
+            // In suspicious mail, or for a link whose text lies, show where it really goes before leaving.
+            if (flagged != null || (sec != null && sec.safety.level != Level.OK)) {
+                confirmLink = uri to (flagged?.reason ?: "")
+            } else {
+                openExternally(context, uri)
+            }
+        },
+    )
+
+    report?.let { SecurityReportSheet(it, onDismiss = { report = null }) }
+
+    confirmLink?.let { (uri, reason) ->
+        AlertDialog(
+            onDismissRequest = { confirmLink = null },
+            title = { Text(stringResource(R.string.thread_link_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    Text(stringResource(R.string.thread_link_body, uri.host.orEmpty()))
+                    if (reason.isNotEmpty()) Text(stringResource(R.string.thread_link_reason, reason), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmLink = null; openExternally(context, uri) }) { Text(stringResource(R.string.thread_link_open)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmLink = null }) { Text(stringResource(R.string.thread_cancel)) } },
+        )
+    }
+
+    explaining?.let { card ->
+        ExplainSheet(
+            title = stringResource(R.string.thread_why_title),
+            reason = card.reason,
+            detail = stringResource(if (card.fromStructuredData) R.string.thread_why_structured else R.string.thread_why_pattern),
+            primaryLabel = stringResource(R.string.thread_why_hide),
+            onPrimary = { viewModel.hideCard(card); explaining = null },
+            secondaryLabel = stringResource(R.string.thread_why_wrong),
+            onSecondary = { viewModel.cardNotCorrect(card); explaining = null },
+            onDismiss = { explaining = null },
+        )
+    }
+
+    // Web-page unsubscribes leave the app, so say where to first.
+    confirmPage?.let { url ->
+        AlertDialog(
+            onDismissRequest = { confirmPage = null },
+            title = { Text(stringResource(R.string.thread_unsubscribe_page_title)) },
+            text = { Text(stringResource(R.string.thread_unsubscribe_page_body, UnsubscribeOptions.host(url))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmPage = null
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                }) { Text(stringResource(R.string.thread_open)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmPage = null }) { Text(stringResource(R.string.thread_cancel)) } },
+        )
+    }
+}
+
+data class ThreadActions(
+    val onBack: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onOpenAttachment: (Attachment) -> Unit = {},
+    val onArchive: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+    val onMarkUnread: () -> Unit = {},
+    val onStar: (MessageId, Boolean) -> Unit = { _, _ -> },
+    val onReply: (MessageId, ReplyKind) -> Unit = { _, _ -> },
+    val onSnooze: (Long) -> Unit = {},
+    val onToggleMute: () -> Unit = {},
+    val onBlock: () -> Unit = {},
+    val onToggleVip: () -> Unit = {},
+    val onUnsubscribe: () -> Unit = {},
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ThreadScreen(
+    messages: List<MessageDetail>?,
+    bodyLoadFailed: Boolean,
+    actions: ThreadActions,
+    muted: Boolean = false,
+    sender: SenderInfo? = null,
+    cards: List<AssistantCard> = emptyList(),
+    onTrack: (String) -> Unit = {},
+    onWhy: (AssistantCard) -> Unit = {},
+    security: Map<String, MessageSecurity> = emptyMap(),
+    onReport: (MessageDetail, MessageSecurity) -> Unit = { _, _ -> },
+    onLink: (Uri, MessageSecurity?) -> Unit = { _, _ -> },
+    suggestions: List<String> = emptyList(),
+    onSmartReply: (MessageId, String) -> Unit = { _, _ -> },
+    onOpenSettings: (() -> Unit)? = null,
+) {
+    var menu by remember { mutableStateOf(false) }
+    var snoozing by remember { mutableStateOf(false) }
+    val onBack = actions.onBack
+    val onRetry = actions.onRetry
+    val onOpenAttachment = actions.onOpenAttachment
+    Scaffold(
+        containerColor = MailTheme.colors.paper,
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(MailIcons.Back, contentDescription = stringResource(R.string.thread_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = actions.onArchive) { Icon(MailIcons.Archive, stringResource(R.string.thread_archive)) }
+                    IconButton(onClick = { snoozing = true }) { Icon(MailIcons.Clock, stringResource(R.string.thread_snooze)) }
+                    IconButton(onClick = actions.onDelete) { Icon(MailIcons.Trash, stringResource(R.string.thread_delete)) }
+                    SettingsButton(onOpenSettings)
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(MailIcons.More, stringResource(R.string.thread_more)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.thread_mark_unread)) },
+                                leadingIcon = { Icon(MailIcons.Envelope, null) },
+                                onClick = { menu = false; actions.onMarkUnread() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (muted) R.string.thread_unmute else R.string.thread_mute)) },
+                                leadingIcon = { Icon(if (muted) MailIcons.Bell else MailIcons.BellOff, null) },
+                                onClick = { menu = false; actions.onToggleMute() },
+                            )
+                            if (sender != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (sender.vip) R.string.thread_remove_vip else R.string.thread_add_vip, sender.name)) },
+                                    leadingIcon = { Icon(MailIcons.Person, null) },
+                                    onClick = { menu = false; actions.onToggleVip() },
+                                )
+                                if (sender.unsubscribe != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.thread_unsubscribe)) },
+                                        leadingIcon = { Icon(MailIcons.Close, null) },
+                                        onClick = { menu = false; actions.onUnsubscribe() },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.thread_block, sender.name), color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(MailIcons.Block, null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { menu = false; actions.onBlock() },
+                                )
+                            }
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MailTheme.colors.paper),
+            )
+        },
+        bottomBar = {
+            val latest = messages?.lastOrNull()?.summary?.id
+            if (latest != null) {
+                ReplyBar(
+                    suggestions = suggestions,
+                    onSuggestion = { text -> onSmartReply(latest, text) },
+                    onReply = { kind -> actions.onReply(latest, kind) },
+                )
+            }
+        },
+    ) { padding ->
+        if (snoozing) {
+            TimeChoiceSheet(
+                title = stringResource(R.string.thread_snooze_until),
+                options = currentTimePresets().map { (key, at) -> TimeOption(timePresetLabel(key), at) },
+                customLabel = timePickLabel(),
+                confirmLabel = timeOkLabel(),
+                cancelLabel = timeCancelLabel(),
+                onPick = { at -> snoozing = false; actions.onSnooze(at) },
+                onDismiss = { snoozing = false },
+            )
+        }
+        if (messages == null) {
+            Box(Modifier.fillMaxSize().padding(padding)) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+            return@Scaffold
+        }
+        // Expanded: the newest message and anything unread. Others collapse to one line.
+        val expanded = remember(messages.map { it.summary.id }) {
+            mutableStateMapOf<String, Boolean>().apply {
+                messages.forEachIndexed { i, m -> put(m.summary.id.value, i == messages.lastIndex || !m.summary.isRead) }
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            item(key = "subject") {
+                Text(
+                    messages.firstOrNull()?.summary?.subject?.ifEmpty { null } ?: stringResource(R.string.thread_no_subject),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier
+                        .padding(start = Space.gutter, end = Space.gutter, bottom = Space.l)
+                        .semantics { heading() },
+                )
+                // Mailing lists: offer the way out right where you're reading.
+                if (sender?.unsubscribe != null) {
+                    TextButton(onClick = actions.onUnsubscribe, modifier = Modifier.padding(start = Space.s)) {
+                        Text(stringResource(R.string.thread_unsubscribe_from, sender.name))
+                    }
+                }
+                cards.forEach { card -> AssistantCardView(card, onTrack, onWhy) }
+                if (muted) {
+                    Text(
+                        stringResource(R.string.thread_muted_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs),
+                    )
+                }
+            }
+            if (bodyLoadFailed) {
+                item(key = "error") {
+                    Notice(
+                        text = stringResource(R.string.thread_load_failed),
+                        tone = NoticeTone.Warning,
+                        actionLabel = stringResource(R.string.thread_retry),
+                        onAction = onRetry,
+                    )
+                }
+            }
+            items(messages, key = { it.summary.id.value }) { message ->
+                val id = message.summary.id.value
+                val isExpanded = expanded[id] == true
+                Column(Modifier.animateContentSize(tween(Motion.MEDIUM))) {
+                    if (isExpanded) {
+                        ExpandedMessage(
+                            message,
+                            onCollapse = { expanded[id] = false },
+                            onOpenAttachment = onOpenAttachment,
+                            onStar = { actions.onStar(message.summary.id, it) },
+                            security = security[message.summary.id.value],
+                            onReport = { security[message.summary.id.value]?.let { onReport(message, it) } },
+                            onLink = { uri -> onLink(uri, security[message.summary.id.value]) },
+                        )
+                    } else {
+                        CollapsedMessage(message, onExpand = { expanded[id] = true })
+                    }
+                    ListDivider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollapsedMessage(message: MessageDetail, onExpand: () -> Unit) {
+    val s = message.summary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.thread_expand), onClick = onExpand)
+            .padding(horizontal = Space.gutter, vertical = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(s.from.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                s.snippet,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            rememberShortDate(s.receivedAt),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = Space.m),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExpandedMessage(
+    message: MessageDetail,
+    onCollapse: () -> Unit,
+    onOpenAttachment: (Attachment) -> Unit,
+    onStar: (Boolean) -> Unit,
+    security: MessageSecurity? = null,
+    onReport: () -> Unit = {},
+    onLink: (Uri) -> Unit = {},
+) {
+    val s = message.summary
+    var allowRemote by rememberSaveable(s.id.value) { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth().padding(bottom = Space.l)) {
+        // Header
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.thread_collapse), onClick = onCollapse)
+                .padding(horizontal = Space.gutter, vertical = Space.m),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    s.from.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    rememberLongDate(s.receivedAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                IconButton(onClick = { onStar(!s.isStarred) }) {
+                    Icon(
+                        if (s.isStarred) MailIcons.Star else MailIcons.StarOutline,
+                        contentDescription = stringResource(if (s.isStarred) R.string.thread_unstar else R.string.thread_star),
+                        tint = if (s.isStarred) MailTheme.colors.packages.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            if (s.from.name != null) {
+                Text(s.from.address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (s.to.isNotBlank()) {
+                Text(
+                    stringResource(R.string.thread_to, s.to),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        val body = message.body
+        if (body == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.l))
+            return@Column
+        }
+
+        // Warning first: if the sender looks fake, say so before anything else.
+        security?.safety?.takeIf { it.level != Level.OK }?.let { report ->
+            Notice(
+                text = report.headline.orEmpty(),
+                tone = if (report.level == Level.DANGER) NoticeTone.Warning else NoticeTone.Caution,
+                actionLabel = stringResource(R.string.thread_report_details),
+                onAction = onReport,
+            )
+        }
+
+        // Privacy shield: what this message could have done, and what we stopped. Tap for the full report.
+        val trackers = security?.trackers?.trackerCount ?: 0
+        val content = security?.trackers?.contentImages
+            ?: if (remember(body.html) { body.html?.let(HtmlSanitizer::hasRemoteContent) == true }) 1 else 0
+        PrivacyShield(
+            text = when {
+                trackers > 0 && allowRemote -> pluralStringResource(R.plurals.thread_shield_trackers_loaded, trackers, trackers)
+                trackers > 0 -> pluralStringResource(R.plurals.thread_shield_trackers, trackers, trackers)
+                content > 0 && allowRemote -> stringResource(R.string.thread_shield_loaded)
+                content > 0 -> stringResource(R.string.thread_shield_blocked)
+                else -> stringResource(R.string.thread_shield_clean)
+            },
+            protectedState = content == 0 || !allowRemote || trackers > 0,
+            actionLabel = if (content > 0 && !allowRemote) stringResource(R.string.thread_load_images) else null,
+            onAction = { allowRemote = true },
+            onClick = onReport,
+            clickLabel = stringResource(R.string.thread_report_title),
+            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
+        )
+
+        // The message itself sits on a white "sheet": emails are authored for white backgrounds.
+        Box(
+            Modifier
+                .padding(horizontal = Space.l, vertical = Space.s)
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .background(MailTheme.colors.sheet),
+        ) {
+            EmailBodyView(body, allowRemote, Modifier.fillMaxWidth(), onLink = onLink)
+        }
+
+        val files = message.attachments.filterNot { it.isInline }
+        if (files.isNotEmpty()) {
+            val context = LocalContext.current
+            FlowRow(
+                Modifier.padding(horizontal = Space.l, vertical = Space.s),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                files.forEach { a ->
+                    AttachmentTile(
+                        name = a.filename,
+                        detail = Formatter.formatShortFileSize(context, a.sizeBytes),
+                        onClick = { onOpenAttachment(a) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** What the Assistant found in this conversation, with the one action that matters (Track) and Why?. */
+@Composable
+private fun AssistantCardView(card: AssistantCard, onTrack: (String) -> Unit, onWhy: (AssistantCard) -> Unit) {
+    val tint = when (card.kind) {
+        Kind.PACKAGE -> MailTheme.colors.packages
+        Kind.FLIGHT, Kind.HOTEL -> MailTheme.colors.travel
+        Kind.BILL, Kind.RECEIPT -> MailTheme.colors.bills
+    }
+    val icon = when (card.kind) {
+        Kind.PACKAGE -> MailIcons.Package
+        Kind.FLIGHT, Kind.HOTEL -> MailIcons.Plane
+        Kind.BILL, Kind.RECEIPT -> MailIcons.Receipt
+    }
+    // With large text, the buttons go on their own line so the details aren't squeezed into a sliver.
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val buttons: @Composable () -> Unit = {
+        card.url?.let { url ->
+            TextButton(onClick = { onTrack(url) }) { Text(stringResource(R.string.thread_track), color = tint.content) }
+        }
+        TextButton(onClick = { onWhy(card) }) { Text(stringResource(R.string.thread_why_short), color = tint.content) }
+    }
+    Column(
+        Modifier
+            .padding(horizontal = Space.l, vertical = Space.xs)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(tint.container)
+            .padding(start = Space.m, top = Space.s, bottom = Space.s, end = Space.xs),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(22.dp), tint = tint.content)
+            Column(Modifier.weight(1f).padding(horizontal = Space.m)) {
+                Text(card.title, style = MaterialTheme.typography.titleSmall, color = tint.content)
+                val sub = listOfNotNull(card.detail.ifBlank { null }, card.reference?.takeIf { it !in card.detail }).joinToString(" · ")
+                if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = tint.content)
+            }
+            if (!stacked) buttons()
+        }
+        if (stacked) Row(Modifier.align(Alignment.End)) { buttons() }
+    }
+}
+
+/** Reply actions pinned to the bottom, where thumbs are. Reply is the primary action. */
+@Composable
+private fun ReplyBar(onReply: (ReplyKind) -> Unit, suggestions: List<String> = emptyList(), onSuggestion: (String) -> Unit = {}) {
+    val replyHint = stringResource(R.string.thread_suggestion_hint)
+    Surface(color = MailTheme.colors.paper, modifier = Modifier.navigationBarsPadding()) {
+        Column {
+        if (suggestions.isNotEmpty()) {
+            // Suggested replies: tapping one starts a reply that begins with it, ready to edit before sending.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(top = Space.s),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                suggestions.forEach { text ->
+                    SuggestionChip(
+                        onClick = { onSuggestion(text) },
+                        label = { Text(text) },
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$text. $replyHint" },
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+            Button(onClick = { onReply(ReplyKind.REPLY) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(MailIcons.Reply, null, Modifier.size(18.dp))
+                Text(stringResource(R.string.thread_reply), Modifier.padding(start = Space.s))
+            }
+            OutlinedButton(onClick = { onReply(ReplyKind.REPLY_ALL) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(MailIcons.ReplyAll, stringResource(R.string.thread_reply_all), Modifier.size(18.dp))
+            }
+            OutlinedButton(onClick = { onReply(ReplyKind.FORWARD) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(MailIcons.Forward, stringResource(R.string.thread_forward), Modifier.size(18.dp))
+            }
+        }
+        }
+    }
+}
+
+private fun openFile(context: Context, file: File, mimeType: String) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, mimeType)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(Intent.createChooser(intent, null))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.thread_no_app, Toast.LENGTH_SHORT).show()
+    }
+}

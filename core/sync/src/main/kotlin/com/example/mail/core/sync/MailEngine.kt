@@ -1,0 +1,90 @@
+package com.example.mail.core.sync
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import com.example.mail.core.model.Account
+import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.Attachment
+import com.example.mail.core.model.MessageId
+import com.example.mail.core.model.OutgoingMessage
+import com.example.mail.core.model.Provider
+import java.time.Duration
+
+/**
+ * One implementation per provider (Gmail API, Microsoft Graph, IMAP).
+ * Engines write into the local database; the UI never talks to an engine directly.
+ */
+interface MailEngine {
+    val provider: Provider
+
+    /** Full sync of the recent [window]. Also used to recover when the delta cursor has expired. */
+    suspend fun initialSync(account: Account, window: Duration)
+
+    /**
+     * Incremental sync using the provider's cursor (Gmail historyId, Graph delta token, IMAP MODSEQ).
+     * Falls back to [initialSync] when no cursor exists yet or the server rejects it.
+     */
+    suspend fun deltaSync(account: Account): SyncResult
+
+    /** Fetches the body and attachment list of one message and stores them locally. */
+    suspend fun fetchBody(account: Account, messageId: MessageId)
+
+    suspend fun downloadAttachment(account: Account, attachment: Attachment): ByteArray
+
+    /**
+     * Apply a queued local change to the server. Must be idempotent: ops are retried.
+     * Throws [PermanentFailureException] when retrying cannot help, [ReauthRequiredException] when access is gone.
+     */
+    suspend fun apply(account: Account, op: PendingOp)
+
+    /** Sends a message. Same error contract as [apply]. */
+    suspend fun send(account: Account, message: OutgoingMessage)
+
+    /**
+     * Server-side search (finds mail older than the sync window or matching on the body).
+     * Matching messages are stored locally; returns their local IDs, best match first.
+     */
+    suspend fun search(account: Account, query: String): List<MessageId>
+
+    /**
+     * Emits whenever the server says the inbox changed, for as long as it's collected. Only for engines that can
+     * hold a connection open and be told (IMAP IDLE); others never emit and rely on polling.
+     * Collect it only while the app is on screen: an always-open connection would drain the battery.
+     */
+    fun inboxChanges(account: Account): Flow<Unit> = emptyFlow()
+
+    companion object {
+        val DEFAULT_WINDOW: Duration = Duration.ofDays(30)
+    }
+}
+
+data class SyncResult(
+    val changed: Int,
+    val removed: Int,
+    val cursor: String?,
+    val fullResync: Boolean = false,
+)
+
+/** The user must sign in again (token revoked, scopes changed, password changed). */
+class ReauthRequiredException(val accountId: AccountId, cause: Throwable? = null) :
+    Exception("Account needs re-authentication", cause)
+
+/** The server rejected an operation in a way retrying won't fix (message gone, invalid request). */
+class PermanentFailureException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Optimistic local edits waiting to be pushed to the server. Expressed as label changes because
+ * that maps 1:1 to Gmail and cleanly to IMAP flags/folders (archive = remove INBOX, read = remove UNREAD).
+ */
+sealed interface PendingOp {
+    val messageIds: List<MessageId>
+
+    data class Modify(
+        override val messageIds: List<MessageId>,
+        val addLabels: Set<String> = emptySet(),
+        val removeLabels: Set<String> = emptySet(),
+    ) : PendingOp
+
+    data class Trash(override val messageIds: List<MessageId>) : PendingOp
+    data class Untrash(override val messageIds: List<MessageId>) : PendingOp
+}

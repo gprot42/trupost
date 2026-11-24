@@ -1,0 +1,243 @@
+package com.example.mail.core.safety
+
+import org.jsoup.Jsoup
+import java.net.IDN
+import java.net.URI
+
+enum class Status { PASS, WARN, FAIL, INFO }
+
+enum class CheckId { AUTHENTICATION, IMPERSONATION, LOOKALIKE, LINKS, FIRST_CONTACT }
+
+data class Check(val id: CheckId, val status: Status, val detail: String)
+
+data class LinkIssue(val text: String, val actualHost: String, val reason: String)
+
+enum class Level { OK, CAUTION, DANGER }
+
+data class SafetyReport(
+    val level: Level,
+    /** One sentence for the warning banner; null when there's nothing to warn about. */
+    val headline: String?,
+    val checks: List<Check>,
+    val linkIssues: List<LinkIssue>,
+)
+
+data class SafetyInput(
+    val fromAddress: String,
+    val fromName: String?,
+    val subject: String,
+    val html: String?,
+    val plainText: String?,
+    /** Raw Authentication-Results header(s) added by the receiving server, if any. */
+    val authResults: String?,
+    /** True if you have never had mail from, nor written to, this address. */
+    val firstContact: Boolean,
+)
+
+/**
+ * Phishing and sender-verification checks, all local. Biased against false alarms:
+ * only strong evidence (failed authentication, a fake address in the name, a lookalike of a
+ * well-known domain) makes a message "dangerous"; weaker signals make it "be careful".
+ */
+object Safety {
+
+    fun analyze(input: SafetyInput): SafetyReport {
+        val fromDomain = input.fromAddress.substringAfter('@', "").lowercase()
+        val checks = listOf(
+            authentication(input.authResults),
+            impersonation(input.fromName, fromDomain),
+            lookalike(fromDomain),
+            links(input.html),
+            firstContact(input),
+        )
+        val (linkCheck, issues) = checks[3] to linkIssues(input.html)
+        val dangerous = checks.filter { it.status == Status.FAIL && it.id != CheckId.LINKS }
+        val level = when {
+            dangerous.isNotEmpty() -> Level.DANGER
+            checks.any { it.status == Status.WARN } || linkCheck.status == Status.FAIL -> Level.CAUTION
+            else -> Level.OK
+        }
+        val headline = when (level) {
+            Level.DANGER -> "This message may not be from who it says. " + dangerous.first().detail
+            Level.CAUTION -> "Be careful with this message. " + checks.first { it.status == Status.WARN || it.status == Status.FAIL }.detail
+            Level.OK -> null
+        }
+        return SafetyReport(level, headline, checks, issues)
+    }
+
+    // ---- Authentication (SPF / DKIM / DMARC) as reported by the receiving server ----
+
+    data class Auth(val spf: String?, val dkim: String?, val dmarc: String?)
+
+    fun parseAuth(header: String?): Auth? {
+        if (header.isNullOrBlank()) return null
+        // Only the first header counts: it's the one your provider added; later ones could come from the sender.
+        val first = header.split("\n").first()
+        fun result(method: String) = Regex("""(?i)\b$method\s*=\s*([a-z]+)""").find(first)?.groupValues?.get(1)?.lowercase()
+        return Auth(result("spf"), result("dkim"), result("dmarc"))
+    }
+
+    private fun authentication(header: String?): Check {
+        val a = parseAuth(header)
+            ?: return Check(CheckId.AUTHENTICATION, Status.INFO, "Your mail provider didn't report whether the sender is authentic.")
+        return when {
+            a.dmarc == "fail" -> Check(CheckId.AUTHENTICATION, Status.FAIL, "The sender's domain says this message didn't come from them (DMARC failed).")
+            a.spf in FAILS && a.dkim in FAILS -> Check(CheckId.AUTHENTICATION, Status.FAIL, "Neither of the sender's signatures checks out (SPF and DKIM failed).")
+            a.dmarc == "pass" || (a.spf == "pass" && a.dkim == "pass") ->
+                Check(CheckId.AUTHENTICATION, Status.PASS, "Verified: your provider confirmed it really came from the sender's domain.")
+            else -> Check(CheckId.AUTHENTICATION, Status.INFO, "Partly verified (SPF ${a.spf ?: "none"}, DKIM ${a.dkim ?: "none"}, DMARC ${a.dmarc ?: "none"}).")
+        }
+    }
+    private val FAILS = setOf("fail", "softfail", "none", null)
+
+    // ---- Display-name impersonation ----
+
+    private val emailInText = Regex("""[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})""")
+
+    private fun impersonation(name: String?, fromDomain: String): Check {
+        val n = name.orEmpty()
+        emailInText.find(n)?.let { m ->
+            val shown = m.groupValues[1].lowercase()
+            if (Domains.registrable(shown) != Domains.registrable(fromDomain)) {
+                return Check(CheckId.IMPERSONATION, Status.FAIL, "The name shows an address at $shown, but it was sent from $fromDomain.")
+            }
+        }
+        // Case-sensitive on purpose: "PayPal" or "PAYPAL" is a brand; "sign-ups" is not UPS.
+        val brand = Domains.BRANDS.keys.firstOrNull { b -> listOf(b, b.uppercase()).any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(n) } }
+        if (brand != null && !Domains.belongsTo(fromDomain, brand)) {
+            return Check(CheckId.IMPERSONATION, Status.WARN, "The name says “$brand”, but it was sent from $fromDomain.")
+        }
+        return Check(CheckId.IMPERSONATION, Status.PASS, "The sender's name matches their address.")
+    }
+
+    // ---- Lookalike domains ----
+
+    private fun lookalike(fromDomain: String): Check {
+        if (fromDomain.split('.').any { it.startsWith("xn--") }) {
+            val shown = runCatching { IDN.toUnicode(fromDomain) }.getOrDefault(fromDomain)
+            return Check(CheckId.LOOKALIKE, Status.WARN, "The sender's domain uses special characters ($shown) that can imitate other letters.")
+        }
+        Domains.imitates(fromDomain)?.let { (real, strong) ->
+            // Character tricks and brand-plus-word are deliberate; a one-letter difference may be a real company.
+            return Check(CheckId.LOOKALIKE, if (strong) Status.FAIL else Status.WARN, "$fromDomain looks like $real, but isn't.")
+        }
+        return Check(CheckId.LOOKALIKE, Status.PASS, "The sender's domain doesn't imitate a well-known one.")
+    }
+
+    // ---- Links whose text says one place but go to another ----
+
+    private val domainInText = Regex("""(?i)\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b""")
+
+    fun linkIssues(html: String?): List<LinkIssue> {
+        if (html.isNullOrBlank()) return emptyList()
+        return Jsoup.parse(html).select("a[href]").mapNotNull { a ->
+            val href = a.attr("href").trim()
+            if (!href.startsWith("http", ignoreCase = true)) return@mapNotNull null
+            val host = runCatching { URI(href).host?.lowercase() }.getOrNull() ?: return@mapNotNull null
+            val text = a.text().trim()
+            val claimed = domainInText.find(text)?.groupValues?.get(1)?.lowercase()
+            val says = claimed?.let { "says $it but " }.orEmpty()
+            when {
+                host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}""")) -> LinkIssue(text, host, "${says}goes to a bare IP address")
+                host.split('.').any { it.startsWith("xn--") } -> LinkIssue(text, runCatching { IDN.toUnicode(host) }.getOrDefault(host), "${says}uses look-alike characters")
+                else -> {
+                    val shown = domainInText.find(text)?.groupValues?.get(1)?.lowercase() ?: return@mapNotNull null
+                    if (Domains.registrable(shown) == Domains.registrable(host)) null
+                    else LinkIssue(text, host, "says $shown but goes to $host")
+                }
+            }
+        }.distinctBy { it.actualHost to it.text }
+    }
+
+    private fun links(html: String?): Check {
+        val issues = linkIssues(html)
+        return if (issues.isEmpty()) {
+            Check(CheckId.LINKS, Status.PASS, "Links go where they say.")
+        } else {
+            // Newsletters often route links through click-trackers, so a mismatch alone is "be careful", not "danger".
+            val n = issues.size
+            Check(CheckId.LINKS, Status.FAIL, "${if (n == 1) "1 link goes" else "$n links go"} somewhere other than shown: it ${issues.first().reason}.")
+        }
+    }
+
+    // ---- First contact + pressure to hand over secrets or money ----
+
+    private val pressure = Regex(
+        """(?i)\b(verify your (account|identity)|confirm your (account|identity|password)|password|account (has been |will be )?(suspended|locked|closed)|unusual (sign-?in|activity)|update your (payment|billing)|gift ?cards?|wire transfer|bank details|seed phrase)\b""",
+    )
+
+    private fun firstContact(input: SafetyInput): Check {
+        if (!input.firstContact) return Check(CheckId.FIRST_CONTACT, Status.PASS, "You've had mail from this sender before.")
+        val text = input.subject + " " + (input.plainText ?: input.html?.let { Jsoup.parse(it).text() }).orEmpty()
+        return if (pressure.containsMatchIn(text)) {
+            Check(CheckId.FIRST_CONTACT, Status.WARN, "It's the first message from this sender and it asks about passwords, accounts or payments.")
+        } else {
+            Check(CheckId.FIRST_CONTACT, Status.INFO, "First message from this sender.")
+        }
+    }
+}
+
+/** Just enough domain logic for the checks above. */
+object Domains {
+    /** Brands that are commonly impersonated → their real registrable domains. */
+    val BRANDS: Map<String, List<String>> = mapOf(
+        "PayPal" to listOf("paypal.com"),
+        "Apple" to listOf("apple.com", "icloud.com"),
+        "Microsoft" to listOf("microsoft.com", "outlook.com", "live.com", "office.com"),
+        "Google" to listOf("google.com", "gmail.com", "youtube.com"),
+        "Amazon" to listOf("amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.es", "amazon.it", "amazonses.com", "amazonaws.com"),
+        "Netflix" to listOf("netflix.com"),
+        "DHL" to listOf("dhl.com", "dhl.de"),
+        "FedEx" to listOf("fedex.com"),
+        "UPS" to listOf("ups.com"),
+        "Facebook" to listOf("facebook.com", "facebookmail.com", "meta.com"),
+        "Instagram" to listOf("instagram.com", "mail.instagram.com"),
+        "Coinbase" to listOf("coinbase.com"),
+    )
+
+    private val twoPartSuffixes = setOf("co.uk", "org.uk", "ac.uk", "com.au", "co.jp", "com.br", "co.nz", "co.za", "com.mx")
+
+    fun registrable(host: String): String {
+        val labels = host.lowercase().trimEnd('.').split('.')
+        if (labels.size <= 2) return labels.joinToString(".")
+        val lastTwo = labels.takeLast(2).joinToString(".")
+        return if (lastTwo in twoPartSuffixes) labels.takeLast(3).joinToString(".") else lastTwo
+    }
+
+    fun belongsTo(domain: String, brand: String): Boolean {
+        val reg = registrable(domain)
+        return BRANDS[brand].orEmpty().any { reg == registrable(it) }
+    }
+
+    /**
+     * The well-known domain [domain] imitates, and whether the imitation is deliberate ("strong":
+     * paypa1.com, rnicrosoft.com, paypal-secure.com) or merely one letter off (could be a real company).
+     */
+    fun imitates(domain: String): Pair<String, Boolean>? {
+        val reg = registrable(domain)
+        val label = reg.substringBefore('.')
+        for (real in BRANDS.values.flatten()) {
+            val realReg = registrable(real)
+            if (reg == realReg) return null
+            val realLabel = realReg.substringBefore('.')
+            if (realLabel.length < 4) continue // too short to judge (ups, dhl)
+            val normalised = label.replace("rn", "m").replace('0', 'o').replace('1', 'l').replace('3', 'e').replace('5', 's')
+            if (label == realLabel) continue
+            val homoglyph = normalised == realLabel
+            val brandPlusWord = label.split('-').contains(realLabel)
+            if (homoglyph || brandPlusWord) return realReg to true
+            if (editDistance(label, realLabel) == 1) return realReg to false
+        }
+        return null
+    }
+
+    private fun editDistance(a: String, b: String): Int {
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) for (j in 1..b.length) {
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+        }
+        return d[a.length][b.length]
+    }
+}

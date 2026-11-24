@@ -1,0 +1,43 @@
+pluginManagement {
+    includeBuild("build-logic")
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "android-email"
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+include(":app")
+include(":baselineprofile")
+include(":core:model")
+include(":core:common")
+include(":core:database")
+include(":core:security")
+include(":core:designsystem")
+include(":core:sync")
+include(":core:html")
+include(":core:mime")
+include(":core:assistant")
+include(":core:safety")
+include(":core:data")
+include(":providers:gmail")
+include(":providers:imap")
+include(":providers:graph")
+include(":feature:search")
+include(":feature:library")
+include(":feature:inbox")
+include(":feature:thread")
+include(":feature:accounts")
+include(":feature:compose")
+include(":feature:settings")

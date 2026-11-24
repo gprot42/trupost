@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_done">Done</string>
+    <string name="settings_swipe">Swipe actions</string>
+    <string name="settings_swipe_left">Swipe left</string>
+    <string name="settings_swipe_right">Swipe right</string>
+    <string name="settings_action_archive">Archive</string>
+    <string name="settings_action_delete">Delete</string>
+    <string name="settings_action_read">Mark read / unread</string>
+    <string name="settings_action_none">Nothing</string>
+    <string name="settings_sending">Sending</string>
+    <string name="settings_undo_send">Undo send window</string>
+    <plurals name="settings_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="settings_signatures">Signatures</string>
+    <string name="settings_signature_hint">Added below new messages and replies</string>
+    <string name="settings_action_snooze">Snooze</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notify_for">Notify me about</string>
+    <string name="settings_notify_all">All new mail</string>
+    <string name="settings_notify_vip">VIPs only</string>
+    <string name="settings_notify_off">Nothing</string>
+    <string name="settings_quiet_hours">Quiet hours</string>
+    <string name="settings_quiet_hours_detail">Silent notifications from %1$s to %2$s</string>
+    <string name="settings_quiet_from">Quiet from</string>
+    <string name="settings_quiet_to">Quiet until</string>
+    <string name="settings_screener">Screener</string>
+    <string name="settings_screener_toggle">Screen first-time senders</string>
+    <string name="settings_screener_detail">New senders wait in the Screener until you allow them. Anyone already in your inbox, or anyone you\'ve written to, is let in.</string>
+    <string name="settings_vips">VIPs</string>
+    <string name="settings_blocked">Blocked senders</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_unblock">Unblock</string>
+    <string name="subs_title">Subscriptions</string>
+    <string name="subs_subtitle">Newsletters and lists in your mail, most frequent first.</string>
+    <string name="subs_unsubscribe">Unsubscribe</string>
+    <string name="subs_count">%1$d messages</string>
+    <string name="subs_empty_title">No subscriptions found</string>
+    <string name="subs_empty_body">Mailing lists that offer an unsubscribe link will show up here.</string>
+    <string name="subs_done">Unsubscribed from %1$s</string>
+    <string name="subs_failed">Couldn\'t unsubscribe from %1$s</string>
+    <string name="subs_page">%1$s only offers a web page. Open %2$s?</string>
+    <string name="subs_open">Open</string>
+    <string name="subs_cancel">Cancel</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_detail">Unlock with fingerprint, face or your screen lock when you open the app or return after a minute away. Mail is also hidden in the recent-apps view.</string>
+    <string name="settings_app_lock_unavailable">Set a screen lock (PIN, pattern or password) on this phone first.</string>
+    <string name="settings_smart_replies">Suggested replies</string>
+    <string name="settings_smart_replies_detail">Short replies under conversations with people. Your mail never leaves this phone for this, but it uses Google\'s ML Kit, which contacts Google for its own settings and usage statistics.</string>
+</resources>

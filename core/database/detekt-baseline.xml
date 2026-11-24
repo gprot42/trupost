@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>MaxLineLength:Daos.kt$DraftDao$@Query("UPDATE drafts SET status = 'SCHEDULED', sendAtMillis = :sendAt, error = NULL, updatedAtMillis = :now WHERE id = :id AND status IN ('DRAFT', 'FAILED')")</ID>
+    <ID>MaximumLineLength:Daos.kt$DraftDao$ </ID>
+    <ID>TooManyFunctions:Daos.kt$AssistantDao</ID>
+    <ID>TooManyFunctions:Daos.kt$DraftDao</ID>
+    <ID>TooManyFunctions:Daos.kt$MessageDao</ID>
+    <ID>TooManyFunctions:Daos.kt$RulesDao</ID>
+  </CurrentIssues>
+</SmellBaseline>

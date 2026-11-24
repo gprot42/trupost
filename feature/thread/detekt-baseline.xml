@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:ThreadScreen.kt$@Composable fun ThreadRoute( onBack: () -&gt; Unit, onReply: (MessageId, ReplyKind) -&gt; Unit, onOpenSettings: (() -&gt; Unit)? = null, onSmartReply: (MessageId, String) -&gt; Unit = { id, _ -&gt; onReply(id, ReplyKind.REPLY) }, viewModel: ThreadViewModel = hiltViewModel(), )</ID>
+    <ID>CyclomaticComplexMethod:ThreadScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun ExpandedMessage( message: MessageDetail, onCollapse: () -&gt; Unit, onOpenAttachment: (Attachment) -&gt; Unit, onStar: (Boolean) -&gt; Unit, security: MessageSecurity? = null, onReport: () -&gt; Unit = {}, onLink: (Uri) -&gt; Unit = {}, )</ID>
+    <ID>CyclomaticComplexMethod:ThreadScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ThreadScreen( messages: List&lt;MessageDetail&gt;?, bodyLoadFailed: Boolean, actions: ThreadActions, muted: Boolean = false, sender: SenderInfo? = null, cards: List&lt;AssistantCard&gt; = emptyList(), onTrack: (String) -&gt; Unit = {}, onWhy: (AssistantCard) -&gt; Unit = {}, security: Map&lt;String, MessageSecurity&gt; = emptyMap(), onReport: (MessageDetail, MessageSecurity) -&gt; Unit = { _, _ -&gt; }, onLink: (Uri, MessageSecurity?) -&gt; Unit = { _, _ -&gt; }, suggestions: List&lt;String&gt; = emptyList(), onSmartReply: (MessageId, String) -&gt; Unit = { _, _ -&gt; }, onOpenSettings: (() -&gt; Unit)? = null, )</ID>
+    <ID>Indentation:ThreadScreen.kt$ </ID>
+    <ID>LongParameterList:ThreadViewModel.kt$ThreadViewModel$( savedStateHandle: SavedStateHandle, private val mail: MailRepository, private val actions: MailActions, private val rules: MailRules, private val unsubscriber: Unsubscriber, accounts: AccountRepository, private val assistant: AssistantRepository, private val securityRepo: SecurityRepository, private val smartReplies: SmartReplySource, private val settings: SettingsRepository, )</ID>
+    <ID>LoopWithTooManyJumpStatements:SmartReplies.kt$SmartReplyInput$for</ID>
+    <ID>MultiLineIfElse:SecurityReportSheet.kt$pluralStringResource(R.plurals.report_trackers_blocked, t.trackerCount, t.trackerCount, t.trackerHosts.joinToString(", "))</ID>
+    <ID>MultiLineIfElse:SecurityReportSheet.kt$stringResource(R.string.report_trackers_none)</ID>
+    <ID>MultiLineIfElse:SmartReplies.kt$MlKitSmartReplies$TextMessage.createForLocalUser(it.text, it.atMillis)</ID>
+    <ID>MultiLineIfElse:SmartReplies.kt$MlKitSmartReplies$TextMessage.createForRemoteUser(it.text, it.atMillis, it.sender)</ID>
+    <ID>MultiLineIfElse:ThreadViewModel.kt$ThreadViewModel$rules.unmute(threadId)</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:ThreadViewModel.kt$ThreadEvent.Close$/** The thread left the inbox (archived/deleted/marked unread): go back; the inbox offers Undo. */</ID>
+  </CurrentIssues>
+</SmellBaseline>

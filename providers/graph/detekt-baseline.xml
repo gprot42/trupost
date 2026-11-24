@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LoopWithTooManyJumpStatements:GraphEngine.kt$GraphEngine$while</ID>
+    <ID>PropertyWrapping:GraphEngine.kt$GraphEngine.Companion$/** Well-known Graph folder names and the labels they become. */ val FOLDERS = listOf("inbox" to SystemLabels.INBOX, "sentitems" to SystemLabels.SENT, "deleteditems" to SystemLabels.TRASH)</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:GraphEngine.kt$GraphEngine.Companion$/** Well-known Graph folder names and the labels they become. */</ID>
+  </CurrentIssues>
+</SmellBaseline>

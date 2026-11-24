@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:InboxScreen.kt$@Composable private fun InboxList( state: InboxUiState, actions: InboxActions, onUndoSend: (String) -&gt; Unit, onWhy: (AssistantCard) -&gt; Unit, selectedThread: ThreadId? = null, )</ID>
+    <ID>LongParameterList:InboxScreenshotTest.kt$InboxScreenshotTest$(id: String, from: EmailAddress, subject: String, snippet: String, minutesAgo: Long, unread: Int = 0, count: Int = 1, star: Boolean = false, files: Boolean = false)</ID>
+    <ID>LongParameterList:InboxViewModel.kt$InboxViewModel$( accounts: AccountRepository, mail: MailRepository, private val scheduler: SyncScheduler, private val demo: Optional&lt;DemoMailbox&gt;, private val actions: MailActions, private val drafts: DraftRepository, settings: SettingsRepository, private val undoCenter: UndoCenter, private val rules: MailRules, private val notifier: Notifier, private val assistant: AssistantRepository, )</ID>
+    <ID>MaxLineLength:InboxScreenshotTest.kt$InboxScreenshotTest$private</ID>
+    <ID>MaxLineLength:InboxScreenshotTest.kt$InboxScreenshotTest$thread("1", EmailAddress("u@northwind.example", "Northwind Shipping"), "Your order has shipped", "Tracking 1Z999AA10123456784 · Arriving Thursday by 8pm", 25, unread = 1)</ID>
+    <ID>MaxLineLength:InboxScreenshotTest.kt$InboxScreenshotTest$thread("2", EmailAddress("p@studio.example", "Priya Natarajan"), "Re: Design review notes", "Wednesday works. Let's review it together on Thursday morning.", 50, unread = 1, count = 3, files = true)</ID>
+    <ID>MaxLineLength:InboxScreenshotTest.kt$InboxScreenshotTest$thread("3", EmailAddress("a@example.com", "Alice Chen"), "Re: Dinner on Friday?", "Yes! See you there. I'll bring the book I borrowed.", 95, count = 2)</ID>
+    <ID>MaxLineLength:InboxScreenshotTest.kt$InboxScreenshotTest$thread("4", EmailAddress("t@skyways.example", "SkyWays"), "Your trip to Lisbon is confirmed", "Booking ref KX7Q2P · Fri 12 Dec, 07:40 → 10:15", 60 * 26, star = true)</ID>
+    <ID>MaxLineLength:InboxViewModel.kt$InboxViewModel$combine</ID>
+    <ID>MaximumLineLength:InboxScreenshotTest.kt$InboxScreenshotTest$ </ID>
+    <ID>MaximumLineLength:InboxViewModel.kt$InboxViewModel$ </ID>
+    <ID>PropertyWrapping:InboxScreen.kt$val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.recheckNotifications() }</ID>
+    <ID>PropertyWrapping:InboxScreenshotTest.kt$InboxScreenshotTest$private val work = Account(AccountId("gmail:work@example.com"), Provider.GMAIL, "work@example.com", null, needsReauth = true)</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:InboxViewModel.kt$Mailbox.SCREENER$/** First-time senders waiting for a decision (only when the screener is on). */</ID>
+  </CurrentIssues>
+</SmellBaseline>

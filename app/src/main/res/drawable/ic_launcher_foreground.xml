@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon (placeholder brand): a sheet of paper with a folded corner on lagoon teal.
+     Content stays inside the 66dp adaptive-icon safe zone (21..87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- sheet -->
+    <path
+        android:fillColor="#FAF8F5"
+        android:pathData="M40,32H62L72,42V72A4,4 0,0 1,68 76H40A4,4 0,0 1,36 72V36A4,4 0,0 1,40 32Z" />
+    <!-- folded corner -->
+    <path
+        android:fillColor="#CDEDE8"
+        android:pathData="M62,32V40A2,2 0,0 0,64 42H72Z" />
+    <!-- lines of text -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0B6E66"
+        android:strokeLineCap="round"
+        android:strokeWidth="3"
+        android:pathData="M43,51H63M43,58H65M43,65H55" />
+</vector>

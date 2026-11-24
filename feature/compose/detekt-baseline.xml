@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>AnnotationSpacing:ComposeScreen.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable</ID>
+    <ID>CyclomaticComplexMethod:ComposeViewModel.kt$ComposeViewModel$private suspend fun load()</ID>
+    <ID>MaxLineLength:ComposeScreen.kt$title = { Text(stringResource(state.mode.titleRes()), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }</ID>
+    <ID>MaximumLineLength:ComposeScreen.kt$ </ID>
+    <ID>NestedBlockDepth:ComposeViewModel.kt$ComposeViewModel$private suspend fun load()</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:ComposeViewModel.kt$ComposeViewModel$/** The message as first shown (prefilled reply, signature…). Closing without changes discards it. */</ID>
+    <ID>TooGenericExceptionCaught:ComposeViewModel.kt$ComposeViewModel$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

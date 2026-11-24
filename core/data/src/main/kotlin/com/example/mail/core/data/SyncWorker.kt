@@ -1,0 +1,89 @@
+package com.example.mail.core.data
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@HiltWorker
+class SyncWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val syncer: Syncer,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val shouldRetry = syncer.syncAll()
+        return if (shouldRetry && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 3
+    }
+}
+
+@Singleton
+class SyncScheduler @Inject constructor(
+    @ApplicationContext context: Context,
+) {
+    private val workManager = WorkManager.getInstance(context)
+    private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    /** Background polling. Android's minimum period is 15 minutes; push comes in a later phase. */
+    fun schedulePeriodic() {
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    /**
+     * Pull-to-refresh, app open, account added. Coalesces with a sync that is already running.
+     * No network constraint: Android only counts a network as "connected" once it has verified
+     * internet access, which a LAN-only mail server or captive Wi-Fi never passes. Failures just retry.
+     */
+    fun syncNow() {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>().build()
+        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
+    }
+
+    /**
+     * Like [syncNow], but if a sync is already running, another one follows it: the server just told us something
+     * changed, possibly after the running sync already looked.
+     */
+    fun syncAfterCurrent() {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>().build()
+        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
+    val isSyncing: Flow<Boolean> = workManager.getWorkInfosForUniqueWorkFlow(NOW).map { infos ->
+        infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+    }
+
+    init {
+        // Earlier builds queued this with a network constraint that can wait forever; retire it.
+        workManager.cancelUniqueWork(LEGACY_NOW)
+    }
+
+    private companion object {
+        const val PERIODIC = "sync-periodic"
+        const val NOW = "sync-now-v2"
+        const val LEGACY_NOW = "sync-now"
+    }
+}

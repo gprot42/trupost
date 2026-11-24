@@ -1,0 +1,57 @@
+package com.example.mail.core.data
+
+import com.example.mail.core.common.MailLog
+import com.example.mail.core.database.dao.AccountDao
+import com.example.mail.core.database.entity.toModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import javax.inject.Inject
+
+/**
+ * New mail as it arrives, while the app is on screen: listens on every account whose server can tell us about
+ * changes (IMAP IDLE) and syncs straight away. Other accounts keep the foreground poll.
+ */
+class LiveUpdates @Inject constructor(
+    private val accountDao: AccountDao,
+    private val engines: EngineRegistry,
+    private val scheduler: SyncScheduler,
+) {
+    /** Runs until cancelled. Collect it only while the app is visible. */
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+    suspend fun run() {
+        accountDao.observeAll()
+            .map { rows -> rows.map { it.toModel() }.filter { !it.needsReauth } }
+            // The account rows change after every sync (cursor, time); only reconnect when the set of accounts does.
+            // Accounts that need signing in again are filtered out above, so fixing one reconnects it.
+            .distinctUntilChanged { a, b -> a.map { it.id } == b.map { it.id } }
+            .flatMapLatest { accounts ->
+                MailLog.d(TAG, "watching ${accounts.size} account(s)")
+                if (accounts.isEmpty()) {
+                    emptyFlow()
+                } else {
+                    accounts.map { account ->
+                        (runCatching { engines.forAccount(account) }.getOrNull()?.inboxChanges(account) ?: emptyFlow())
+                            .catch { MailLog.w(TAG, "live updates stopped for an account", it) }
+                    }.merge()
+                }
+            }
+            // A burst of server notifications (several messages arriving at once) becomes one sync.
+            .debounce(DEBOUNCE_MS)
+            .collect {
+                MailLog.d(TAG, "change pushed by server; syncing")
+                scheduler.syncAfterCurrent()
+            }
+    }
+
+    private companion object {
+        const val TAG = "LiveUpdates"
+        const val DEBOUNCE_MS = 500L
+    }
+}

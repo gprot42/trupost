@@ -1,0 +1,163 @@
+package com.example.mail.feature.accounts
+
+import com.example.mail.core.designsystem.component.SettingsButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mail.core.designsystem.component.InitialBadge
+import com.example.mail.core.designsystem.component.LargeTitle
+import com.example.mail.core.designsystem.component.ListRow
+import com.example.mail.core.designsystem.component.Notice
+import com.example.mail.core.designsystem.component.NoticeTone
+import com.example.mail.core.designsystem.icon.MailIcons
+import com.example.mail.core.designsystem.theme.MailTheme
+import com.example.mail.core.designsystem.theme.Space
+
+@Composable
+fun AddAccountRoute(
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onImap: (preset: String) -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
+    viewModel: AddAccountViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        viewModel.onConsentResult(result.resultCode, result.data)
+    }
+    val microsoft = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        viewModel.onMicrosoftResult(result.resultCode, result.data)
+    }
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is AddAccountEvent.LaunchConsent -> consent.launch(IntentSenderRequest.Builder(event.intentSender).build())
+                is AddAccountEvent.LaunchMicrosoft -> microsoft.launch(event.intent)
+                AddAccountEvent.Done -> onDone()
+            }
+        }
+    }
+    AddAccountScreen(state, onBack, onGoogle = viewModel::addGmail, onMicrosoft = viewModel::addMicrosoft, onImap = onImap, onOpenSettings = onOpenSettings)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddAccountScreen(
+    state: AddAccountUiState,
+    onBack: () -> Unit,
+    onGoogle: () -> Unit,
+    onMicrosoft: () -> Unit = {},
+    onImap: (String) -> Unit = {},
+    onOpenSettings: (() -> Unit)? = null,
+) {
+    Scaffold(
+        containerColor = MailTheme.colors.paper,
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(MailIcons.Back, contentDescription = stringResource(R.string.accounts_back))
+                    }
+                },
+                actions = { SettingsButton(onOpenSettings) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MailTheme.colors.paper),
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            LargeTitle(
+                title = stringResource(R.string.accounts_add_title),
+                subtitle = stringResource(R.string.accounts_add_subtitle),
+            )
+            Notice(text = stringResource(R.string.accounts_privacy_body), tone = NoticeTone.Info)
+
+            state.error?.let { error ->
+                Notice(text = stringResource(error.messageRes()), tone = NoticeTone.Warning)
+            }
+
+            SectionLabel(stringResource(R.string.accounts_available))
+            ListRow(
+                title = stringResource(R.string.accounts_gmail),
+                subtitle = stringResource(R.string.accounts_gmail_subtitle),
+                leading = { InitialBadge("G") },
+                trailing = if (state.working) {
+                    { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) }
+                } else {
+                    null
+                },
+                enabled = !state.working,
+                onClick = onGoogle,
+            )
+
+            ListRow(
+                title = stringResource(R.string.accounts_outlook),
+                subtitle = stringResource(R.string.accounts_outlook_subtitle),
+                leading = { InitialBadge("O") },
+                enabled = !state.working,
+                onClick = onMicrosoft,
+            )
+            listOf(
+                Triple(R.string.accounts_yahoo, "Y", "yahoo"),
+                Triple(R.string.accounts_aol, "A", "aol"),
+                Triple(R.string.accounts_icloud, "i", "icloud"),
+            ).forEach { (label, initial, preset) ->
+                ListRow(
+                    title = stringResource(label),
+                    subtitle = stringResource(R.string.accounts_app_password_subtitle),
+                    leading = { InitialBadge(initial) },
+                    enabled = !state.working,
+                    onClick = { onImap(preset) },
+                )
+            }
+            ListRow(
+                title = stringResource(R.string.accounts_imap),
+                subtitle = stringResource(R.string.accounts_imap_subtitle),
+                leading = { InitialBadge("@", color = MaterialTheme.colorScheme.surfaceVariant) },
+                enabled = !state.working,
+                onClick = { onImap("other") },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = Space.gutter, end = Space.gutter, top = Space.xl, bottom = Space.xs),
+    )
+}
+
+private fun AddAccountError.messageRes(): Int = when (this) {
+    AddAccountError.OAUTH_NOT_CONFIGURED -> R.string.accounts_error_oauth
+    AddAccountError.MICROSOFT_NOT_CONFIGURED -> R.string.accounts_error_microsoft
+    AddAccountError.GMAIL_API_DISABLED -> R.string.accounts_error_api_disabled
+    AddAccountError.NETWORK -> R.string.accounts_error_network
+    AddAccountError.UNKNOWN -> R.string.accounts_error_unknown
+}

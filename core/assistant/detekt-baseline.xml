@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>MaxLineLength:CorpusTest.kt$CorpusTest$val plain = "You're going to Lisbon. Booking reference KX7Q2P. SW 214 Fri 12 Dec London (LHR) 07:40 Lisbon (LIS) 10:15. Your flight itinerary is attached."</ID>
+    <ID>MaxLineLength:Extractors.kt$Dates$private val dayMonth = Regex("""\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?""", RegexOption.IGNORE_CASE)</ID>
+    <ID>MaxLineLength:Extractors.kt$Dates$private val monthDay = Regex("""\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?""", RegexOption.IGNORE_CASE)</ID>
+    <ID>MaxLineLength:Extractors.kt$Tracking$private val eta = Regex("""(?i)(?:arriv(?:es|ing)|estimated delivery(?: date)?:?|expected(?: delivery)?:?|delivery by)\s+([A-Za-z]+(?:,? (?:by )?\d{1,2}(?::\d{2})?\s?(?:am|pm)?)?)""")</ID>
+    <ID>MaximumLineLength:CorpusTest.kt$CorpusTest$ </ID>
+    <ID>MaximumLineLength:Extractors.kt$Dates$ </ID>
+    <ID>MaximumLineLength:Extractors.kt$Tracking$ </ID>
+    <ID>PropertyWrapping:Extractors.kt$Dates$private val dayMonth = Regex("""\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?""", RegexOption.IGNORE_CASE)</ID>
+    <ID>PropertyWrapping:Extractors.kt$Dates$private val monthDay = Regex("""\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?""", RegexOption.IGNORE_CASE)</ID>
+    <ID>PropertyWrapping:Extractors.kt$Flights$private val ref = Regex("""(?i)\b(?:booking (?:ref(?:erence)?|code)|confirmation (?:code|number)|record locator|PNR)\s*[:#]?\s*([A-Z0-9]{6})\b""")</ID>
+    <ID>PropertyWrapping:Extractors.kt$Flights$private val route = Regex("""\(([A-Z]{3})\)[^()]{0,40}?\(([A-Z]{3})\)|\b([A-Z]{3})\s*(?:→|-&gt;|–|-|to)\s*([A-Z]{3})\b""")</ID>
+    <ID>PropertyWrapping:Extractors.kt$Money$private val amountRe = Regex("""(?:([$€£])\s?(\d{1,3}(?:[,.]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2}))|(\d+(?:[.,]\d{2}))\s?(EUR|USD|GBP))""")</ID>
+    <ID>PropertyWrapping:Extractors.kt$Money$private val billWords = Regex("""(?i)\b(amount due|payment due|bill is ready|statement is ready|balance due|total due)\b""")</ID>
+    <ID>PropertyWrapping:Extractors.kt$Money$private val receiptWords = Regex("""(?i)\b(receipt|order confirmation|thank you for your order|order total|payment received|you paid)\b""")</ID>
+    <ID>PropertyWrapping:Extractors.kt$Text$val parts = listOfNotNull(input.subject, input.plainText?.takeIf { it.isNotBlank() }, htmlText?.takeIf { it.isNotBlank() })</ID>
+    <ID>PropertyWrapping:Extractors.kt$Tracking$private val eta = Regex("""(?i)(?:arriv(?:es|ing)|estimated delivery(?: date)?:?|expected(?: delivery)?:?|delivery by)\s+([A-Za-z]+(?:,? (?:by )?\d{1,2}(?::\d{2})?\s?(?:am|pm)?)?)""")</ID>
+    <ID>PropertyWrapping:Extractors.kt$Tracking$private val shipping = Regex("""(?i)\b(shipped|on (?:its|the) way|out for delivery|tracking|track your|dispatched|delivery)\b""")</ID>
+  </CurrentIssues>
+</SmellBaseline>

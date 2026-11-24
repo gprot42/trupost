@@ -1,0 +1,374 @@
+package com.example.mail.feature.compose
+
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.mail.core.designsystem.component.SettingsButton
+import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mail.core.data.currentTimePresets
+import com.example.mail.core.designsystem.component.AttachmentTile
+import com.example.mail.core.designsystem.component.TimeChoiceSheet
+import com.example.mail.core.designsystem.component.TimeOption
+import com.example.mail.core.designsystem.component.timeCancelLabel
+import com.example.mail.core.designsystem.component.timeOkLabel
+import com.example.mail.core.designsystem.component.timePickLabel
+import com.example.mail.core.designsystem.component.timePresetLabel
+import com.example.mail.core.designsystem.component.ListDivider
+import com.example.mail.core.designsystem.component.Notice
+import com.example.mail.core.designsystem.component.NoticeTone
+import com.example.mail.core.designsystem.icon.MailIcons
+import com.example.mail.core.designsystem.theme.MailTheme
+import com.example.mail.core.designsystem.theme.Space
+import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.DraftAttachment
+
+@Composable
+fun ComposeRoute(onClosed: () -> Unit, onSent: () -> Unit, onOpenSettings: (() -> Unit)? = null, viewModel: ComposeViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) viewModel.addAttachments(uris)
+    }
+    LaunchedEffect(Unit) {
+        viewModel.events.collect {
+            when (it) {
+                ComposeEvent.Closed -> onClosed()
+                ComposeEvent.Sent -> onSent()
+            }
+        }
+    }
+    BackHandler(onBack = viewModel::close)
+    ComposeScreen(
+        state = state,
+        onOpenSettings = onOpenSettings,
+        actions = ComposeActions(
+            onClose = viewModel::close,
+            onSend = viewModel::send,
+            onSchedule = viewModel::schedule,
+            onAttach = { pick.launch(arrayOf("*/*")) },
+            onTo = viewModel::onTo,
+            onCc = viewModel::onCc,
+            onBcc = viewModel::onBcc,
+            onSubject = viewModel::onSubject,
+            onBody = viewModel::onBody,
+            onFrom = viewModel::onFrom,
+            onShowCcBcc = viewModel::showCcBcc,
+            onRemoveAttachment = viewModel::removeAttachment,
+            onDiscard = viewModel::discard,
+            onDismissError = viewModel::dismissError,
+        ),
+    )
+}
+
+data class ComposeActions(
+    val onClose: () -> Unit = {},
+    val onSend: () -> Unit = {},
+    val onSchedule: (Long) -> Unit = {},
+    val onAttach: () -> Unit = {},
+    val onTo: (String) -> Unit = {},
+    val onCc: (String) -> Unit = {},
+    val onBcc: (String) -> Unit = {},
+    val onSubject: (String) -> Unit = {},
+    val onBody: (String) -> Unit = {},
+    val onFrom: (AccountId) -> Unit = {},
+    val onShowCcBcc: () -> Unit = {},
+    val onRemoveAttachment: (DraftAttachment) -> Unit = {},
+    val onDiscard: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+/** @param autoFocus false in screenshot tests, where a blinking cursor makes renders non-deterministic. */
+fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boolean = true, onOpenSettings: (() -> Unit)? = null) {
+    var scheduling by remember { mutableStateOf(false) }
+    if (scheduling) {
+        TimeChoiceSheet(
+            title = stringResource(R.string.compose_send_later),
+            options = currentTimePresets().map { (key, at) -> TimeOption(timePresetLabel(key), at) },
+            customLabel = timePickLabel(),
+            confirmLabel = timeOkLabel(),
+            cancelLabel = timeCancelLabel(),
+            onPick = { at -> scheduling = false; actions.onSchedule(at) },
+            onDismiss = { scheduling = false },
+        )
+    }
+    Scaffold(
+        containerColor = MailTheme.colors.paper,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(state.mode.titleRes()), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = actions.onClose) { Icon(MailIcons.Close, stringResource(R.string.compose_close)) }
+                },
+                actions = {
+                    SettingsButton(onOpenSettings)
+                    IconButton(onClick = actions.onDiscard, enabled = !state.loading) {
+                        Icon(MailIcons.Trash, stringResource(R.string.compose_discard))
+                    }
+                    IconButton(onClick = actions.onAttach, enabled = !state.loading) {
+                        Icon(MailIcons.Paperclip, stringResource(R.string.compose_attach))
+                    }
+                    IconButton(onClick = { scheduling = true }, enabled = !state.loading && !state.sending) {
+                        Icon(MailIcons.Clock, stringResource(R.string.compose_send_later))
+                    }
+                    FilledIconButton(
+                        onClick = actions.onSend,
+                        enabled = !state.loading && !state.sending,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.padding(end = Space.s).size(48.dp),
+                    ) {
+                        Icon(MailIcons.Send, stringResource(R.string.compose_send))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MailTheme.colors.paper),
+            )
+        },
+    ) { padding ->
+        if (state.loading) {
+            Box(Modifier.fillMaxSize().padding(padding)) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+            return@Scaffold
+        }
+        // Put the cursor where the user will type first: To for a new message, the body for a reply.
+        val toFocus = remember { FocusRequester() }
+        val bodyFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            if (!autoFocus) return@LaunchedEffect
+            if (state.to.isBlank()) toFocus.requestFocus() else bodyFocus.requestFocus()
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            state.error?.let { error ->
+                Notice(
+                    text = errorText(error),
+                    tone = NoticeTone.Warning,
+                    actionLabel = stringResource(R.string.compose_ok),
+                    onAction = actions.onDismissError,
+                )
+            }
+            if (state.accounts.size > 1) {
+                FromRow(state, actions.onFrom)
+                ListDivider()
+            }
+            Field(
+                label = stringResource(R.string.compose_to),
+                value = state.to,
+                onValueChange = actions.onTo,
+                keyboardType = KeyboardType.Email,
+                focusRequester = toFocus,
+                trailing = if (!state.showCcBcc) {
+                    { TextButton(onClick = actions.onShowCcBcc) { Text(stringResource(R.string.compose_cc_bcc)) } }
+                } else {
+                    null
+                },
+            )
+            ListDivider()
+            if (state.showCcBcc) {
+                Field(stringResource(R.string.compose_cc), state.cc, actions.onCc, KeyboardType.Email)
+                ListDivider()
+                Field(stringResource(R.string.compose_bcc), state.bcc, actions.onBcc, KeyboardType.Email)
+                ListDivider()
+            }
+            Field(stringResource(R.string.compose_subject), state.subject, actions.onSubject, KeyboardType.Text, capitalize = true)
+            ListDivider()
+
+            if (state.attachments.isNotEmpty()) {
+                val context = LocalContext.current
+                FlowRow(
+                    Modifier.padding(horizontal = Space.l, vertical = Space.s),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    state.attachments.forEach { a ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AttachmentTile(a.filename, Formatter.formatShortFileSize(context, a.sizeBytes), onClick = {})
+                            IconButton(onClick = { actions.onRemoveAttachment(a) }) {
+                                Icon(MailIcons.Close, stringResource(R.string.compose_remove_attachment, a.filename), Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            BodyField(state, actions.onBody, bodyFocus)
+        }
+    }
+}
+
+/** The message text. Keeps its own cursor so a suggested reply can start with the cursor after the suggestion. */
+@Composable
+private fun BodyField(state: ComposeUiState, onBody: (String) -> Unit, focus: FocusRequester) {
+    // Holds the cursor; the text itself lives in the ViewModel (drafts are saved from there).
+    var bodyField by remember { mutableStateOf(TextFieldValue(state.body, TextRange(state.bodyCursor.coerceIn(0, state.body.length)))) }
+    // The body only changes from outside once, when the draft finishes loading. After that the field leads and
+    // the ViewModel follows; syncing back on every change would race with typing and jump the cursor.
+    LaunchedEffect(state.loading) {
+        if (!state.loading && bodyField.text != state.body) {
+            bodyField = TextFieldValue(state.body, TextRange(state.bodyCursor.coerceIn(0, state.body.length)))
+        }
+    }
+    TextField(
+        value = bodyField,
+        onValueChange = {
+            bodyField = it
+            if (it.text != state.body) onBody(it.text)
+        },
+        placeholder = { Text(stringResource(R.string.compose_body_hint)) },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        colors = transparentFieldColors(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp).padding(horizontal = Space.xs).focusRequester(focus),
+    )
+}
+
+@Composable
+private fun Field(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    keyboardType: KeyboardType,
+    capitalize: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Grows with large font sizes; screen readers get the label from the field itself instead.
+            modifier = Modifier.widthIn(min = 64.dp).padding(end = Space.s).clearAndSetSemantics { },
+        )
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                imeAction = ImeAction.Next,
+                capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+            ),
+            colors = transparentFieldColors(),
+            modifier = Modifier.weight(1f).semantics { contentDescription = label }
+                .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m },
+        )
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun FromRow(state: ComposeUiState, onFrom: (AccountId) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val current = state.accounts.firstOrNull { it.id == state.from }
+    Row(Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.compose_from),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(64.dp),
+        )
+        Box(Modifier.weight(1f)) {
+            TextButton(onClick = { open = true }) { Text(current?.email.orEmpty(), style = MaterialTheme.typography.bodyLarge) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                state.accounts.forEach { account ->
+                    DropdownMenuItem(
+                        text = { Text(account.email) },
+                        onClick = {
+                            onFrom(account.id)
+                            open = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun transparentFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    disabledContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+)
+
+@Composable
+private fun errorText(error: ComposeError): String = when (error) {
+    ComposeError.NoRecipients -> stringResource(R.string.compose_error_no_recipients)
+    is ComposeError.InvalidAddresses -> stringResource(R.string.compose_error_invalid, error.addresses.joinToString(", "))
+    ComposeError.AttachFailed -> stringResource(R.string.compose_error_attach)
+    ComposeError.LoadFailed -> stringResource(R.string.compose_error_load)
+}
+
+private fun ComposeMode.titleRes() = when (this) {
+    ComposeMode.NEW, ComposeMode.DRAFT -> R.string.compose_title_new
+    ComposeMode.REPLY -> R.string.compose_title_reply
+    ComposeMode.REPLY_ALL -> R.string.compose_title_reply_all
+    ComposeMode.FORWARD -> R.string.compose_title_forward
+}

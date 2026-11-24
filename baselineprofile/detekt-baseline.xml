@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>SpacingBetweenDeclarationsWithAnnotations:StartupBenchmark.kt$StartupBenchmark$@Test fun scrollWithProfile()</ID>
+    <ID>SpacingBetweenDeclarationsWithAnnotations:StartupBenchmark.kt$StartupBenchmark$@Test fun startupWithProfile()</ID>
+    <ID>UnusedPrivateProperty:Journeys.kt$attempt</ID>
+  </CurrentIssues>
+</SmellBaseline>

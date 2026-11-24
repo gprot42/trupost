@@ -1,0 +1,270 @@
+package com.example.mail.providers.gmail
+
+import com.example.mail.core.common.MailLog
+import com.example.mail.core.database.dao.AccountDao
+import com.example.mail.core.database.dao.MessageDao
+import com.example.mail.core.database.dao.PendingOpDao
+import com.example.mail.core.database.entity.AttachmentEntity
+import com.example.mail.core.database.entity.MessageBodyEntity
+import com.example.mail.core.database.entity.MessageEntity
+import com.example.mail.core.database.entity.MessageLabelEntity
+import com.example.mail.core.model.Account
+import com.example.mail.core.model.Attachment
+import com.example.mail.core.model.EmailAddress
+import com.example.mail.core.model.MessageId
+import com.example.mail.core.model.Provider
+import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.mime.MimeBuilder
+import com.example.mail.core.model.OutgoingMessage
+import com.example.mail.core.sync.PermanentFailureException
+import com.example.mail.core.sync.PendingOp
+import com.example.mail.core.sync.ReauthRequiredException
+import com.example.mail.core.sync.SyncResult
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import org.jsoup.parser.Parser
+import retrofit2.HttpException
+import java.time.Duration
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class GmailEngine @Inject constructor(
+    private val api: GmailApi,
+    private val authorizer: GmailAuthorizer,
+    private val accountDao: AccountDao,
+    private val messageDao: MessageDao,
+    private val pendingOpDao: PendingOpDao,
+) : MailEngine {
+
+    override val provider = Provider.GMAIL
+
+    override suspend fun initialSync(account: Account, window: Duration) = withAuth(account) { auth ->
+        // Read the history ID *before* listing so nothing that arrives mid-sync is missed.
+        val startHistoryId = api.profile(auth).historyId
+        val ids = mutableListOf<String>()
+        var page: String? = null
+        do {
+            val resp = api.listMessages(auth, query = "newer_than:${window.toDays()}d", pageToken = page)
+            resp.messages?.forEach { ids += it.id }
+            page = resp.nextPageToken
+        } while (page != null && ids.size < MAX_INITIAL_MESSAGES)
+
+        val stored = fetchAndStore(account, auth, ids.take(MAX_INITIAL_MESSAGES))
+        accountDao.updateCursor(account.id.value, startHistoryId, System.currentTimeMillis())
+        MailLog.i(TAG, "initial sync stored $stored messages")
+    }
+
+    override suspend fun deltaSync(account: Account): SyncResult {
+        val cursor = accountDao.get(account.id.value)?.syncCursor
+            ?: return fullResync(account, clearFirst = false)
+
+        return withAuth(account) { auth ->
+            val history = mutableListOf<History>()
+            var latest = cursor
+            var page: String? = null
+            try {
+                do {
+                    val resp = api.listHistory(auth, startHistoryId = cursor, pageToken = page)
+                    resp.history?.let(history::addAll)
+                    resp.historyId?.let { latest = it }
+                    page = resp.nextPageToken
+                } while (page != null)
+            } catch (e: HttpException) {
+                // 404: the start history ID is too old (Gmail keeps roughly a week). Start over.
+                if (e.code() == 404) return@withAuth fullResync(account, clearFirst = true)
+                throw e
+            }
+
+            val delta = HistoryDelta.from(history)
+            delta.removed.map { localId(account, it) }.chunked(SQL_CHUNK).forEach { messageDao.delete(it) }
+            val stored = fetchAndStore(account, auth, delta.changed.toList())
+            accountDao.updateCursor(account.id.value, latest, System.currentTimeMillis())
+            SyncResult(changed = stored, removed = delta.removed.size, cursor = latest)
+        }
+    }
+
+    private suspend fun fullResync(account: Account, clearFirst: Boolean): SyncResult {
+        if (clearFirst) messageDao.deleteAllForAccount(account.id.value)
+        initialSync(account, MailEngine.DEFAULT_WINDOW)
+        return SyncResult(changed = 0, removed = 0, cursor = null, fullResync = true)
+    }
+
+    override suspend fun fetchBody(account: Account, messageId: MessageId) = withAuth(account) { auth ->
+        val local = messageDao.get(messageId.value) ?: return@withAuth
+        val msg = try {
+            api.getMessage(auth, local.remoteId, GmailApi.FORMAT_FULL)
+        } catch (e: HttpException) {
+            if (e.code() == 404) {
+                messageDao.delete(listOf(local.id))
+                return@withAuth
+            }
+            throw e
+        }
+        val parsed = msg.payload?.let(GmailMimeParser::parse) ?: ParsedBody(null, null, emptyList())
+        messageDao.saveBody(
+            MessageBodyEntity(local.id, parsed.html, parsed.plainText, System.currentTimeMillis()),
+            parsed.attachments.map {
+                AttachmentEntity(
+                    id = "${local.id}|${it.partId}",
+                    messageId = local.id,
+                    remoteId = it.attachmentId,
+                    filename = it.filename,
+                    mimeType = it.mimeType,
+                    sizeBytes = it.size,
+                    isInline = it.isInline,
+                    contentId = it.contentId,
+                )
+            },
+        )
+    }
+
+    override suspend fun downloadAttachment(account: Account, attachment: Attachment): ByteArray =
+        withAuth(account) { auth ->
+            val message = checkNotNull(messageDao.get(attachment.messageId.value)) { "message gone" }
+            val row = checkNotNull(messageDao.attachment(attachment.id)) { "attachment gone" }
+            val body = api.getAttachment(auth, message.remoteId, row.remoteId)
+            GmailMimeParser.decodeBase64Url(checkNotNull(body.data) { "empty attachment" })
+        }
+
+    override suspend fun apply(account: Account, op: PendingOp) = withAuth(account) { auth ->
+        val remoteIds = messageDao.getMany(op.messageIds.map { it.value }).map { it.remoteId }
+        if (remoteIds.isEmpty()) return@withAuth // messages deleted locally since; nothing to do
+        permanentOn4xx {
+            when (op) {
+                is PendingOp.Modify -> remoteIds.chunked(BATCH_MODIFY_LIMIT).forEach { ids ->
+                    api.batchModify(auth, BatchModifyRequest(ids, op.addLabels.toList(), op.removeLabels.toList()))
+                }
+                is PendingOp.Trash -> remoteIds.forEach { ignore404 { api.trash(auth, it) } }
+                is PendingOp.Untrash -> remoteIds.forEach { ignore404 { api.untrash(auth, it) } }
+            }
+        }
+    }
+
+    override suspend fun send(account: Account, message: OutgoingMessage) = withAuth(account) { auth ->
+        val raw = Base64.getUrlEncoder().withoutPadding().encodeToString(MimeBuilder.build(message))
+        permanentOn4xx { api.send(auth, SendRequest(raw, message.threadRemoteId)) }
+        Unit
+    }
+
+    override suspend fun search(account: Account, query: String): List<MessageId> = withAuth(account) { auth ->
+        val ids = api.listMessages(auth, query = query, maxResults = SEARCH_LIMIT).messages.orEmpty().map { it.id }
+        fetchAndStore(account, auth, ids)
+        ids.map { MessageId(localId(account, it)) }
+    }
+
+    /** 4xx other than 401 (handled by withAuth) and 429 (rate limit) won't succeed on retry. */
+    private inline fun <T> permanentOn4xx(block: () -> T): T = try {
+        block()
+    } catch (e: HttpException) {
+        val code = e.code()
+        if (code in 400..499 && code != 401 && code != 429) throw PermanentFailureException("Gmail rejected request: $code", e)
+        throw e
+    }
+
+    private inline fun ignore404(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: HttpException) {
+            if (e.code() != 404) throw e
+        }
+    }
+
+    /** Fetches metadata for [remoteIds] in parallel and stores them. Returns how many were stored. */
+    private suspend fun fetchAndStore(account: Account, auth: String, remoteIds: List<String>): Int {
+        if (remoteIds.isEmpty()) return 0
+        val permits = Semaphore(PARALLEL_REQUESTS)
+        var stored = 0
+        for (chunk in remoteIds.chunked(SQL_CHUNK)) {
+            val messages = coroutineScope {
+                chunk.map { id ->
+                    async {
+                        permits.withPermit {
+                            try {
+                                api.getMessage(auth, id, GmailApi.FORMAT_METADATA, METADATA_HEADERS)
+                            } catch (e: HttpException) {
+                                if (e.code() == 404) null else throw e // deleted since it was listed
+                            }
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+            val gone = chunk.toSet() - messages.map { it.id }.toSet()
+            if (gone.isNotEmpty()) messageDao.delete(gone.map { localId(account, it) })
+
+            // Messages with unconfirmed local edits keep their local state until the edit is applied.
+            val pending = pendingOpDao.pendingMessageIds(account.id.value).toSet()
+            val fresh = messages.filter { localId(account, it.id) !in pending }
+            val rows = fresh.map { it.toEntity(account) }
+            val labels = fresh.flatMap { m ->
+                m.labelIds.orEmpty().map { MessageLabelEntity(localId(account, m.id), it) }
+            }
+            messageDao.upsertWithLabels(rows, labels)
+            stored += rows.size
+        }
+        return stored
+    }
+
+    private fun GmailMessage.toEntity(account: Account): MessageEntity {
+        val headers = payload
+        val from = EmailAddress.parseList(headers?.header("From")).firstOrNull()
+        val labels = labelIds.orEmpty()
+        return MessageEntity(
+            id = localId(account, id),
+            accountId = account.id.value,
+            threadId = "${account.id.value}|$threadId",
+            remoteId = id,
+            fromAddress = from?.address.orEmpty(),
+            fromName = from?.name,
+            toLine = headers?.header("To").orEmpty(),
+            ccLine = headers?.header("Cc").orEmpty(),
+            replyToLine = headers?.header("Reply-To").orEmpty(),
+            messageIdHeader = headers?.header("Message-ID") ?: headers?.header("Message-Id"),
+            referencesHeader = headers?.header("References"),
+            listUnsubscribe = headers?.header("List-Unsubscribe"),
+            listUnsubscribePost = headers?.header("List-Unsubscribe-Post"),
+            // Gmail lists its own Authentication-Results first.
+            authResults = headers?.header("Authentication-Results"),
+            readReceiptRequested = headers?.header("Disposition-Notification-To") != null || headers?.header("Return-Receipt-To") != null,
+            subject = headers?.header("Subject").orEmpty(),
+            snippet = Parser.unescapeEntities(snippet.orEmpty(), false),
+            receivedAtMillis = internalDate?.toLongOrNull() ?: 0L,
+            isRead = SystemLabels.UNREAD !in labels,
+            isStarred = SystemLabels.STARRED in labels,
+            // Metadata format has no part list; multipart/mixed is the standard container for attachments.
+            hasAttachments = payload?.mimeType.equals("multipart/mixed", ignoreCase = true),
+        )
+    }
+
+    /** Runs [block] with a fresh `Bearer` header; a 401 from Gmail means the grant is gone. */
+    private suspend inline fun <T> withAuth(account: Account, block: (String) -> T): T {
+        val token = authorizer.accessToken(account)
+        return try {
+            block("Bearer $token")
+        } catch (e: HttpException) {
+            if (e.code() == 401) throw ReauthRequiredException(account.id, e)
+            throw e
+        }
+    }
+
+    private companion object {
+        const val TAG = "GmailEngine"
+        const val MAX_INITIAL_MESSAGES = 2_000
+        const val PARALLEL_REQUESTS = 8
+        const val SQL_CHUNK = 200
+        val METADATA_HEADERS = listOf(
+            "From", "To", "Cc", "Reply-To", "Subject", "Date", "Message-ID", "References",
+            "List-Unsubscribe", "List-Unsubscribe-Post",
+            "Authentication-Results", "Disposition-Notification-To", "Return-Receipt-To",
+        )
+        const val BATCH_MODIFY_LIMIT = 1000
+        const val SEARCH_LIMIT = 50
+
+        fun localId(account: Account, remoteId: String) = "${account.id.value}|$remoteId"
+    }
+}

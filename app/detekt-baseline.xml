@@ -1,0 +1,22 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>Indentation:MainActivity.kt$MainActivity$ </ID>
+    <ID>LongMethod:MainActivity.kt$MainActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
+    <ID>MaxLineLength:InboxWidget.kt$Text(t.latest.from.displayName, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ColorProvider(Ink)))</ID>
+    <ID>MaxLineLength:InboxWidget.kt$Text(t.latest.subject.ifBlank { context.getString(R.string.widget_no_subject) }, maxLines = 1, style = TextStyle(fontSize = 13.sp, color = ColorProvider(Ink)))</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$onSmartReply = { messageId, text -&gt; nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) }</ID>
+    <ID>MaximumLineLength:InboxWidget.kt$ </ID>
+    <ID>MaximumLineLength:MainActivity.kt$MainActivity$ </ID>
+    <ID>MultiLineIfElse:InboxWidget.kt$context.getString(R.string.widget_none)</ID>
+    <ID>MultiLineIfElse:InboxWidget.kt$context.resources.getQuantityString(R.plurals.widget_unread, unread.size, unread.size)</ID>
+    <ID>MultiLineIfElse:MainActivity.kt$MainActivity$window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)</ID>
+    <ID>MultiLineIfElse:MainActivity.kt$MainActivity$window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)</ID>
+    <ID>SpacingBetweenDeclarationsWithAnnotations:MainActivity.kt$MainActivity$@Inject lateinit var liveUpdates: LiveUpdates</ID>
+    <ID>SpacingBetweenDeclarationsWithAnnotations:MainActivity.kt$MainActivity$@Inject lateinit var settingsRepository: SettingsRepository</ID>
+    <ID>SpacingBetweenDeclarationsWithComments:MainActivity.kt$MainActivity$/** Set when the widget's pencil is tapped. */</ID>
+    <ID>TopLevelPropertyNaming:InboxWidget.kt$private const val MAX_ROWS = 20</ID>
+    <ID>TopLevelPropertyNaming:MainActivity.kt$private const val FOREGROUND_SYNC_MS = 2 * 60 * 1000L</ID>
+  </CurrentIssues>
+</SmellBaseline>

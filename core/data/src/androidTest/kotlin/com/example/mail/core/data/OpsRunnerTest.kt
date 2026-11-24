@@ -1,0 +1,106 @@
+package com.example.mail.core.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mail.core.database.MailDatabase
+import com.example.mail.core.database.entity.AccountEntity
+import com.example.mail.core.database.entity.PendingOpEntity
+import com.example.mail.core.model.Account
+import com.example.mail.core.model.Attachment
+import com.example.mail.core.model.MessageId
+import com.example.mail.core.model.OutgoingMessage
+import com.example.mail.core.model.Provider
+import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.PendingOp
+import com.example.mail.core.sync.PermanentFailureException
+import com.example.mail.core.sync.ReauthRequiredException
+import com.example.mail.core.sync.SyncResult
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.IOException
+import java.time.Duration
+
+@RunWith(AndroidJUnit4::class)
+class OpsRunnerTest {
+    private lateinit var db: MailDatabase
+    private val engine = FakeEngine()
+    private lateinit var runner: OpsRunner
+
+    @Before
+    fun setUp() = runTest {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), MailDatabase::class.java)
+            .allowMainThreadQueries().build()
+        db.accountDao().insertIfAbsent(AccountEntity("a", Provider.GMAIL, "me@x.com", null))
+        runner = OpsRunner(db.pendingOpDao(), db.accountDao(), EngineRegistry(setOf(engine)))
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private suspend fun op(kind: String, vararg ids: String) =
+        db.pendingOpDao().enqueue(PendingOpEntity(accountId = "a", kind = kind, removeLabels = "INBOX", createdAtMillis = 0), ids.toList())
+
+    @Test
+    fun appliesInOrderAndClearsQueue() = runTest {
+        op("MODIFY", "m1"); op("TRASH", "m2"); op("UNTRASH", "m2")
+        assertFalse(runner.drainAll())
+        assertEquals(listOf("Modify", "Trash", "Untrash"), engine.applied.map { it::class.simpleName })
+        assertTrue(db.pendingOpDao().forAccount("a").isEmpty())
+    }
+
+    @Test
+    fun transientFailureStopsAndKeepsOrder() = runTest {
+        op("MODIFY", "m1"); op("TRASH", "m2")
+        engine.failWith = IOException("offline")
+        assertTrue(runner.drainAll())
+        assertEquals(2, db.pendingOpDao().forAccount("a").size)
+        assertEquals(1, db.pendingOpDao().forAccount("a").first().attempts)
+
+        engine.failWith = null
+        assertFalse(runner.drainAll())
+        assertEquals(listOf("Modify", "Trash"), engine.applied.map { it::class.simpleName })
+    }
+
+    @Test
+    fun permanentFailureDropsOnlyThatOp() = runTest {
+        op("MODIFY", "m1"); op("TRASH", "m2")
+        engine.failOnce = PermanentFailureException("404")
+        assertFalse(runner.drainAll())
+        assertEquals(listOf("Trash"), engine.applied.map { it::class.simpleName })
+        assertTrue(db.pendingOpDao().forAccount("a").isEmpty())
+    }
+
+    @Test
+    fun reauthMarksAccountAndKeepsOps() = runTest {
+        op("MODIFY", "m1")
+        engine.failWith = ReauthRequiredException(com.example.mail.core.model.AccountId("a"))
+        assertFalse(runner.drainAll())
+        assertTrue(db.accountDao().get("a")!!.needsReauth)
+        assertEquals(1, db.pendingOpDao().forAccount("a").size)
+    }
+
+    class FakeEngine : MailEngine {
+        override val provider = Provider.GMAIL
+        val applied = mutableListOf<PendingOp>()
+        var failWith: Exception? = null
+        var failOnce: Exception? = null
+        override suspend fun apply(account: Account, op: PendingOp) {
+            failOnce?.let { failOnce = null; throw it }
+            failWith?.let { throw it }
+            applied += op
+        }
+        override suspend fun initialSync(account: Account, window: Duration) = Unit
+        override suspend fun deltaSync(account: Account) = SyncResult(0, 0, null)
+        override suspend fun fetchBody(account: Account, messageId: MessageId) = Unit
+        override suspend fun downloadAttachment(account: Account, attachment: Attachment) = ByteArray(0)
+        override suspend fun send(account: Account, message: OutgoingMessage) = Unit
+        override suspend fun search(account: Account, query: String) = emptyList<MessageId>()
+    }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>AnnotationOnSeparateLine:AppLock.kt$DeviceAuth$@Suppress("DEPRECATION") setDeviceCredentialAllowed(true)</ID>
+    <ID>ReturnCount:AppLock.kt$AppLockTimer$fun shouldLock(enabled: Boolean): Boolean</ID>
+  </CurrentIssues>
+</SmellBaseline>

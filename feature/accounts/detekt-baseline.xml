@@ -1,0 +1,17 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:ImapSetupScreen.kt$ImapSetupViewModel$s.imapHost.isBlank() || s.smtpHost.isBlank() || imapPort == null || smtpPort == null</ID>
+    <ID>CyclomaticComplexMethod:ImapSetupScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ImapSetupRoute(onBack: () -&gt; Unit, onDone: () -&gt; Unit, onOpenSettings: (() -&gt; Unit)? = null, viewModel: ImapSetupViewModel = hiltViewModel())</ID>
+    <ID>CyclomaticComplexMethod:ImapSetupScreen.kt$ImapSetupViewModel$fun submit()</ID>
+    <ID>MaxLineLength:ImapSetupScreen.kt$Text(stringResource(R.string.imap_insecure_warning), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)</ID>
+    <ID>MaxLineLength:ImapSetupScreen.kt$TextButton</ID>
+    <ID>MaxLineLength:ImapSetupScreen.kt$label = { Text(stringResource(when (option) { Security.SSL_TLS -&gt; R.string.imap_ssl; Security.STARTTLS -&gt; R.string.imap_starttls; Security.NONE -&gt; R.string.imap_none })) }</ID>
+    <ID>MaxLineLength:ImapSetupScreen.kt$onSecurity = { v -&gt; viewModel.update { copy(smtpSecurity = v, smtpPort = when (v) { Security.SSL_TLS -&gt; "465"; Security.STARTTLS -&gt; "587"; Security.NONE -&gt; "25" }) } }</ID>
+    <ID>MaximumLineLength:ImapSetupScreen.kt$ </ID>
+    <ID>MultiLineIfElse:ImapSetupScreen.kt$CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)</ID>
+    <ID>MultiLineIfElse:ImapSetupScreen.kt$Text(stringResource(R.string.imap_sign_in))</ID>
+    <ID>TooGenericExceptionCaught:AddAccountViewModel.kt$AddAccountViewModel$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

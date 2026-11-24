@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder app name -->
+    <string name="app_name">Mail</string>
+    <string name="lock_title">Mail is locked</string>
+    <string name="lock_body">Unlock to read your mail.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock Mail</string>
+    <string name="lock_prompt_subtitle">Use your fingerprint, face or screen lock</string>
+    <string name="pane_empty_title">No conversation open</string>
+    <string name="pane_empty_body">Pick one from the list to read it here.</string>
+    <string name="widget_title">Inbox</string>
+    <string name="widget_description">Unread conversations, and a quick way to write.</string>
+    <string name="widget_none">Nothing unread</string>
+    <plurals name="widget_unread">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <string name="widget_all_read">You\'re all caught up.</string>
+    <string name="widget_locked">Mail is locked. Open the app to read.</string>
+    <string name="widget_compose">New message</string>
+    <string name="widget_no_subject">(no subject)</string>
+</resources>

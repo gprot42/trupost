@@ -1,0 +1,22 @@
+plugins {
+    alias(libs.plugins.mail.android.library)
+    alias(libs.plugins.mail.android.compose)
+    alias(libs.plugins.mail.hilt)
+}
+
+android {
+    namespace = "com.example.mail.feature.settings"
+}
+
+dependencies {
+    implementation(projects.core.data)
+    implementation(projects.core.security)
+    implementation(projects.core.common)
+    implementation(projects.core.designsystem)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
+
+    testImplementation(libs.kotlinx.coroutines.test)
+}

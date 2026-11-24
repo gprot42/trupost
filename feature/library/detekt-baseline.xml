@@ -1,0 +1,11 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>MaxLineLength:LibraryScreens.kt$ListRow(stringResource(R.string.people_conversations), leading = { Icon(MailIcons.Search, null) }, onClick = { chosen = null; onShowConversations(p.address) })</ID>
+    <ID>MaxLineLength:LibraryScreens.kt$Text(p.address, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs))</ID>
+    <ID>MaxLineLength:LibraryScreens.kt$leading = { Icon(if (a.attachment.mimeType.startsWith("image/")) MailIcons.Inbox else MailIcons.Paperclip, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) }</ID>
+    <ID>MaxLineLength:LibraryScreens.kt$subtitle = listOf(a.from, rememberShortDate(a.receivedAt), Formatter.formatShortFileSize(context, a.attachment.sizeBytes)).joinToString(" · ")</ID>
+    <ID>MaximumLineLength:LibraryScreens.kt$ </ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,0 +1,25 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:DevMailServer.kt$DevMailServer$@JvmStatic fun main(args: Array&lt;String&gt;)</ID>
+    <ID>CyclomaticComplexMethod:ImapClient.kt$ImapClient$fun body(folder: String, uid: Long): ImapBody?</ID>
+    <ID>LongMethod:DevMailServer.kt$DevMailServer$@JvmStatic fun main(args: Array&lt;String&gt;)</ID>
+    <ID>LoopWithTooManyJumpStatements:ImapEngine.kt$ImapEngine$for</ID>
+    <ID>MaxLineLength:DevMailServer.kt$DevMailServer$"\n unsub@local.test received: "</ID>
+    <ID>MaxLineLength:DevMailServer.kt$DevMailServer$MimeMessage(session, MimeBuilder.build(OutgoingMessage(EmailAddress("weekly@news.test", "Weekly Digest"), me, subject = "Your weekly digest", body = "Ten links you might like.")).inputStream())</ID>
+    <ID>MaxLineLength:DevMailServer.kt$DevMailServer$val first = OutgoingMessage(EmailAddress("rosa@club.test", "Rosa Lindqvist"), me, subject = "Climbing on Saturday?", body = "Are you in for Saturday at 10? Bring the long rope.\n\nRosa")</ID>
+    <ID>MaxLineLength:DevMailServer.kt$DevMailServer$}</ID>
+    <ID>MaxLineLength:ImapClientTest.kt$ImapClientTest$private</ID>
+    <ID>MaxLineLength:ImapConfig.kt$ImapPresets$config = { email -&gt; ImapConfig("imap.mail.yahoo.com", 993, Security.SSL_TLS, "smtp.mail.yahoo.com", 465, Security.SSL_TLS, email, appendSentCopy = false) }</ID>
+    <ID>MaximumLineLength:DevMailServer.kt$DevMailServer$ </ID>
+    <ID>MaximumLineLength:ImapClientTest.kt$ImapClientTest$ </ID>
+    <ID>MaximumLineLength:ImapConfig.kt$ImapPresets$ </ID>
+    <ID>MultiLineIfElse:ImapClient.kt$ImapClient$f.open(Folder.READ_ONLY, ResyncData(uidValidity, modSeq))</ID>
+    <ID>PropertyWrapping:DevMailServer.kt$DevMailServer$val first = OutgoingMessage(EmailAddress("rosa@club.test", "Rosa Lindqvist"), me, subject = "Climbing on Saturday?", body = "Are you in for Saturday at 10? Bring the long rope.\n\nRosa")</ID>
+    <ID>ReturnCount:ImapEngine.kt$ImapEngine$private fun locate(c: ImapClient, row: MessageEntity): ImapRef?</ID>
+    <ID>SwallowedException:ImapAccountSetup.kt$ImapAccountSetup$e: AuthenticationFailedException</ID>
+    <ID>ThrowsCount:ImapEngine.kt$ImapEngine$private suspend fun openClient(account: Account): Pair&lt;ImapClient, ImapConfig&gt;</ID>
+    <ID>TooGenericExceptionCaught:ImapEngine.kt$ImapEngine$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

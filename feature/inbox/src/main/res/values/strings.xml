@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_title">Inbox</string>
+    <string name="inbox_title_all">All inboxes</string>
+    <plurals name="inbox_unread">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <string name="inbox_all_read">All read</string>
+    <string name="inbox_all_accounts">%d accounts</string>
+
+    <string name="inbox_welcome_title">Your mail, only on your phone</string>
+    <string name="inbox_welcome_body">Add an account to get started. Sorting, search and protection all happen on this device. No one else reads your mail.</string>
+    <string name="inbox_add_account">Add account</string>
+    <string name="inbox_try_demo">Try with a demo mailbox</string>
+    <string name="inbox_demo_subtitle">Sample mail for testing (debug builds only)</string>
+
+    <string name="inbox_zero_title">You\'re all caught up</string>
+    <string name="inbox_zero_body">New mail will appear here.</string>
+    <string name="inbox_syncing">Syncing…</string>
+
+    <string name="inbox_unknown_sender">(unknown sender)</string>
+    <string name="inbox_no_subject">(no subject)</string>
+    <string name="inbox_me">me</string>
+    <string name="inbox_unread_state">Unread</string>
+    <string name="inbox_starred">Starred</string>
+    <string name="inbox_has_attachments">Has attachments</string>
+
+    <string name="inbox_reauth">Sign in again to keep syncing %1$s</string>
+    <string name="inbox_sign_in">Sign in</string>
+
+    <string name="inbox_search">Search mail</string>
+    <string name="inbox_compose">Write a message</string>
+    <string name="inbox_switch_account">Switch account</string>
+    <string name="inbox_mailboxes">Mailboxes</string>
+    <string name="inbox_box_packages">Packages</string>
+    <string name="inbox_box_travel">Travel</string>
+    <string name="inbox_box_receipts">Bills &amp; receipts</string>
+    <string name="inbox_filter_all">All</string>
+    <string name="inbox_filter_people">People</string>
+    <string name="inbox_filter_updates">Updates</string>
+    <string name="inbox_assistant_empty">Nothing found yet. This is filled in automatically, on this phone, from the mail you receive.</string>
+    <string name="inbox_why_title">Why is this here?</string>
+    <string name="inbox_why_short">Why?</string>
+    <string name="inbox_why_structured">The sender embedded this information for email apps to read (schema.org data). It was read on this phone; nothing was sent anywhere.</string>
+    <string name="inbox_why_pattern">It was spotted in the text of the email, on this phone. Nothing was sent anywhere.</string>
+    <string name="inbox_why_hide">Hide this</string>
+    <string name="inbox_why_wrong">Not correct</string>
+    <string name="inbox_box_screener">Screener</string>
+    <string name="inbox_box_snoozed">Snoozed</string>
+    <string name="inbox_subscriptions">Subscriptions</string>
+    <string name="inbox_people">People</string>
+    <string name="inbox_attachments">Attachments</string>
+    <string name="inbox_snooze_until">Snooze until…</string>
+    <string name="inbox_unsnooze">Return to inbox now</string>
+    <string name="inbox_action_snooze">Snooze</string>
+    <string name="inbox_undo_snoozed">Conversation snoozed</string>
+    <string name="inbox_undo_muted">Conversation muted</string>
+    <string name="inbox_undo_blocked">Sender blocked, their mail moved to trash</string>
+    <string name="inbox_notifications_off">Notifications are off, so you won\'t hear about new mail.</string>
+    <string name="inbox_turn_on">Turn on</string>
+    <string name="inbox_scheduled">“%1$s” will send %2$s</string>
+    <string name="inbox_edit">Edit</string>
+    <string name="inbox_screener_intro">First-time senders wait here. Allow them into your inbox, or block them. You\'re only asked once per sender.</string>
+    <string name="inbox_screener_allow">Allow</string>
+    <string name="inbox_screener_block">Block</string>
+    <plurals name="inbox_screener_waiting">
+        <item quantity="one">%d new sender waiting in the Screener</item>
+        <item quantity="other">%d new senders waiting in the Screener</item>
+    </plurals>
+    <string name="inbox_box_starred">Starred</string>
+    <string name="inbox_box_sent">Sent</string>
+    <string name="inbox_box_trash">Trash</string>
+    <string name="inbox_settings">Settings</string>
+    <string name="inbox_undo">Undo</string>
+    <string name="inbox_open">Open</string>
+    <string name="inbox_drafts">Drafts</string>
+    <string name="inbox_no_recipients">No recipients yet</string>
+    <string name="inbox_sending">Sending “%1$s”…</string>
+    <string name="inbox_send_failed">Couldn\'t send “%1$s”</string>
+    <string name="inbox_send_too_late">Too late to undo: the message is already on its way.</string>
+    <string name="inbox_action_archive">Archive</string>
+    <string name="inbox_action_delete">Delete</string>
+    <string name="inbox_action_read">Mark read</string>
+    <string name="inbox_action_unread">Mark unread</string>
+    <plurals name="inbox_archived">
+        <item quantity="one">Conversation archived</item>
+        <item quantity="other">%d conversations archived</item>
+    </plurals>
+    <plurals name="inbox_deleted">
+        <item quantity="one">Conversation moved to trash</item>
+        <item quantity="other">%d conversations moved to trash</item>
+    </plurals>
+
+    <string name="inbox_accounts">Accounts</string>
+    <string name="inbox_needs_sign_in">Needs sign-in</string>
+    <string name="inbox_selected">Selected</string>
+</resources>

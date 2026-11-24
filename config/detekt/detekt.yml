@@ -1,0 +1,54 @@
+# Additions to detekt's defaults. Kept short: rules are turned off only where they fight Jetpack Compose or
+# the project's existing conventions.
+
+naming:
+  FunctionNaming:
+    # Composable functions are named like types (InboxScreen, ListRow).
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    # Compose colours and tokens: private val Ink = Color(…)
+    constantPattern: '[A-Z][A-Za-z0-9]*'
+  MatchingDeclarationName:
+    active: false
+
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+    functionThreshold: 8
+    constructorThreshold: 10
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    ignorePrivate: true
+    thresholdInFiles: 25
+    thresholdInClasses: 25
+
+style:
+  MagicNumber:
+    # Layout sizes, colours, ports and timeouts are clearer inline.
+    active: false
+  MaxLineLength:
+    maxLineLength: 160
+  ReturnCount:
+    max: 4
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  WildcardImport:
+    active: true
+
+formatting:
+  MaximumLineLength:
+    maxLineLength: 160
+  # Compose composables are PascalCase.
+  FunctionName:
+    active: false
+  # Import order is left to the IDE.
+  ImportOrdering:
+    active: false
+  # Allows aligned multi-line arguments and the project's existing wrapping style.
+  ArgumentListWrapping:
+    active: false
+  Wrapping:
+    active: false
+  ParameterListWrapping:
+    active: false

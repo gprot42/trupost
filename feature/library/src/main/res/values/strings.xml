@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_back">Back</string>
+    <string name="people_title">People</string>
+    <string name="people_subtitle">Everyone who writes to you, from mail on this phone. No access to your contacts needed.</string>
+    <plurals name="people_messages">
+        <item quantity="one">%d message</item>
+        <item quantity="other">%d messages</item>
+    </plurals>
+    <string name="people_vip">VIP</string>
+    <string name="people_empty_title">Nobody yet</string>
+    <string name="people_empty_body">People appear here as mail from them arrives.</string>
+    <string name="people_write">Write a message</string>
+    <string name="people_conversations">Show conversations</string>
+    <string name="people_add_vip">Add to VIPs</string>
+    <string name="people_remove_vip">Remove from VIPs</string>
+    <string name="people_vip_detail">With “VIPs only” notifications, only VIPs notify you.</string>
+    <string name="attachments_title">Attachments</string>
+    <string name="attachments_subtitle">Files people sent you, newest first.</string>
+    <string name="attachments_all">All</string>
+    <string name="attachments_images">Images</string>
+    <string name="attachments_documents">Documents</string>
+    <string name="attachments_other">Other</string>
+    <string name="attachments_message">Message</string>
+    <string name="attachments_empty_title">No attachments</string>
+    <string name="attachments_empty_body">Files appear here once the messages they came with have been opened or downloaded for offline reading.</string>
+    <string name="attachments_failed">Couldn\'t download the file.</string>
+    <string name="attachments_no_app">No app on this device can open this file.</string>
+</resources>

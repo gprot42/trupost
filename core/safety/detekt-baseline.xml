@@ -1,0 +1,19 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LoopWithTooManyJumpStatements:Safety.kt$Domains$for</ID>
+    <ID>MaxLineLength:Safety.kt$Safety$"""(?i)\b(verify your (account|identity)|confirm your (account|identity|password)|password|account (has been |will be )?(suspended|locked|closed)|unusual (sign-?in|activity)|update your (payment|billing)|gift ?cards?|wire transfer|bank details|seed phrase)\b"""</ID>
+    <ID>MaxLineLength:Safety.kt$Safety$a.spf in FAILS &amp;&amp; a.dkim in FAILS -&gt; Check(CheckId.AUTHENTICATION, Status.FAIL, "Neither of the sender's signatures checks out (SPF and DKIM failed).")</ID>
+    <ID>MaxLineLength:Safety.kt$Safety$else -&gt; Check(CheckId.AUTHENTICATION, Status.INFO, "Partly verified (SPF ${a.spf ?: "none"}, DKIM ${a.dkim ?: "none"}, DMARC ${a.dmarc ?: "none"}).")</ID>
+    <ID>MaxLineLength:Safety.kt$Safety$host.split('.').any { it.startsWith("xn--") } -&gt; LinkIssue(text, runCatching { IDN.toUnicode(host) }.getOrDefault(host), "${says}uses look-alike characters")</ID>
+    <ID>MaxLineLength:SafetyCorpusTest.kt$SafetyCorpusTest$val r = check("it@new-company.test", "IT Desk", subject = "Action required", plain = "Please verify your account and confirm your password today.", auth = passAuth, first = true)</ID>
+    <ID>MaximumLineLength:Safety.kt$Safety$ </ID>
+    <ID>MaximumLineLength:SafetyCorpusTest.kt$SafetyCorpusTest$ </ID>
+    <ID>MultiLineIfElse:Safety.kt$Safety$LinkIssue(text, host, "says $shown but goes to $host")</ID>
+    <ID>MultiLineIfElse:Safety.kt$Safety$null</ID>
+    <ID>PropertyWrapping:Safety.kt$Domains$private val twoPartSuffixes = setOf("co.uk", "org.uk", "ac.uk", "com.au", "co.jp", "com.br", "co.nz", "co.za", "com.mx")</ID>
+    <ID>PropertyWrapping:SafetyCorpusTest.kt$SafetyCorpusTest$val r = check("it@new-company.test", "IT Desk", subject = "Action required", plain = "Please verify your account and confirm your password today.", auth = passAuth, first = true)</ID>
+    <ID>PropertyWrapping:SafetyCorpusTest.kt$SafetyCorpusTest$val r = check("security@bank.test", "Bank", auth = "mx.example.net; spf=softfail; dkim=fail; dmarc=fail header.from=bank.test")</ID>
+  </CurrentIssues>
+</SmellBaseline>
