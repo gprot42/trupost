@@ -152,6 +152,8 @@ class AddAccountViewModel @Inject constructor(
     private fun classify(e: Exception): AddAccountError = when {
         // DEVELOPER_ERROR: no Android OAuth client matches this package name + signing SHA-1.
         e is ApiException && e.statusCode == CommonStatusCodes.DEVELOPER_ERROR -> AddAccountError.OAUTH_NOT_CONFIGURED
+        // The same thing as reported after the account is picked: status 8 with this marker in the message.
+        e is ApiException && e.status.statusMessage.orEmpty().contains(UNREGISTERED) -> AddAccountError.OAUTH_NOT_CONFIGURED
         e is ApiException && e.statusCode == CommonStatusCodes.NETWORK_ERROR -> AddAccountError.NETWORK
         e is HttpException && e.code() == 403 -> AddAccountError.GMAIL_API_DISABLED
         e is IOException -> AddAccountError.NETWORK
@@ -161,5 +163,6 @@ class AddAccountViewModel @Inject constructor(
     private companion object {
         const val TAG = "AddAccount"
         const val DETAIL_LENGTH = 400
+        const val UNREGISTERED = "UNREGISTERED_ON_API_CONSOLE"
     }
 }
