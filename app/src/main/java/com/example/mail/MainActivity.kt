@@ -358,7 +358,8 @@ class MainActivity : FragmentActivity() {
         val openDraft by pendingDraft
         LaunchedEffect(openDraft) {
             openDraft?.let {
-                nav.compose(draftId = it)
+                // NEW, not DRAFT: leaving without touching it discards it, like any new message.
+                nav.compose(draftId = it, mode = ComposeMode.NEW)
                 pendingDraft.value = null
             }
         }

@@ -146,6 +146,7 @@ fun InboxRoute(
             onOpenDraft = onOpenDraft,
             onOpenSettings = onOpenSettings,
             onSwipe = viewModel::onSwipe,
+            onBulk = viewModel::onBulk,
             onUndo = viewModel::undo,
             onDismissUndo = viewModel::dismissUndo,
             onUndoSend = { id, tooLate -> viewModel.undoSend(id, onUndone = onOpenDraft, onTooLate = tooLate) },
@@ -178,6 +179,7 @@ data class InboxActions(
     val onOpenDraft: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onSwipe: (ThreadSummary, SwipeAction) -> Unit = { _, _ -> },
+    val onBulk: (List<ThreadId>, BulkAction) -> Unit = { _, _ -> },
     val onUndo: (UndoableAction) -> Unit = {},
     val onDismissUndo: (Long) -> Unit = {},
     /** Second argument is called if it's too late to undo. */
@@ -204,6 +206,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     var snoozing by remember { mutableStateOf<ThreadSummary?>(null) }
     var deleting by remember { mutableStateOf<ThreadSummary?>(null) }
+    val selection = rememberInboxSelection(state, actions)
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val tooLate = stringResource(R.string.inbox_send_too_late)
     val undoLabel = stringResource(R.string.inbox_undo)
@@ -221,7 +224,9 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
         containerColor = MailTheme.colors.paper,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (state.hasAccounts) {
+            if (selection.active) {
+                SelectionDock(selection, Modifier.navigationBarsPadding())
+            } else if (state.hasAccounts) {
                 BottomDock(
                     searchLabel = stringResource(R.string.inbox_search),
                     composeLabel = stringResource(R.string.inbox_compose),
@@ -256,6 +261,8 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                         undoSend,
                         onWhy = { explaining = it },
                         selectedThread = selectedThread,
+                        selection = selection.ids,
+                        onSelect = selection::toggle,
                     )
                 }
             }
@@ -274,6 +281,8 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
             onDismiss = { explaining = null },
         )
     }
+
+    BulkDeleteDialog(selection)
 
     deleting?.let { thread ->
         AlertDialog(
@@ -352,6 +361,9 @@ private fun InboxList(
     onUndoSend: (String) -> Unit,
     onWhy: (AssistantCard) -> Unit,
     selectedThread: ThreadId? = null,
+    /** Multi-select: while anything is selected, a tap selects instead of opening. */
+    selection: Set<String> = emptySet(),
+    onSelect: (ThreadId) -> Unit = {},
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "title") {
@@ -507,7 +519,7 @@ private fun InboxList(
         }
         items(state.visibleThreads, key = { it.threadId.value }) { thread ->
             // Swipe actions are inbox gestures; other mailboxes keep their rows still.
-            val swipes = state.mailbox == Mailbox.INBOX
+            val swipes = state.mailbox == Mailbox.INBOX && selection.isEmpty()
             SwipeRow(
                 startToEnd = if (swipes) swipeSpec(state.settings.swipeRight, thread, state.settings.confirmDelete) { actions.onSwipe(thread, it) } else null,
                 endToStart = if (swipes) swipeSpec(state.settings.swipeLeft, thread, state.settings.confirmDelete) { actions.onSwipe(thread, it) } else null,
@@ -516,7 +528,13 @@ private fun InboxList(
                 // In two-pane mode, the open conversation stays highlighted in the list.
                 val selected = thread.threadId == selectedThread
                 Column(Modifier.background(if (selected) MaterialTheme.colorScheme.primaryContainer else MailTheme.colors.paper)) {
-                    ThreadItem(thread, state.ownAddresses, onClick = { actions.onOpenThread(thread.threadId) })
+                    ThreadItem(
+                        thread,
+                        state.ownAddresses,
+                        onClick = { if (selection.isEmpty()) actions.onOpenThread(thread.threadId) else onSelect(thread.threadId) },
+                        onLongClick = { onSelect(thread.threadId) },
+                        selected = thread.threadId.value in selection,
+                    )
                     if (state.mailbox == Mailbox.SCREENER) ScreenerButtons(thread, actions)
                     if (state.mailbox == Mailbox.SNOOZED) {
                         TextButton(onClick = { actions.onUnsnooze(thread) }, modifier = Modifier.padding(start = UnreadGutter)) {
@@ -663,7 +681,13 @@ private fun undoMessage(action: UndoableAction): String = when (action.kind) {
 }
 
 @Composable
-private fun ThreadItem(thread: ThreadSummary, ownAddresses: Set<String>, onClick: () -> Unit) {
+private fun ThreadItem(
+    thread: ThreadSummary,
+    ownAddresses: Set<String>,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean = false,
+) {
     val msg = thread.latest
     MessageRow(
         sender = thread.senderLabel(ownAddresses, stringResource(R.string.inbox_me))
@@ -679,6 +703,9 @@ private fun ThreadItem(thread: ThreadSummary, ownAddresses: Set<String>, onClick
         starredLabel = stringResource(R.string.inbox_starred),
         attachmentLabel = stringResource(R.string.inbox_has_attachments),
         onClick = onClick,
+        onLongClick = onLongClick,
+        selectLabel = stringResource(R.string.inbox_select),
+        selected = selected,
     )
 }
 

@@ -32,6 +32,15 @@ object HtmlSanitizer {
         .removeProtocols("a", "href", "ftp")
         .preserveRelativeLinks(false)
 
+    private const val PRINT_CSS = """
+        .print-subject{font-size:20px;margin:0 0 16px}
+        .print-message{border-top:1px solid #ccc;padding-top:12px;margin-top:16px;break-inside:auto}
+        .print-headers{font-size:12px;color:#333;margin-bottom:8px;border-collapse:collapse}
+        .print-headers th{text-align:left;padding:0 12px 2px 0;font-weight:600;vertical-align:top}
+        .print-headers td{padding:0 0 2px}
+        .print-body img{max-width:100%;height:auto}
+    """
+
     private const val BASE_CSS = """
         html,body{margin:0;padding:0;}
         body{padding:4px 12px 12px;font-family:sans-serif;font-size:15px;line-height:1.45;overflow-wrap:anywhere;word-break:break-word;}
@@ -59,6 +68,49 @@ object HtmlSanitizer {
         return wrap(clean, allowRemoteContent)
     }
 
+    /** One message in a printed conversation. Header values are plain text; they are escaped, never parsed. */
+    data class PrintPart(
+        val from: String,
+        val to: String,
+        val cc: String,
+        val date: String,
+        val html: String?,
+        val plainText: String?,
+    )
+
+    /**
+     * A whole conversation as one printable page: the subject, then each message's headers and cleaned body.
+     * Remote content is never loaded (printing must not tell senders anything), and labels are passed in so they
+     * can be translated.
+     */
+    fun printDocument(subject: String, parts: List<PrintPart>, labels: PrintLabels): String {
+        val doc = Document.createShell("")
+        val body = doc.body()
+        body.appendElement("h1").addClass("print-subject").text(subject)
+        for (part in parts) {
+            val section = body.appendElement("section").addClass("print-message")
+            val table = section.appendElement("table").addClass("print-headers")
+            listOf(labels.from to part.from, labels.to to part.to, labels.cc to part.cc, labels.date to part.date)
+                .filter { it.second.isNotBlank() }
+                .forEach { (label, value) ->
+                    val row = table.appendElement("tr")
+                    row.appendElement("th").text(label)
+                    row.appendElement("td").text(value)
+                }
+            val content = section.appendElement("div").addClass("print-body")
+            if (part.html != null) {
+                val clean = Cleaner(safelist).clean(Jsoup.parse(part.html))
+                clean.select("img[src]").filter(Trackers::isTracker).forEach { it.remove() }
+                content.append(clean.body().html())
+            } else {
+                content.appendElement("pre").text(part.plainText.orEmpty())
+            }
+        }
+        return wrap(doc, allowRemoteContent = false, extraCss = PRINT_CSS)
+    }
+
+    data class PrintLabels(val from: String, val to: String, val cc: String, val date: String)
+
     /** Readable plain text from HTML, keeping paragraph and line breaks (used when quoting in replies). */
     fun toPlainText(html: String): String {
         val doc = Jsoup.parse(html)
@@ -79,7 +131,7 @@ object HtmlSanitizer {
         return wrap(doc, allowRemoteContent = false)
     }
 
-    private fun wrap(body: Document, allowRemoteContent: Boolean): String {
+    private fun wrap(body: Document, allowRemoteContent: Boolean, extraCss: String = ""): String {
         val csp = if (allowRemoteContent) {
             "default-src 'none'; img-src https: http: data: cid:; style-src 'unsafe-inline'; font-src https: data:"
         } else {
@@ -91,7 +143,7 @@ object HtmlSanitizer {
             append("<meta http-equiv=\"Content-Security-Policy\" content=\"").append(csp).append("\">")
             append("<meta name=\"referrer\" content=\"no-referrer\">")
             append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-            append("<style>").append(BASE_CSS.trimIndent()).append("</style></head><body>")
+            append("<style>").append(BASE_CSS.trimIndent()).append(extraCss.trimIndent()).append("</style></head><body>")
             append(body.body().html())
             append("</body></html>")
         }

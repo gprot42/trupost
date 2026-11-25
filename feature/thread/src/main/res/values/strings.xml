@@ -82,4 +82,9 @@
     <string name="thread_always_load_images">Always load images from %1$s</string>
     <string name="thread_delete_confirm_title">Delete this conversation?</string>
     <string name="thread_delete_confirm_body">It moves to Trash, where your provider keeps it for a while before deleting it for good.</string>
+    <string name="thread_print">Print or save as PDF</string>
+    <string name="thread_print_from">From</string>
+    <string name="thread_print_to">To</string>
+    <string name="thread_print_cc">Cc</string>
+    <string name="thread_print_date">Date</string>
 </resources>

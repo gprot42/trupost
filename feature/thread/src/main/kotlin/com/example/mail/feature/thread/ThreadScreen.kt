@@ -120,6 +120,12 @@ fun ThreadRoute(
     val security by viewModel.security.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val printLabels = HtmlSanitizer.PrintLabels(
+        from = stringResource(R.string.thread_print_from),
+        to = stringResource(R.string.thread_print_to),
+        cc = stringResource(R.string.thread_print_cc),
+        date = stringResource(R.string.thread_print_date),
+    )
     var confirmDelete by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<MessageSecurity?>(null) }
     var confirmLink by remember { mutableStateOf<Pair<Uri, String>?>(null) }
@@ -161,6 +167,11 @@ fun ThreadRoute(
             onBlock = viewModel::blockSender,
             onToggleVip = viewModel::toggleVip,
             onUnsubscribe = viewModel::unsubscribe,
+            onPrint = {
+                messages?.takeIf { it.isNotEmpty() }?.let { ms ->
+                    ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
+                }
+            },
         ),
         muted = muted,
         sender = sender,
@@ -263,6 +274,7 @@ data class ThreadActions(
     val onBlock: () -> Unit = {},
     val onToggleVip: () -> Unit = {},
     val onUnsubscribe: () -> Unit = {},
+    val onPrint: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -313,6 +325,10 @@ fun ThreadScreen(
                                 text = { Text(stringResource(R.string.thread_mark_unread)) },
                                 leadingIcon = { Icon(MailIcons.Envelope, null) },
                                 onClick = { menu = false; actions.onMarkUnread() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.thread_print)) },
+                                onClick = { menu = false; actions.onPrint() },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(if (muted) R.string.thread_unmute else R.string.thread_mute)) },

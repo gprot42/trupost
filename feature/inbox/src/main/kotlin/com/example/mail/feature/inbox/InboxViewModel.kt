@@ -25,6 +25,7 @@ import com.example.mail.core.model.AccountId
 import com.example.mail.core.model.Draft
 import com.example.mail.core.model.DraftStatus
 import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.model.ThreadId
 import com.example.mail.core.model.ThreadSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -250,6 +251,18 @@ class InboxViewModel @Inject constructor(
                 SwipeAction.DELETE -> actions.trash(listOf(thread.threadId))
                 SwipeAction.READ_TOGGLE -> actions.setRead(listOf(thread.threadId), read = thread.isUnread)
                 SwipeAction.SNOOZE, SwipeAction.NONE -> Unit // snooze needs a time; the screen asks first
+            }
+        }
+    }
+
+    fun onBulk(threads: List<ThreadId>, action: BulkAction) {
+        if (threads.isEmpty()) return
+        viewModelScope.launch {
+            when (action) {
+                BulkAction.ARCHIVE -> actions.archive(threads)
+                BulkAction.DELETE -> actions.trash(threads)
+                BulkAction.READ -> actions.setRead(threads, read = true)
+                BulkAction.UNREAD -> actions.setRead(threads, read = false)
             }
         }
     }

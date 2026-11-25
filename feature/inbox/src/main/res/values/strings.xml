@@ -97,4 +97,15 @@
     <string name="inbox_selected">Selected</string>
     <string name="inbox_delete_confirm_title">Delete this conversation?</string>
     <string name="inbox_cancel">Cancel</string>
+    <string name="inbox_select">Select</string>
+    <string name="inbox_select_all">Select all</string>
+    <string name="inbox_select_clear">Stop selecting</string>
+    <plurals name="inbox_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="inbox_delete_many_title">
+        <item quantity="one">Delete %d conversation?</item>
+        <item quantity="other">Delete %d conversations?</item>
+    </plurals>
 </resources>

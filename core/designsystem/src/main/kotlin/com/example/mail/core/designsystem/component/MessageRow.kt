@@ -1,7 +1,10 @@
 package com.example.mail.core.designsystem.component
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +33,7 @@ import com.example.mail.core.designsystem.theme.Space
  * One conversation in a list. No avatar: the sender name leads, unread state is shown three ways
  * (dot, weight, accent date) so it never relies on colour alone.
  */
+@OptIn(ExperimentalFoundationApi::class) // combinedClickable, for long-press to select
 @Composable
 fun MessageRow(
     sender: String,
@@ -45,18 +49,29 @@ fun MessageRow(
     unreadLabel: String = "Unread",
     starredLabel: String = "Starred",
     attachmentLabel: String = "Has attachments",
+    /** Long-press: start selecting. Also offered to TalkBack as [selectLabel]. */
+    onLongClick: (() -> Unit)? = null,
+    selectLabel: String? = null,
+    /** In selection mode: highlighted, with a tick where the unread dot goes. */
+    selected: Boolean = false,
 ) {
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) { if (unread) stateDescription = unreadLabel }
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = selectLabel)
+            .semantics(mergeDescendants = true) {
+                if (unread) stateDescription = unreadLabel
+                if (onLongClick != null) this.selected = selected
+            }
             .padding(start = Space.s, end = Space.gutter, top = 14.dp, bottom = 14.dp),
     ) {
         Box(Modifier.width(Space.m).padding(top = 7.dp), contentAlignment = Alignment.TopCenter) {
-            if (unread) {
+            if (selected) {
+                Icon(MailIcons.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+            } else if (unread) {
                 Box(Modifier.size(8.dp).background(MailTheme.colors.unread, CircleShape))
             }
         }

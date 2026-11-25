@@ -8,6 +8,7 @@ import com.example.mail.core.database.entity.AttachmentEntity
 import com.example.mail.core.database.entity.MessageBodyEntity
 import com.example.mail.core.database.entity.MessageEntity
 import com.example.mail.core.database.entity.MessageLabelEntity
+import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.model.Account
 import com.example.mail.core.model.Attachment
 import com.example.mail.core.model.MessageId
@@ -57,6 +58,9 @@ class SampleMailbox @Inject constructor(
                 authResults = auth, readReceiptRequested = readReceipt,
             )
             labels += MessageLabelEntity(localId, if (inbox) "INBOX" else "SENT")
+            // Read and starred live in labels too, as with every real provider; label changes recompute the flags.
+            if (!read) labels += MessageLabelEntity(localId, SystemLabels.UNREAD)
+            if (starred) labels += MessageLabelEntity(localId, SystemLabels.STARRED)
             bodies += MessageBodyEntity(localId, html, text ?: snippet, now)
             if (file != null) {
                 attachments += AttachmentEntity(
