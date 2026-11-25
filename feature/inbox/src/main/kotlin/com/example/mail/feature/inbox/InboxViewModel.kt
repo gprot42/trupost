@@ -15,6 +15,8 @@ import com.example.mail.core.data.MailSettings
 import com.example.mail.core.data.Notifier
 import com.example.mail.core.data.NotifyMode
 import com.example.mail.core.data.OpenedFromList
+import com.example.mail.core.model.MailFolder
+import com.example.mail.core.data.FolderRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.SwipeAction
 import com.example.mail.core.data.SyncScheduler
@@ -53,8 +55,22 @@ enum class Mailbox(val label: String) {
     TRAVEL(""),
     RECEIPTS(""),
     STARRED(SystemLabels.STARRED),
+
+    /** Messages you're writing, on this phone. */
+    DRAFTS(""),
     SENT(SystemLabels.SENT),
+
+    /** Everything filed away: Gmail's archived mail, the Archive folder, and your folders. */
+    ARCHIVE(SystemLabels.ARCHIVE),
+    SPAM(SystemLabels.SPAM),
     TRASH(SystemLabels.TRASH),
+
+    /** One of your folders or labels; which one is [InboxUiState.folder]. Not listed with the others. */
+    FOLDER(""),
+    ;
+
+    /** Mailboxes whose mail regular sync doesn't fetch, so opening one fetches it. */
+    val fetchOnOpen: Boolean get() = this == ARCHIVE || this == SPAM || this == FOLDER
 }
 
 /** Assistant views list cards, not conversations. */
@@ -86,6 +102,10 @@ data class InboxUiState(
     val today: List<AssistantCard> = emptyList(),
     val cards: List<AssistantCard> = emptyList(),
     val filter: InboxFilter = InboxFilter.ALL,
+    /** Your folders and labels, for the mailbox list and "Move to". */
+    val folders: List<MailFolder> = emptyList(),
+    /** The folder or label shown when [mailbox] is FOLDER. */
+    val folder: MailFolder? = null,
 ) {
     val visibleThreads: List<ThreadSummary>
         get() = when (filter) {
@@ -128,6 +148,7 @@ class InboxViewModel @Inject constructor(
     private val notifier: Notifier,
     private val assistant: AssistantRepository,
     private val openedFrom: OpenedFromList,
+    private val folders: FolderRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(InboxFilter.ALL)
@@ -136,15 +157,23 @@ class InboxViewModel @Inject constructor(
 
     private val selectedAccount = MutableStateFlow<AccountId?>(null)
     private val mailbox = MutableStateFlow(Mailbox.INBOX)
+    private val folder = MutableStateFlow<MailFolder?>(null)
+    private val fetching = MutableStateFlow(false)
 
     private val core = combine(
         accounts.accounts,
         combine(selectedAccount, mailbox, ::Pair),
-        combine(selectedAccount, mailbox, settings.settings.map { it.screenerEnabled }.distinctUntilChanged(), ::Triple)
-            .flatMapLatest { (account, box, screener) ->
+        combine(selectedAccount, mailbox, settings.settings.map { it.screenerEnabled }.distinctUntilChanged(), folder) { a, b, s, f -> Quad(a, b, s, f) }
+            .flatMapLatest { q ->
+                val account = q.a
+                val box = q.b
+                val screener = q.c
+                val chosen = q.d
                 when (box) {
                     Mailbox.SNOOZED -> mail.observeSnoozed(account)
-                    Mailbox.PACKAGES, Mailbox.TRAVEL, Mailbox.RECEIPTS -> flowOf(emptyList())
+                    Mailbox.PACKAGES, Mailbox.TRAVEL, Mailbox.RECEIPTS, Mailbox.DRAFTS -> flowOf(emptyList())
+                    Mailbox.ARCHIVE -> mail.observeArchived(account)
+                    Mailbox.FOLDER -> chosen?.let { mail.observeInbox(null, it.labelId) } ?: flowOf(emptyList())
                     Mailbox.SCREENER -> mail.observeInbox(account, SystemLabels.INBOX, MailRepository.Screen.WAITING)
                     Mailbox.INBOX -> mail.observeInbox(
                         account, SystemLabels.INBOX,
@@ -153,8 +182,9 @@ class InboxViewModel @Inject constructor(
                     else -> mail.observeInbox(account, box.label)
                 }
             },
-        scheduler.isSyncing,
-    ) { a, (selected, box), threads, syncing ->
+        combine(scheduler.isSyncing, fetching) { s, f -> s || f },
+        combine(folders.observe(null), folder, ::Pair),
+    ) { a, (selected, box), threads, syncing, (allFolders, chosen) ->
         // If the selected account was removed, fall back to the unified inbox.
         val effective = selected?.takeIf { id -> a.any { it.id == id } }
         InboxUiState(
@@ -165,6 +195,8 @@ class InboxViewModel @Inject constructor(
             threads = threads,
             refreshing = syncing,
             demoAvailable = demo.isPresent,
+            folders = allFolders,
+            folder = chosen,
         )
     }
 
@@ -189,7 +221,38 @@ class InboxViewModel @Inject constructor(
         }.onEach { state -> openedFrom.threads = state.visibleThreads.map { it.threadId } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState(demoAvailable = demo.isPresent))
 
-    fun refresh() = scheduler.syncNow()
+    fun refresh() {
+        scheduler.syncNow()
+        fetchMailbox()
+    }
+
+    /** Archive, Spam and folders aren't kept in sync in the background, so fetch their recent mail now. */
+    private fun fetchMailbox() {
+        val box = mailbox.value
+        if (!box.fetchOnOpen) return
+        val label = if (box == Mailbox.FOLDER) folder.value?.labelId ?: return else box.label
+        val account = if (box == Mailbox.FOLDER) folder.value?.accountId else selectedAccount.value
+        viewModelScope.launch {
+            fetching.value = true
+            try {
+                folders.syncMailbox(label, account)
+            } finally {
+                fetching.value = false
+            }
+        }
+    }
+
+    fun selectFolder(f: MailFolder) {
+        folder.value = f
+        mailbox.value = Mailbox.FOLDER
+        fetchMailbox()
+    }
+
+    /** "Move to…" and Report spam / Not spam, for one or several conversations. */
+    fun moveTo(threads: List<ThreadId>, target: String) {
+        if (threads.isEmpty()) return
+        viewModelScope.launch { actions.moveTo(threads, target) }
+    }
 
     fun setFilter(f: InboxFilter) {
         filter.value = f
@@ -234,6 +297,8 @@ class InboxViewModel @Inject constructor(
 
     fun selectMailbox(box: Mailbox) {
         mailbox.value = box
+        if (box != Mailbox.FOLDER) folder.value = null
+        fetchMailbox()
     }
 
     fun loadDemo() {
@@ -279,3 +344,5 @@ class InboxViewModel @Inject constructor(
         viewModelScope.launch { if (drafts.undoSend(draftId)) onUndone(draftId) else onTooLate() }
     }
 }
+
+private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

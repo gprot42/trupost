@@ -15,6 +15,7 @@ import com.example.mail.core.model.MessageId
 import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.RemoteFolder
 import com.example.mail.core.mime.MimeBuilder
 import com.example.mail.core.model.OutgoingMessage
 import com.example.mail.core.sync.PermanentFailureException
@@ -99,6 +100,33 @@ class GmailEngine @Inject constructor(
         return SyncResult(changed = 0, removed = 0, cursor = null, fullResync = true)
     }
 
+    override suspend fun listFolders(account: Account): List<RemoteFolder> = withAuth(account) { auth ->
+        api.labels(auth).labels.orEmpty()
+            .filter { it.type == "user" }
+            .map { RemoteFolder(labelId = it.id, name = it.name, isLabel = true) }
+    }
+
+    /** Recent mail with one label, including Spam (which normal listing leaves out). ARCHIVE means "not in Inbox". */
+    override suspend fun syncLabel(account: Account, labelId: String, window: Duration) = withAuth(account) { auth ->
+        val days = "newer_than:${window.toDays()}d"
+        val resp = when (labelId) {
+            SystemLabels.ARCHIVE -> api.listMessages(auth, query = "-in:inbox -in:sent -in:spam -in:trash $days", maxResults = LABEL_FETCH)
+            SystemLabels.SPAM -> api.listMessages(auth, query = days, maxResults = LABEL_FETCH, labelIds = labelId, includeSpamTrash = true)
+            else -> api.listMessages(auth, query = days, maxResults = LABEL_FETCH, labelIds = labelId)
+        }
+        fetchAndStore(account, auth, resp.messages.orEmpty().map { it.id })
+        Unit
+    }
+
+    override suspend fun sendAsAliases(account: Account): List<EmailAddress> = withAuth(account) { auth ->
+        api.sendAs(auth).sendAs.orEmpty()
+            .filter { it.isPrimary != true && it.verificationStatus.let { s -> s == null || s == "accepted" } }
+            .filter { !it.sendAsEmail.equals(account.email, ignoreCase = true) }
+            .map { EmailAddress(it.sendAsEmail, it.displayName?.takeIf { n -> n.isNotBlank() }) }
+    }
+
+    private fun isGmailLabel(label: String) = label != SystemLabels.ARCHIVE && !label.startsWith(SystemLabels.FOLDER_PREFIX)
+
     override suspend fun fetchBody(account: Account, messageId: MessageId) = withAuth(account) { auth ->
         val local = messageDao.get(messageId.value) ?: return@withAuth
         val msg = try {
@@ -141,8 +169,13 @@ class GmailEngine @Inject constructor(
         if (remoteIds.isEmpty()) return@withAuth // messages deleted locally since; nothing to do
         permanentOn4xx {
             when (op) {
-                is PendingOp.Modify -> remoteIds.chunked(BATCH_MODIFY_LIMIT).forEach { ids ->
-                    api.batchModify(auth, BatchModifyRequest(ids, op.addLabels.toList(), op.removeLabels.toList()))
+                is PendingOp.Modify -> {
+                    // Gmail has no Archive label (archived = not in INBOX) and no folders; those are other providers'.
+                    val add = op.addLabels.filter(::isGmailLabel)
+                    val remove = op.removeLabels.filter(::isGmailLabel)
+                    if (add.isNotEmpty() || remove.isNotEmpty()) {
+                        remoteIds.chunked(BATCH_MODIFY_LIMIT).forEach { ids -> api.batchModify(auth, BatchModifyRequest(ids, add, remove)) }
+                    }
                 }
                 is PendingOp.Trash -> remoteIds.forEach { ignore404 { api.trash(auth, it) } }
                 is PendingOp.Untrash -> remoteIds.forEach { ignore404 { api.untrash(auth, it) } }
@@ -259,6 +292,7 @@ class GmailEngine @Inject constructor(
     private companion object {
         const val TAG = "GmailEngine"
         const val MAX_INITIAL_MESSAGES = 2_000
+        const val LABEL_FETCH = 200
         const val PARALLEL_REQUESTS = 8
         const val SQL_CHUNK = 200
         val METADATA_HEADERS = listOf(

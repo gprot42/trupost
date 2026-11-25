@@ -94,6 +94,10 @@ import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Motion
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.html.HtmlSanitizer
+import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.designsystem.component.CheckListDialog
+import com.example.mail.core.designsystem.component.PickerOption
+import com.example.mail.core.designsystem.component.PickerDialog
 import com.example.mail.core.model.Attachment
 import com.example.mail.core.model.MessageDetail
 import com.example.mail.core.model.MessageId
@@ -120,6 +124,8 @@ fun ThreadRoute(
     val security by viewModel.security.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val place by viewModel.place.collectAsStateWithLifecycle()
+    var picking by remember { mutableStateOf<ThreadPicker?>(null) }
     val printLabels = HtmlSanitizer.PrintLabels(
         from = stringResource(R.string.thread_print_from),
         to = stringResource(R.string.thread_print_to),
@@ -167,6 +173,9 @@ fun ThreadRoute(
             onBlock = viewModel::blockSender,
             onToggleVip = viewModel::toggleVip,
             onUnsubscribe = viewModel::unsubscribe,
+            onMoveTo = { picking = ThreadPicker.MOVE },
+            onLabels = { picking = ThreadPicker.LABELS },
+            onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
             onPrint = {
                 messages?.takeIf { it.isNotEmpty() }?.let { ms ->
                     ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
@@ -182,6 +191,7 @@ fun ThreadRoute(
         onReport = { _, sec -> report = sec },
         suggestions = suggestions,
         onSmartReply = onSmartReply,
+        place = place,
         loadsImagesFrom = settings::loadsImagesFrom,
         onAlwaysLoadImages = viewModel::alwaysLoadImagesFrom,
         onOpenSettings = onOpenSettings,
@@ -198,6 +208,8 @@ fun ThreadRoute(
     )
 
     report?.let { SecurityReportSheet(it, onDismiss = { report = null }) }
+
+    place?.let { p -> ThreadPickers(picking, p, onMove = viewModel::moveTo, onLabel = viewModel::setLabel, onDismiss = { picking = null }) }
 
     if (confirmDelete) {
         AlertDialog(
@@ -275,6 +287,10 @@ data class ThreadActions(
     val onToggleVip: () -> Unit = {},
     val onUnsubscribe: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    val onMoveTo: () -> Unit = {},
+    val onLabels: () -> Unit = {},
+    /** Report spam, or Not spam when the conversation is already in Spam. */
+    val onSpam: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -297,8 +313,8 @@ fun ThreadScreen(
     /** Whether a sender's remote images load without asking (setting, or "always for this sender"). */
     loadsImagesFrom: (String) -> Boolean = { false },
     onAlwaysLoadImages: (String) -> Unit = {},
+    place: ThreadPlace? = null,
 ) {
-    var menu by remember { mutableStateOf(false) }
     var snoozing by remember { mutableStateOf(false) }
     val onBack = actions.onBack
     val onRetry = actions.onRetry
@@ -318,44 +334,7 @@ fun ThreadScreen(
                     IconButton(onClick = { snoozing = true }) { Icon(MailIcons.Clock, stringResource(R.string.thread_snooze)) }
                     IconButton(onClick = actions.onDelete) { Icon(MailIcons.Trash, stringResource(R.string.thread_delete)) }
                     SettingsButton(onOpenSettings)
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(MailIcons.More, stringResource(R.string.thread_more)) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.thread_mark_unread)) },
-                                leadingIcon = { Icon(MailIcons.Envelope, null) },
-                                onClick = { menu = false; actions.onMarkUnread() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.thread_print)) },
-                                onClick = { menu = false; actions.onPrint() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (muted) R.string.thread_unmute else R.string.thread_mute)) },
-                                leadingIcon = { Icon(if (muted) MailIcons.Bell else MailIcons.BellOff, null) },
-                                onClick = { menu = false; actions.onToggleMute() },
-                            )
-                            if (sender != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (sender.vip) R.string.thread_remove_vip else R.string.thread_add_vip, sender.name)) },
-                                    leadingIcon = { Icon(MailIcons.Person, null) },
-                                    onClick = { menu = false; actions.onToggleVip() },
-                                )
-                                if (sender.unsubscribe != null) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.thread_unsubscribe)) },
-                                        leadingIcon = { Icon(MailIcons.Close, null) },
-                                        onClick = { menu = false; actions.onUnsubscribe() },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.thread_block, sender.name), color = MaterialTheme.colorScheme.error) },
-                                    leadingIcon = { Icon(MailIcons.Block, null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = { menu = false; actions.onBlock() },
-                                )
-                            }
-                        }
-                    }
+                    ThreadMenu(muted, sender, place, actions)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MailTheme.colors.paper),
             )
@@ -709,4 +688,87 @@ private fun openFile(context: Context, file: File, mimeType: String) {
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, R.string.thread_no_app, Toast.LENGTH_SHORT).show()
     }
+}
+
+private enum class ThreadPicker { MOVE, LABELS }
+
+/** "Move to…" (Inbox, Archive, Spam, your folders) and Gmail's "Label as…" (tick labels on and off). */
+@Composable
+private fun ThreadPickers(
+    picking: ThreadPicker?,
+    place: ThreadPlace,
+    onMove: (String) -> Unit,
+    onLabel: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    when (picking) {
+        null -> Unit
+        ThreadPicker.MOVE -> {
+            val here = place.labels
+            val options = listOf(
+                PickerOption(SystemLabels.INBOX, stringResource(R.string.thread_box_inbox), MailIcons.Inbox),
+                PickerOption(SystemLabels.ARCHIVE, stringResource(R.string.thread_box_archive), MailIcons.Archive),
+                PickerOption(SystemLabels.SPAM, stringResource(R.string.thread_box_spam), MailIcons.Spam),
+            ).filterNot { it.key == SystemLabels.INBOX && place.inInbox || it.key == SystemLabels.SPAM && place.inSpam } +
+                place.folders.filter { it.labelId !in here }.map { PickerOption(it.labelId, it.name, if (it.isLabel) MailIcons.Label else MailIcons.Folder) }
+            PickerDialog(
+                title = stringResource(R.string.thread_move_title),
+                options = options,
+                cancelLabel = stringResource(R.string.thread_cancel),
+                onPick = { onDismiss(); onMove(it.key) },
+                onDismiss = onDismiss,
+            )
+        }
+        ThreadPicker.LABELS -> CheckListDialog(
+            title = stringResource(R.string.thread_label_as),
+            options = place.labelChoices.map { PickerOption(it.labelId, it.name) },
+            checked = place.labels,
+            doneLabel = stringResource(R.string.thread_done),
+            onToggle = { option, on -> onLabel(option.key, on) },
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+/** The ⋮ menu: everything that isn't a toolbar button. */
+@Composable
+private fun ThreadMenu(muted: Boolean, sender: SenderInfo?, place: ThreadPlace?, actions: ThreadActions) {
+    var open by remember { mutableStateOf(false) }
+    fun item(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit): @Composable () -> Unit = {
+        DropdownMenuItem(text = { Text(text) }, leadingIcon = { Icon(icon, null) }, onClick = { open = false; onClick() })
+    }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(MailIcons.More, stringResource(R.string.thread_more)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            item(stringResource(R.string.thread_mark_unread), MailIcons.Envelope, actions.onMarkUnread)()
+            item(stringResource(R.string.thread_move_to), MailIcons.Folder, actions.onMoveTo)()
+            if (place?.labelChoices?.isNotEmpty() == true) item(stringResource(R.string.thread_label_as), MailIcons.Label, actions.onLabels)()
+            item(stringResource(if (place?.inSpam == true) R.string.thread_not_spam else R.string.thread_report_spam), MailIcons.Spam, actions.onSpam)()
+            item(stringResource(R.string.thread_print), MailIcons.Print, actions.onPrint)()
+            val muteIcon = if (muted) MailIcons.Bell else MailIcons.BellOff
+            item(stringResource(if (muted) R.string.thread_unmute else R.string.thread_mute), muteIcon, actions.onToggleMute)()
+            if (sender != null) SenderMenuItems(sender, actions) { open = false }
+        }
+    }
+}
+
+@Composable
+private fun SenderMenuItems(sender: SenderInfo, actions: ThreadActions, close: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(if (sender.vip) R.string.thread_remove_vip else R.string.thread_add_vip, sender.name)) },
+        leadingIcon = { Icon(MailIcons.Person, null) },
+        onClick = { close(); actions.onToggleVip() },
+    )
+    if (sender.unsubscribe != null) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.thread_unsubscribe)) },
+            leadingIcon = { Icon(MailIcons.Close, null) },
+            onClick = { close(); actions.onUnsubscribe() },
+        )
+    }
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.thread_block, sender.name), color = MaterialTheme.colorScheme.error) },
+        leadingIcon = { Icon(MailIcons.Block, null, tint = MaterialTheme.colorScheme.error) },
+        onClick = { close(); actions.onBlock() },
+    )
 }

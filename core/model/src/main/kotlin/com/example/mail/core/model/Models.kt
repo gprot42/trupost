@@ -23,6 +23,8 @@ data class Account(
     val displayName: String?,
     val needsReauth: Boolean = false,
     val signature: String = "",
+    /** Other addresses this account can send from (Gmail "Send mail as", or added by you for IMAP). */
+    val aliases: List<EmailAddress> = emptyList(),
 )
 
 /** Label/folder IDs shared across providers. Gmail uses these exact system label IDs. */
@@ -33,7 +35,26 @@ object SystemLabels {
     const val SENT = "SENT"
     const val TRASH = "TRASH"
     const val SPAM = "SPAM"
+
+    /** IMAP and Outlook only: in the Archive folder. Gmail has no such label; archived there means "not in Inbox". */
+    const val ARCHIVE = "ARCHIVE"
+
+    /** A folder you made (IMAP folder path or Outlook folder ID), as a label: `folder:<id>`. */
+    const val FOLDER_PREFIX = "folder:"
+
+    /** Labels that say where a message is filed. A move replaces these; Gmail user labels are not among them. */
+    fun isLocation(label: String) = label == INBOX || label == ARCHIVE || label == SPAM || label.startsWith(FOLDER_PREFIX)
 }
+
+/** A folder (IMAP, Outlook) or label (Gmail) the user made, for "Move to" and the mailbox list. */
+data class MailFolder(
+    val accountId: AccountId,
+    /** The label messages carry locally when they're in it (Gmail label ID, or `folder:…`). */
+    val labelId: String,
+    val name: String,
+    /** Gmail labels can be combined on one message; folders hold each message once. */
+    val isLabel: Boolean,
+)
 
 /** Lightweight row for list screens; bodies are loaded lazily. */
 data class MessageSummary(
@@ -155,4 +176,6 @@ data class Draft(
     val attachments: List<DraftAttachment>,
     val isReply: Boolean,
     val updatedAtMillis: Long,
+    /** Sending from an alias instead of the account's own address. */
+    val fromAlias: EmailAddress? = null,
 )

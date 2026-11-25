@@ -11,6 +11,10 @@ import com.example.mail.core.data.MessageSecurity
 import com.example.mail.core.data.SecurityRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.OpenedFromList
+import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.model.MailFolder
+import com.example.mail.core.data.FolderRepository
 import com.example.mail.core.data.MailSettings
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
@@ -51,6 +55,14 @@ data class SenderInfo(
 private val MessageDetail.unsubscribe: UnsubscribeOptions?
     get() = UnsubscribeOptions.parse(summary.listUnsubscribe, summary.listUnsubscribePost)
 
+data class ThreadPlace(val accountId: AccountId, val labels: Set<String>, val folders: List<MailFolder>) {
+    val inSpam: Boolean get() = SystemLabels.SPAM in labels
+    val inInbox: Boolean get() = SystemLabels.INBOX in labels
+
+    /** Gmail labels can be ticked on and off; folders can only be moved between. */
+    val labelChoices: List<MailFolder> get() = folders.filter { it.isLabel }
+}
+
 sealed interface ThreadEvent {
     data class OpenFile(val file: File, val mimeType: String) : ThreadEvent
     data object AttachmentFailed : ThreadEvent
@@ -79,6 +91,7 @@ class ThreadViewModel @Inject constructor(
     private val smartReplies: SmartReplySource,
     private val settingsRepo: SettingsRepository,
     private val openedFrom: OpenedFromList,
+    private val folderRepo: FolderRepository,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
@@ -104,6 +117,23 @@ class ThreadViewModel @Inject constructor(
 
     fun cardNotCorrect(card: AssistantCard) {
         viewModelScope.launch { assistant.notCorrect(card) }
+    }
+
+    /** Where the conversation is filed, and where it could go: for Move to, Label as and Report spam. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val place: StateFlow<ThreadPlace?> = messages.filterNotNull().map { it.firstOrNull()?.summary?.accountId }.distinctUntilChanged()
+        .flatMapLatest { account ->
+            if (account == null) {
+                flowOf(null)
+            } else {
+                combine(mail.observeThreadLabels(threadId), folderRepo.observe(account)) { labels, folders -> ThreadPlace(account, labels, folders) }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun moveTo(target: String) = closeAfter(moveOn = true) { actions.moveTo(listOf(threadId), target) }
+
+    fun setLabel(labelId: String, on: Boolean) {
+        viewModelScope.launch { actions.setLabel(listOf(threadId), labelId, on) }
     }
 
     val muted: StateFlow<Boolean> = rules.observeMuted(threadId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

@@ -60,10 +60,25 @@ interface MailEngine {
      */
     suspend fun signOut(account: Account) {}
 
+    /** Folders (IMAP, Outlook) or labels (Gmail) the user made: not Inbox, Sent, Trash and the like. */
+    suspend fun listFolders(account: Account): List<RemoteFolder> = emptyList()
+
+    /**
+     * Fetches recent mail in one mailbox that regular sync doesn't follow (Spam, Archive, your folders and labels),
+     * when it's opened. [labelId] is the local label: SPAM, ARCHIVE, a Gmail label ID, or `folder:…`.
+     */
+    suspend fun syncLabel(account: Account, labelId: String, window: Duration) {}
+
+    /** Addresses this account may send from besides its own (Gmail's verified "Send mail as"). */
+    suspend fun sendAsAliases(account: Account): List<com.example.mail.core.model.EmailAddress>? = null
+
     companion object {
         val DEFAULT_WINDOW: Duration = Duration.ofDays(30)
     }
 }
+
+/** A folder or label as the server lists it. */
+data class RemoteFolder(val labelId: String, val name: String, val isLabel: Boolean)
 
 data class SyncResult(
     val changed: Int,

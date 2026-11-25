@@ -9,6 +9,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Header
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -25,7 +26,23 @@ interface GmailApi {
         @Query("q") query: String?,
         @Query("pageToken") pageToken: String? = null,
         @Query("maxResults") maxResults: Int = 500,
+        @Query("labelIds") labelIds: String? = null,
+        @Query("includeSpamTrash") includeSpamTrash: Boolean? = null,
     ): ListMessagesResponse
+
+    @GET("gmail/v1/users/me/labels")
+    suspend fun labels(@Header("Authorization") auth: String): LabelsResponse
+
+    /** Verified addresses you can send from. Readable with gmail.modify. */
+    @GET("gmail/v1/users/me/settings/sendAs")
+    suspend fun sendAs(@Header("Authorization") auth: String): SendAsResponse
+
+    /** Out-of-office reply. Reading works with gmail.modify; changing it needs gmail.settings.basic. */
+    @GET("gmail/v1/users/me/settings/vacation")
+    suspend fun vacation(@Header("Authorization") auth: String): GmailVacation
+
+    @PUT("gmail/v1/users/me/settings/vacation")
+    suspend fun setVacation(@Header("Authorization") auth: String, @Body body: GmailVacation): GmailVacation
 
     @GET("gmail/v1/users/me/messages/{id}")
     suspend fun getMessage(
@@ -77,6 +94,38 @@ interface GmailApi {
             .create(GmailApi::class.java)
     }
 }
+
+@Serializable
+data class LabelsResponse(val labels: List<GmailLabel>? = null)
+
+/** type is "system" (INBOX, SPAM…) or "user". */
+@Serializable
+data class GmailLabel(val id: String, val name: String, val type: String? = null)
+
+@Serializable
+data class SendAsResponse(val sendAs: List<GmailSendAs>? = null)
+
+@Serializable
+data class GmailSendAs(
+    val sendAsEmail: String,
+    val displayName: String? = null,
+    val isPrimary: Boolean? = null,
+    /** "accepted" once verified; aliases still pending can't be sent from. */
+    val verificationStatus: String? = null,
+)
+
+@Serializable
+data class GmailVacation(
+    // No default: the JSON encoder drops fields equal to their default, and "false" must be sent to switch it off.
+    val enableAutoReply: Boolean,
+    val responseSubject: String? = null,
+    val responseBodyPlainText: String? = null,
+    val restrictToContacts: Boolean? = null,
+    val restrictToDomain: Boolean? = null,
+    /** Epoch millis as strings. */
+    val startTime: String? = null,
+    val endTime: String? = null,
+)
 
 @Serializable
 data class GmailProfile(val emailAddress: String, val historyId: String, val messagesTotal: Long? = null)

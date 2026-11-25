@@ -108,4 +108,30 @@
         <item quantity="one">Delete %d conversation?</item>
         <item quantity="other">Delete %d conversations?</item>
     </plurals>
+    <string name="inbox_box_drafts">Drafts</string>
+    <string name="inbox_box_archive">Archive</string>
+    <string name="inbox_box_spam">Spam</string>
+    <string name="inbox_box_folders">Folders and labels</string>
+    <string name="inbox_drafts_empty">Messages you start writing are kept here until you send them.</string>
+    <plurals name="inbox_drafts_count">
+        <item quantity="one">%d draft</item>
+        <item quantity="other">%d drafts</item>
+    </plurals>
+    <plurals name="inbox_moved">
+        <item quantity="one">Conversation moved</item>
+        <item quantity="other">%d conversations moved</item>
+    </plurals>
+    <plurals name="inbox_reported_spam">
+        <item quantity="one">Reported as spam</item>
+        <item quantity="other">%d conversations reported as spam</item>
+    </plurals>
+    <plurals name="inbox_not_spam">
+        <item quantity="one">Moved to the inbox</item>
+        <item quantity="other">%d conversations moved to the inbox</item>
+    </plurals>
+    <string name="inbox_move_to">Move to…</string>
+    <string name="inbox_move_title">Move to</string>
+    <string name="inbox_not_spam_action">Not spam</string>
+    <string name="inbox_spam_action">Report spam</string>
+    <string name="inbox_box_empty">Nothing here</string>
 </resources>

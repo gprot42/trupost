@@ -82,6 +82,10 @@ class MailRepository @Inject constructor(
     fun observeInbox(accountId: AccountId? = null, label: String = SystemLabels.INBOX, screen: Screen = Screen.ALL): Flow<List<ThreadSummary>> =
         messageDao.observeThreadsWithLabel(label, accountId?.value, screen.code).map { rows -> rows.map { it.toModel() } }
 
+    /** Archived conversations: filed anywhere but the inbox, sent, spam or trash. */
+    fun observeArchived(accountId: AccountId? = null): Flow<List<ThreadSummary>> =
+        messageDao.observeArchived(accountId?.value).map { rows -> rows.map { it.toModel() } }
+
     fun observeSnoozed(accountId: AccountId? = null): Flow<List<ThreadSummary>> =
         messageDao.observeSnoozed(accountId?.value).map { rows -> rows.map { it.toModel() } }
 
@@ -90,6 +94,8 @@ class MailRepository @Inject constructor(
 
     fun observeThread(threadId: ThreadId): Flow<List<MessageDetail>> =
         messageDao.observeThread(threadId.value).map { rows -> rows.map { it.toModel() } }
+
+    fun observeThreadLabels(threadId: ThreadId): Flow<Set<String>> = messageDao.observeThreadLabels(threadId.value).map { it.toSet() }
 
     suspend fun messageDetail(id: MessageId): MessageDetail? = messageDao.getWithDetails(id.value)?.toModel()
 

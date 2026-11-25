@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.example.mail.core.database.MailDatabase
 import com.example.mail.core.database.dao.AccountDao
 import com.example.mail.core.database.dao.AccountRemovalDao
+import com.example.mail.core.database.dao.FolderDao
 import com.example.mail.core.database.dao.DraftDao
 import com.example.mail.core.database.dao.AssistantDao
 import com.example.mail.core.database.dao.FolderStateDao
@@ -33,6 +34,9 @@ object DatabaseModule {
 
     @Provides
     fun provideAccountDao(db: MailDatabase): AccountDao = db.accountDao()
+
+    @Provides
+    fun provideFolderDao(db: MailDatabase): FolderDao = db.folderDao()
 
     @Provides
     fun provideAccountRemovalDao(db: MailDatabase): AccountRemovalDao = db.accountRemovalDao()

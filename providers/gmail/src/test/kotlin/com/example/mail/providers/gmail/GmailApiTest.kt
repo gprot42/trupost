@@ -101,4 +101,43 @@ class GmailApiTest {
         api.send("Bearer t", SendRequest(raw = "abc"))
         assertEquals("""{"raw":"abc"}""", server.takeRequest().body.readUtf8())
     }
+
+    @Test
+    fun `labels, send-as aliases and spam listing`() = runTest {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"labels":[{"id":"INBOX","name":"INBOX","type":"system"},{"id":"Label_7","name":"Receipts","type":"user"}]}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setBody(
+                """{"sendAs":[{"sendAsEmail":"me@x.com","isPrimary":true},
+                {"sendAsEmail":"work@y.com","displayName":"Me at work","verificationStatus":"accepted"}]}""",
+            ),
+        )
+        server.enqueue(MockResponse().setBody("""{"messages":[{"id":"s1"}]}"""))
+
+        assertEquals("Receipts", api.labels("Bearer t").labels?.single { it.type == "user" }?.name)
+        assertEquals("/gmail/v1/users/me/labels", server.takeRequest().path)
+        assertEquals("Me at work", api.sendAs("Bearer t").sendAs?.last()?.displayName)
+        assertEquals("/gmail/v1/users/me/settings/sendAs", server.takeRequest().path)
+        api.listMessages("Bearer t", query = "newer_than:30d", maxResults = 200, labelIds = "SPAM", includeSpamTrash = true)
+        assertEquals(
+            "/gmail/v1/users/me/messages?q=newer_than%3A30d&maxResults=200&labelIds=SPAM&includeSpamTrash=true",
+            server.takeRequest().path,
+        )
+    }
+
+    @Test
+    fun `vacation responder round trip`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"enableAutoReply":true,"responseSubject":"Away","responseBodyPlainText":"Back Monday"}"""))
+        server.enqueue(MockResponse().setBody("""{"enableAutoReply":false}"""))
+        assertEquals("Back Monday", api.vacation("Bearer t").responseBodyPlainText)
+        server.takeRequest()
+        api.setVacation("Bearer t", GmailVacation(enableAutoReply = false))
+        val put = server.takeRequest()
+        assertEquals("PUT", put.method)
+        assertEquals("/gmail/v1/users/me/settings/vacation", put.path)
+        assertEquals("""{"enableAutoReply":false}""", put.body.readUtf8())
+    }
 }

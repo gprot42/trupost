@@ -106,6 +106,11 @@ class ImapClient(
         )
     }
 
+    /** Every folder that can hold mail (not \\Noselect containers), by full name. */
+    fun folders(): List<String> = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
+        .filter { f -> (f.type and Folder.HOLDS_MESSAGES) != 0 && f.attributes.none { it.equals("\\Noselect", ignoreCase = true) } }
+        .map { it.fullName }
+
     fun ensureFolder(name: String): String {
         val folder = store.getFolder(name)
         if (!folder.exists()) folder.create(Folder.HOLDS_MESSAGES)

@@ -1,6 +1,9 @@
 package com.example.mail.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
+import com.example.mail.core.database.dao.FolderDao
+import com.example.mail.core.database.entity.FolderEntity
 import androidx.room.RoomDatabase
 import com.example.mail.core.database.dao.AccountDao
 import com.example.mail.core.database.dao.AccountRemovalDao
@@ -47,13 +50,17 @@ import com.example.mail.core.database.entity.MessageLabelEntity
         AssistantItemEntity::class,
         AssistantProcessedEntity::class,
         AssistantSuppressionEntity::class,
+        FolderEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
+    // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
+    autoMigrations = [AutoMigration(from = 8, to = 9)],
 )
 abstract class MailDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun accountRemovalDao(): AccountRemovalDao
+    abstract fun folderDao(): FolderDao
     abstract fun messageDao(): MessageDao
     abstract fun pendingOpDao(): PendingOpDao
     abstract fun draftDao(): DraftDao

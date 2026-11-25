@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class UndoKind { ARCHIVED, DELETED, SNOOZED, MUTED, BLOCKED }
+enum class UndoKind { ARCHIVED, DELETED, SNOOZED, MUTED, BLOCKED, MOVED, SPAM, NOT_SPAM }
 
 /** The most recent reversible action, shown as an "Undo" snackbar on whatever screen is visible. */
 data class UndoableAction(val id: Long, val kind: UndoKind, val threadCount: Int, val undo: suspend () -> Unit)
@@ -75,6 +75,35 @@ class MailActions @Inject constructor(
         val messages = messagesOf(threadIds)
         trashMessages(messages)
         undo.post(UndoKind.DELETED, threadIds.size) { untrashMessages(messages) }
+    }
+
+    /**
+     * Files conversations in [target]: INBOX, ARCHIVE, SPAM, a folder (`folder:…`) or a Gmail label (which also
+     * leaves the inbox, as Gmail's own "Move to" does). Each message loses where it was filed and gains [target];
+     * messages only in Sent, and ones in Trash, stay put. Undoable.
+     */
+    suspend fun moveTo(threadIds: List<ThreadId>, target: String) {
+        val messages = messagesOf(threadIds)
+        val labels = messages.map { it.id }.chunked(SQL_CHUNK).flatMap { messageDao.labelsOf(it) }
+            .groupBy({ it.messageId }, { it.labelId })
+        val moves = MovePlan.plan(messages.map { it.id to labels[it.id].orEmpty().toSet() }, target)
+        val byId = messages.associateBy { it.id }
+        for (group in moves) change(group.messageIds.mapNotNull(byId::get), add = group.add, remove = group.remove)
+        val kind = when (target) {
+            SystemLabels.SPAM -> UndoKind.SPAM
+            SystemLabels.INBOX -> if (moves.any { SystemLabels.SPAM in it.remove }) UndoKind.NOT_SPAM else UndoKind.MOVED
+            SystemLabels.ARCHIVE -> UndoKind.ARCHIVED
+            else -> UndoKind.MOVED
+        }
+        undo.post(kind, threadIds.size) {
+            for (group in moves) change(group.messageIds.mapNotNull(byId::get), add = group.remove, remove = group.add)
+        }
+    }
+
+    /** Gmail labels: add or remove one without moving anything. */
+    suspend fun setLabel(threadIds: List<ThreadId>, labelId: String, on: Boolean) {
+        val messages = messagesOf(threadIds).filter { on != (labelId in messageDao.labelsOf(listOf(it.id)).map { l -> l.labelId }) }
+        if (on) change(messages, add = setOf(labelId)) else change(messages, remove = setOf(labelId))
     }
 
     suspend fun setRead(threadIds: List<ThreadId>, read: Boolean) {
@@ -238,4 +267,21 @@ class OpsWorker @AssistedInject constructor(
     private val runner: OpsRunner,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = if (runner.drainAll()) Result.retry() else Result.success()
+}
+
+/** Works out a move as label changes, grouped so messages needing the same change go together. Pure, for tests. */
+object MovePlan {
+    data class Group(val messageIds: List<String>, val add: Set<String>, val remove: Set<String>)
+
+    fun plan(messages: List<Pair<String, Set<String>>>, target: String): List<Group> = messages
+        .filter { (_, labels) -> SystemLabels.TRASH !in labels }
+        // Sent-only messages (your replies) aren't filed anywhere else; moving them would empty Sent.
+        .filterNot { (_, labels) -> SystemLabels.SENT in labels && labels.none(SystemLabels::isLocation) }
+        .map { (id, labels) ->
+            val remove = labels.filter(SystemLabels::isLocation).toSet() - target
+            Triple(id, if (target in labels) emptySet() else setOf(target), remove)
+        }
+        .filter { (_, add, remove) -> add.isNotEmpty() || remove.isNotEmpty() }
+        .groupBy({ it.second to it.third }, { it.first })
+        .map { (change, ids) -> Group(ids, change.first, change.second) }
 }

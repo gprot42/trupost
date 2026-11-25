@@ -82,4 +82,17 @@ class GraphApiTest {
         assertTrue(url.startsWith("https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?\$select="))
         assertTrue(url.endsWith("&\$filter=receivedDateTime%20ge%202026-10-25T12%3A00%3A00Z"))
     }
+
+    @Test
+    fun `folder list parses names and hidden flag`() = runTest {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"value":[{"id":"AAMk1","displayName":"Receipts","isHidden":false},{"id":"AAMk2","displayName":"Hidden","isHidden":true}]}""",
+            ),
+        )
+        val page = api.folders("Bearer t")
+        assertEquals("/v1.0/me/mailFolders?%24top=200", server.takeRequest().path)
+        assertEquals(listOf("Receipts", "Hidden"), page.value.map { it.displayName })
+        assertEquals(true, page.value[1].isHidden)
+    }
 }

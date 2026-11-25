@@ -15,17 +15,21 @@ import javax.inject.Inject
 
 /**
  * After each sync, downloads what's needed to read recent mail offline: message bodies always, and attachments
- * when the "download attachments" setting allows it on the current network. Failures here never fail the sync.
+ * when the "download attachments" setting allows it on the current network. Also keeps the account's folder list
+ * and aliases current. Failures here never fail the sync.
  */
 class OfflinePrefetcher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val messageDao: MessageDao,
     private val mail: MailRepository,
     private val settings: SettingsRepository,
+    private val folders: FolderRepository,
 ) {
     suspend fun run(engine: MailEngine, account: Account) {
         prefetchBodies(engine, account)
         prefetchAttachments(account)
+        // Folder list and aliases, every few hours.
+        folders.refresh(account)
     }
 
     private suspend fun prefetchBodies(engine: MailEngine, account: Account) {

@@ -19,6 +19,7 @@ import com.example.mail.core.model.OutgoingMessage
 import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.RemoteFolder
 import com.example.mail.core.sync.PendingOp
 import com.example.mail.core.sync.PermanentFailureException
 import com.example.mail.core.sync.ReauthRequiredException
@@ -68,11 +69,43 @@ class GraphEngine @Inject constructor(
 
     override suspend fun signOut(account: Account) = auth.forget(account.id.value)
 
+    override suspend fun listFolders(account: Account): List<RemoteFolder> = withAuth(account) { bearer ->
+        val system = folderIds(account, bearer).keys + SKIPPED_FOLDERS.mapNotNull { name ->
+            runCatching { api.folder(bearer, name).id }.getOrNull()
+        }
+        api.folders(bearer).value
+            .filter { it.id !in system && it.isHidden != true && !it.displayName.isNullOrBlank() }
+            .map { RemoteFolder(SystemLabels.FOLDER_PREFIX + it.id, it.displayName.orEmpty(), isLabel = false) }
+    }
+
+    override suspend fun syncLabel(account: Account, labelId: String, window: Duration) = withAuth(account) { bearer ->
+        val folderIds = folderIds(account, bearer)
+        val folder = when {
+            labelId.startsWith(SystemLabels.FOLDER_PREFIX) -> labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+            else -> FOLDERS.firstOrNull { it.second == labelId }?.first?.takeIf { labelId in folderIds.values }
+        } ?: return@withAuth
+        syncFolder(account, bearer, folder, labelId, window, folderIds)
+        Unit
+    }
+
+    /** Where a label change moves a message, if anywhere. Leaving the inbox with nowhere else named means Archive. */
+    private fun moveTarget(op: PendingOp.Modify): String? {
+        val add = op.addLabels
+        add.firstOrNull { it.startsWith(SystemLabels.FOLDER_PREFIX) }?.let { return it.removePrefix(SystemLabels.FOLDER_PREFIX) }
+        return when {
+            SystemLabels.SPAM in add -> "junkemail"
+            SystemLabels.INBOX in add -> "inbox"
+            SystemLabels.ARCHIVE in add || SystemLabels.INBOX in op.removeLabels -> "archive"
+            else -> null
+        }
+    }
+
     private suspend fun sync(account: Account, window: Duration): SyncResult = withAuth(account) { bearer ->
         var changed = 0
         var removed = 0
         val folderIds = folderIds(account, bearer)
-        for ((wellKnown, label) in FOLDERS) {
+        // Some mailboxes have no Archive folder; skip what this one doesn't have rather than failing the sync.
+        for ((wellKnown, label) in FOLDERS.filter { (_, label) -> label in folderIds.values }) {
             val (c, r) = syncFolder(account, bearer, wellKnown, label, window, folderIds)
             changed += c
             removed += r
@@ -120,13 +153,15 @@ class GraphEngine @Inject constructor(
     /** Graph's own folder IDs for inbox/sent/deleted, so search results get the right label. Cached per account. */
     private suspend fun folderIds(account: Account, bearer: String): Map<String, String> {
         val acct = account.id.value
-        return FOLDERS.associate { (wellKnown, label) ->
+        return FOLDERS.mapNotNull { (wellKnown, label) ->
             val key = "id:$wellKnown"
-            val id = folderStateDao.get(acct, key)?.deltaLink ?: api.folder(bearer, wellKnown).id.also {
-                folderStateDao.upsert(FolderStateEntity(acct, key, deltaLink = it))
+            val id = folderStateDao.get(acct, key)?.deltaLink ?: try {
+                api.folder(bearer, wellKnown).id.also { folderStateDao.upsert(FolderStateEntity(acct, key, deltaLink = it)) }
+            } catch (e: HttpException) {
+                if (e.code() == 404) null else throw e
             }
-            id to label
-        }
+            id?.let { it to label }
+        }.toMap()
     }
 
     private suspend fun store(acct: String, messages: List<GraphMessage>, folderIds: Map<String, String>, fallbackLabel: String?): Int {
@@ -190,8 +225,7 @@ class GraphEngine @Inject constructor(
                         if (SystemLabels.UNREAD in op.removeLabels) api.update(bearer, row.remoteId, buildJsonObject { put("isRead", true) })
                         if (SystemLabels.STARRED in op.addLabels) api.update(bearer, row.remoteId, flag("flagged"))
                         if (SystemLabels.STARRED in op.removeLabels) api.update(bearer, row.remoteId, flag("notFlagged"))
-                        if (SystemLabels.INBOX in op.removeLabels) api.move(bearer, row.remoteId, MoveRequest("archive"))
-                        if (SystemLabels.INBOX in op.addLabels) api.move(bearer, row.remoteId, MoveRequest("inbox"))
+                        moveTarget(op)?.let { api.move(bearer, row.remoteId, MoveRequest(it)) }
                     }
                     is PendingOp.Trash -> api.move(bearer, row.remoteId, MoveRequest("deleteditems"))
                     is PendingOp.Untrash -> api.move(bearer, row.remoteId, MoveRequest("inbox"))
@@ -266,7 +300,16 @@ class GraphEngine @Inject constructor(
     companion object {
         private const val SEARCH_LIMIT = 25
         /** Well-known Graph folder names and the labels they become. */
-        val FOLDERS = listOf("inbox" to SystemLabels.INBOX, "sentitems" to SystemLabels.SENT, "deleteditems" to SystemLabels.TRASH)
+        val FOLDERS = listOf(
+            "inbox" to SystemLabels.INBOX,
+            "sentitems" to SystemLabels.SENT,
+            "deleteditems" to SystemLabels.TRASH,
+            "archive" to SystemLabels.ARCHIVE,
+            "junkemail" to SystemLabels.SPAM,
+        )
+
+        /** Built-in folders that aren't for filing mail, left out of "Move to". */
+        private val SKIPPED_FOLDERS = listOf("drafts", "outbox", "conversationhistory")
 
         fun localId(acct: String, remoteId: String) = "$acct|$remoteId"
 

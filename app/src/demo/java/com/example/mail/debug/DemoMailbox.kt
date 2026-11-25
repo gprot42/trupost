@@ -183,6 +183,11 @@ class DemoEngine @Inject constructor(private val messageDao: MessageDao) : MailE
     override suspend fun downloadAttachment(account: Account, attachment: Attachment): ByteArray =
         "Sample attachment: ${attachment.filename}\n\nThis file comes from the debug demo mailbox.\n".toByteArray()
     override suspend fun apply(account: Account, op: PendingOp) = Unit
+
+    override suspend fun listFolders(account: Account) = listOf(
+        com.example.mail.core.sync.RemoteFolder("folder:Receipts", "Receipts", isLabel = false),
+        com.example.mail.core.sync.RemoteFolder("folder:Travel", "Travel", isLabel = false),
+    )
     override suspend fun search(account: Account, query: String): List<MessageId> = emptyList() // local search covers demo mail
     override suspend fun send(account: Account, message: OutgoingMessage) {
         val id = "sent-${System.nanoTime()}"

@@ -87,4 +87,13 @@
     <string name="thread_print_to">To</string>
     <string name="thread_print_cc">Cc</string>
     <string name="thread_print_date">Date</string>
+    <string name="thread_move_to">Move to…</string>
+    <string name="thread_move_title">Move to</string>
+    <string name="thread_label_as">Label as…</string>
+    <string name="thread_report_spam">Report spam</string>
+    <string name="thread_not_spam">Not spam</string>
+    <string name="thread_box_inbox">Inbox</string>
+    <string name="thread_box_archive">Archive</string>
+    <string name="thread_box_spam">Spam</string>
+    <string name="thread_done">Done</string>
 </resources>

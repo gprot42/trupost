@@ -93,6 +93,10 @@ import com.example.mail.core.designsystem.rememberShortDate
 import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.SystemLabels
+import com.example.mail.core.designsystem.component.PickerOption
+import com.example.mail.core.designsystem.component.PickerDialog
+import com.example.mail.core.model.MailFolder
 import com.example.mail.core.model.Provider
 import com.example.mail.core.model.ThreadId
 import com.example.mail.core.model.ThreadSummary
@@ -140,6 +144,8 @@ fun InboxRoute(
             onRefresh = viewModel::refresh,
             onSelectAccount = viewModel::selectAccount,
             onSelectMailbox = viewModel::selectMailbox,
+            onSelectFolder = viewModel::selectFolder,
+            onMove = viewModel::moveTo,
             onSearch = onSearch,
             onLoadDemo = viewModel::loadDemo,
             onCompose = { onCompose(state.selectedAccount) },
@@ -173,6 +179,8 @@ data class InboxActions(
     val onRefresh: () -> Unit = {},
     val onSelectAccount: (AccountId?) -> Unit = {},
     val onSelectMailbox: (Mailbox) -> Unit = {},
+    val onSelectFolder: (MailFolder) -> Unit = {},
+    val onMove: (List<ThreadId>, String) -> Unit = { _, _ -> },
     val onSearch: () -> Unit = {},
     val onLoadDemo: () -> Unit = {},
     val onCompose: () -> Unit = {},
@@ -207,6 +215,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     var snoozing by remember { mutableStateOf<ThreadSummary?>(null) }
     var deleting by remember { mutableStateOf<ThreadSummary?>(null) }
     val selection = rememberInboxSelection(state, actions)
+    var moving by remember { mutableStateOf(false) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val tooLate = stringResource(R.string.inbox_send_too_late)
     val undoLabel = stringResource(R.string.inbox_undo)
@@ -223,23 +232,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     Scaffold(
         containerColor = MailTheme.colors.paper,
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (selection.active) {
-                SelectionDock(selection, Modifier.navigationBarsPadding())
-            } else if (state.hasAccounts) {
-                BottomDock(
-                    searchLabel = stringResource(R.string.inbox_search),
-                    composeLabel = stringResource(R.string.inbox_compose),
-                    accountLabel = stringResource(R.string.inbox_switch_account),
-                    accountInitial = state.accountInitial,
-                    accountNeedsAttention = state.reauthEmails.isNotEmpty(),
-                    onSearch = actions.onSearch,
-                    onCompose = actions.onCompose,
-                    onAccount = { showAccounts = true },
-                    modifier = Modifier.navigationBarsPadding(),
-                )
-            }
-        },
+        bottomBar = { InboxBottomBar(state, selection, actions, onMoveTo = { moving = true }, onAccount = { showAccounts = true }) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -283,6 +276,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     }
 
     BulkDeleteDialog(selection)
+    if (moving) MoveSelectionDialog(state, selection, onDone = { moving = false })
 
     deleting?.let { thread ->
         AlertDialog(
@@ -323,6 +317,10 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                 },
                 onSelectMailbox = {
                     actions.onSelectMailbox(it)
+                    showAccounts = false
+                },
+                onSelectFolder = {
+                    actions.onSelectFolder(it)
                     showAccounts = false
                 },
                 onAddAccount = {
@@ -378,10 +376,10 @@ private fun InboxList(
                 ""
             }
             val scopeName = state.selected?.email ?: if (state.accounts.size > 1) stringResource(R.string.inbox_title_all) else null
-            val title = if (state.mailbox == Mailbox.INBOX) {
-                state.selected?.email ?: stringResource(R.string.inbox_title)
-            } else {
-                stringResource(state.mailbox.titleRes())
+            val title = when (state.mailbox) {
+                Mailbox.INBOX -> state.selected?.email ?: stringResource(R.string.inbox_title)
+                Mailbox.FOLDER -> state.folder?.name.orEmpty()
+                else -> stringResource(state.mailbox.titleRes())
             }
             LargeTitle(
                 title = title,
@@ -476,7 +474,23 @@ private fun InboxList(
                 onAction = { actions.onOpenDraft(draft.id) },
             )
         }
-        if (state.savedDrafts.isNotEmpty()) {
+        // The inbox just links to drafts; the Drafts mailbox lists them.
+        if (state.mailbox == Mailbox.INBOX && state.savedDrafts.isNotEmpty()) {
+            item(key = "drafts-link") {
+                ListRow(
+                    title = pluralStringResource(R.plurals.inbox_drafts_count, state.savedDrafts.size, state.savedDrafts.size),
+                    leading = { Icon(MailIcons.Draft, null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = { actions.onSelectMailbox(Mailbox.DRAFTS) },
+                )
+                ListDivider()
+            }
+        }
+        if (state.mailbox == Mailbox.DRAFTS && state.savedDrafts.isEmpty()) {
+            item(key = "drafts-empty") {
+                EmptyState(MailIcons.Draft, stringResource(R.string.inbox_box_drafts), stringResource(R.string.inbox_drafts_empty))
+            }
+        }
+        if (state.mailbox == Mailbox.DRAFTS && state.savedDrafts.isNotEmpty()) {
             item(key = "drafts-label") {
                 Text(
                     stringResource(R.string.inbox_drafts),
@@ -508,12 +522,19 @@ private fun InboxList(
                 }
             }
         }
-        if (state.visibleThreads.isEmpty() && state.mailbox.assistantKinds == null) {
+        if (state.visibleThreads.isEmpty() && state.mailbox.assistantKinds == null && state.mailbox != Mailbox.DRAFTS) {
             item(key = "empty") {
+                val inbox = state.mailbox == Mailbox.INBOX
                 EmptyState(
-                    icon = MailIcons.Check,
-                    title = stringResource(if (state.refreshing) R.string.inbox_syncing else R.string.inbox_zero_title),
-                    body = stringResource(R.string.inbox_zero_body),
+                    icon = if (inbox) MailIcons.Check else state.mailbox.icon(),
+                    title = stringResource(
+                        when {
+                            state.refreshing -> R.string.inbox_syncing
+                            inbox -> R.string.inbox_zero_title
+                            else -> R.string.inbox_box_empty
+                        },
+                    ),
+                    body = if (inbox) stringResource(R.string.inbox_zero_body) else "",
                 )
             }
         }
@@ -657,6 +678,10 @@ private fun Mailbox.titleRes() = when (this) {
     Mailbox.STARRED -> R.string.inbox_box_starred
     Mailbox.SENT -> R.string.inbox_box_sent
     Mailbox.TRASH -> R.string.inbox_box_trash
+    Mailbox.DRAFTS -> R.string.inbox_box_drafts
+    Mailbox.ARCHIVE -> R.string.inbox_box_archive
+    Mailbox.SPAM -> R.string.inbox_box_spam
+    Mailbox.FOLDER -> R.string.inbox_box_folders
 }
 
 private fun Mailbox.icon() = when (this) {
@@ -669,6 +694,10 @@ private fun Mailbox.icon() = when (this) {
     Mailbox.STARRED -> MailIcons.StarOutline
     Mailbox.SENT -> MailIcons.Send
     Mailbox.TRASH -> MailIcons.Trash
+    Mailbox.DRAFTS -> MailIcons.Draft
+    Mailbox.ARCHIVE -> MailIcons.Archive
+    Mailbox.SPAM -> MailIcons.Spam
+    Mailbox.FOLDER -> MailIcons.Folder
 }
 
 @Composable
@@ -678,6 +707,9 @@ private fun undoMessage(action: UndoableAction): String = when (action.kind) {
     UndoKind.SNOOZED -> stringResource(R.string.inbox_undo_snoozed)
     UndoKind.MUTED -> stringResource(R.string.inbox_undo_muted)
     UndoKind.BLOCKED -> stringResource(R.string.inbox_undo_blocked)
+    UndoKind.MOVED -> pluralStringResource(R.plurals.inbox_moved, action.threadCount, action.threadCount)
+    UndoKind.SPAM -> pluralStringResource(R.plurals.inbox_reported_spam, action.threadCount, action.threadCount)
+    UndoKind.NOT_SPAM -> pluralStringResource(R.plurals.inbox_not_spam, action.threadCount, action.threadCount)
 }
 
 @Composable
@@ -727,11 +759,85 @@ private fun Welcome(demoAvailable: Boolean, actions: InboxActions, modifier: Mod
     )
 }
 
+/** The search/compose/account dock, or the selection actions while conversations are selected. */
+@Composable
+private fun InboxBottomBar(state: InboxUiState, selection: InboxSelection, actions: InboxActions, onMoveTo: () -> Unit, onAccount: () -> Unit) {
+    if (selection.active) {
+        SelectionDock(selection, onMoveTo = onMoveTo, modifier = Modifier.navigationBarsPadding())
+    } else if (state.hasAccounts) {
+        BottomDock(
+            searchLabel = stringResource(R.string.inbox_search),
+            composeLabel = stringResource(R.string.inbox_compose),
+            accountLabel = stringResource(R.string.inbox_switch_account),
+            accountInitial = state.accountInitial,
+            accountNeedsAttention = state.reauthEmails.isNotEmpty(),
+            onSearch = actions.onSearch,
+            onCompose = actions.onCompose,
+            onAccount = onAccount,
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+private fun MoveSelectionDialog(state: InboxUiState, selection: InboxSelection, onDone: () -> Unit) {
+    PickerDialog(
+        title = stringResource(R.string.inbox_move_title),
+        options = moveOptions(state, selection.threads.map { it.latest.accountId }.toSet()),
+        cancelLabel = stringResource(R.string.inbox_cancel),
+        onPick = { selection.move(it.key); onDone() },
+        onDismiss = onDone,
+    )
+}
+
+/**
+ * Where conversations can go: Inbox, Archive and Spam (whichever they're not already in), then your folders and
+ * labels when they all belong to one account (folders don't span accounts).
+ */
+@Composable
+private fun moveOptions(state: InboxUiState, accounts: Set<AccountId>): List<PickerOption> {
+    val here = if (state.mailbox == Mailbox.FOLDER) state.folder?.labelId else state.mailbox.label
+    val system = listOf(
+        PickerOption(SystemLabels.INBOX, stringResource(R.string.inbox_title), MailIcons.Inbox),
+        PickerOption(SystemLabels.ARCHIVE, stringResource(R.string.inbox_box_archive), MailIcons.Archive),
+        PickerOption(SystemLabels.SPAM, stringResource(R.string.inbox_box_spam), MailIcons.Spam),
+    ).filter { it.key != here }
+    val own = accounts.singleOrNull()?.let { only -> state.folders.filter { it.accountId == only && it.labelId != here } }.orEmpty()
+    return system + own.map { PickerOption(it.labelId, it.name, if (it.isLabel) MailIcons.Label else MailIcons.Folder) }
+}
+
+/** Your folders and labels: the selected account's, or every account's (named) in the combined view. */
+@Composable
+private fun FolderSection(state: InboxUiState, check: @Composable () -> Unit, onSelectFolder: (MailFolder) -> Unit) {
+    val shown = state.folders.filter { f -> state.selectedAccount == null || f.accountId == state.selectedAccount }
+    if (shown.isEmpty()) return
+    Text(
+        stringResource(R.string.inbox_box_folders),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(start = Space.gutter, end = Space.gutter, top = Space.l, bottom = Space.s),
+    )
+    val named = state.selectedAccount == null && state.accounts.size > 1
+    shown.forEach { f ->
+        ListRow(
+            title = f.name,
+            subtitle = if (named) state.accounts.firstOrNull { it.id == f.accountId }?.email else null,
+            leading = {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(if (f.isLabel) MailIcons.Label else MailIcons.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                }
+            },
+            trailing = if (state.mailbox == Mailbox.FOLDER && state.folder == f) check else null,
+            onClick = { onSelectFolder(f) },
+        )
+    }
+}
+
 @Composable
 private fun AccountSheet(
     state: InboxUiState,
     onSelect: (AccountId?) -> Unit,
     onSelectMailbox: (Mailbox) -> Unit,
+    onSelectFolder: (MailFolder) -> Unit,
     onAddAccount: () -> Unit,
     onLoadDemo: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -748,7 +854,7 @@ private fun AccountSheet(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.s),
         )
-        Mailbox.entries.filter { it != Mailbox.SCREENER || state.settings.screenerEnabled }.forEach { box ->
+        Mailbox.entries.filter { (it != Mailbox.SCREENER || state.settings.screenerEnabled) && it != Mailbox.FOLDER }.forEach { box ->
             ListRow(
                 title = stringResource(box.titleRes()),
                 leading = {
@@ -765,6 +871,7 @@ private fun AccountSheet(
                 onClick = { onSelectMailbox(box) },
             )
         }
+        FolderSection(state, check, onSelectFolder)
         Text(
             stringResource(R.string.inbox_accounts),
             style = MaterialTheme.typography.titleLarge,

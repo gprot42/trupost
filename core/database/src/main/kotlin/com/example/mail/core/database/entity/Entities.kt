@@ -1,5 +1,6 @@
 package com.example.mail.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Fts4
 import androidx.room.Entity
@@ -16,6 +17,7 @@ import com.example.mail.core.model.DraftStatus
 import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.MessageBody
 import com.example.mail.core.model.MessageDetail
+import com.example.mail.core.model.MailFolder
 import com.example.mail.core.model.MessageId
 import com.example.mail.core.model.MessageSummary
 import com.example.mail.core.model.Provider
@@ -37,6 +39,9 @@ data class AccountEntity(
     val signature: String = "",
     /** Provider-specific connection settings as JSON (IMAP/SMTP hosts and ports). Never contains secrets. */
     val serverConfig: String? = null,
+    /** Other addresses you can send from on this account, one per line as "Name <address>". */
+    @ColumnInfo(defaultValue = "")
+    val aliases: String = "",
 )
 
 /** IDs are local and unique across accounts: `<accountId>|<remote id>`. */
@@ -188,6 +193,8 @@ data class DraftEntity(
     val sendAtMillis: Long? = null,
     val updatedAtMillis: Long,
     val error: String? = null,
+    /** An alias to send from ("Name <address>"); null for the account's own address. */
+    val fromAlias: String? = null,
 ) {
     companion object {
         const val STATUS_DRAFT = "DRAFT"
@@ -236,6 +243,19 @@ data class FolderStateEntity(
     val uidNext: Long? = null,
     val highestModSeq: Long? = null,
     val deltaLink: String? = null,
+)
+
+/** A folder or label the user made, as listed by the server. Refreshed on sync. */
+@Entity(
+    tableName = "folders",
+    primaryKeys = ["accountId", "labelId"],
+    foreignKeys = [ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)],
+)
+data class FolderEntity(
+    val accountId: String,
+    val labelId: String,
+    val name: String,
+    val isLabel: Boolean,
 )
 
 /** Full-text index over message headers and preview, kept in sync with `messages` by Room triggers. */
@@ -377,7 +397,12 @@ data class MessageWithDetails(
     val attachments: List<AttachmentEntity>,
 )
 
-fun AccountEntity.toModel() = Account(AccountId(id), provider, email, displayName, needsReauth, signature)
+fun AccountEntity.toModel() = Account(
+    AccountId(id), provider, email, displayName, needsReauth, signature,
+    aliases = aliases.lines().mapNotNull { EmailAddress.parseOne(it) },
+)
+
+fun FolderEntity.toModel() = MailFolder(AccountId(accountId), labelId, name, isLabel)
 
 fun MessageEntity.toSummary() = MessageSummary(
     id = MessageId(id),
@@ -436,4 +461,5 @@ fun DraftWithAttachments.toModel() = Draft(
     attachments = attachments.map { DraftAttachment(it.id, it.filename, it.mimeType, it.sizeBytes, it.path) },
     isReply = draft.inReplyToHeader != null,
     updatedAtMillis = draft.updatedAtMillis,
+    fromAlias = draft.fromAlias?.let { EmailAddress.parseOne(it) },
 )

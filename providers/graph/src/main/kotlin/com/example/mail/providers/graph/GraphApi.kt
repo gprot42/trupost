@@ -25,6 +25,10 @@ interface GraphApi {
     @GET("me")
     suspend fun me(@Header("Authorization") auth: String): GraphUser
 
+    /** Top-level folders. */
+    @GET("me/mailFolders")
+    suspend fun folders(@Header("Authorization") auth: String, @Query("\$top") top: Int = 200): FolderPage
+
     @GET("me/mailFolders/{folder}")
     suspend fun folder(@Header("Authorization") auth: String, @Path("folder") wellKnown: String): GraphFolder
 
@@ -93,7 +97,10 @@ interface GraphApi {
 data class GraphUser(val mail: String? = null, val userPrincipalName: String? = null, val displayName: String? = null)
 
 @Serializable
-data class GraphFolder(val id: String)
+data class GraphFolder(val id: String, val displayName: String? = null, val isHidden: Boolean? = null)
+
+@Serializable
+data class FolderPage(val value: List<GraphFolder> = emptyList())
 
 @Serializable
 data class MessagePage(

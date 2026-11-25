@@ -16,6 +16,7 @@ import com.example.mail.core.database.entity.DraftWithAttachments
 import com.example.mail.core.database.entity.AssistantItemEntity
 import com.example.mail.core.database.entity.AssistantProcessedEntity
 import com.example.mail.core.database.entity.AssistantSuppressionEntity
+import com.example.mail.core.database.entity.FolderEntity
 import com.example.mail.core.database.entity.FolderStateEntity
 import com.example.mail.core.database.entity.PendingAnalysis
 import com.example.mail.core.database.entity.SenderEntity
@@ -56,6 +57,9 @@ interface AccountDao {
 
     @Query("UPDATE accounts SET signature = :signature WHERE id = :id")
     suspend fun setSignature(id: String, signature: String)
+
+    @Query("UPDATE accounts SET aliases = :aliases WHERE id = :id")
+    suspend fun setAliases(id: String, aliases: String)
 
     @Query("UPDATE accounts SET displayName = :name WHERE id = :id")
     suspend fun setDisplayName(id: String, name: String?)
@@ -106,6 +110,28 @@ interface AccountRemovalDao {
 }
 
 @Dao
+interface FolderDao {
+    @Query("SELECT * FROM folders WHERE (:accountId IS NULL OR accountId = :accountId) ORDER BY accountId, name COLLATE NOCASE")
+    fun observe(accountId: String?): Flow<List<FolderEntity>>
+
+    @Query("SELECT * FROM folders WHERE accountId = :accountId ORDER BY name COLLATE NOCASE")
+    suspend fun forAccount(accountId: String): List<FolderEntity>
+
+    @Query("DELETE FROM folders WHERE accountId = :accountId")
+    suspend fun clear(accountId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(folders: List<FolderEntity>)
+
+    /** The server's list replaces ours: renamed and deleted folders go too. */
+    @Transaction
+    suspend fun replace(accountId: String, folders: List<FolderEntity>) {
+        clear(accountId)
+        insertAll(folders)
+    }
+}
+
+@Dao
 interface MessageDao {
 
     /**
@@ -153,6 +179,39 @@ interface MessageDao {
     )
     @androidx.room.RewriteQueriesToDropUnusedColumns
     fun observeThreadsWithLabel(labelId: String, accountId: String? = null, screen: Int = 0, limit: Int = 500): Flow<List<ThreadRow>>
+
+    /**
+     * Archived conversations: ones with a message that's filed somewhere other than the inbox, sent, spam or trash
+     * (Gmail's archived mail, the IMAP/Outlook Archive folder, your own folders). Same row shape as above.
+     */
+    @Query(
+        """
+        SELECT m.*, COUNT(*) AS messageCount,
+               SUM(CASE WHEN m.isRead = 0 THEN 1 ELSE 0 END) AS unreadCount,
+               MAX(m.receivedAtMillis) AS latestAt,
+               (SELECT COALESCE(NULLIF(f.fromName, ''), f.fromAddress) FROM messages f
+                WHERE f.threadId = m.threadId ORDER BY f.receivedAtMillis LIMIT 1) AS firstSender,
+               (SELECT f.fromAddress FROM messages f
+                WHERE f.threadId = m.threadId ORDER BY f.receivedAtMillis LIMIT 1) AS firstSenderAddress
+        FROM messages m
+        WHERE m.threadId IN (
+            SELECT m2.threadId FROM messages m2
+            WHERE (:accountId IS NULL OR m2.accountId = :accountId)
+              AND NOT EXISTS (
+                  SELECT 1 FROM message_labels x
+                  WHERE x.messageId = m2.id AND x.labelId IN ('INBOX', 'SENT', 'SPAM', 'TRASH')
+              )
+        )
+        AND m.threadId NOT IN (
+            SELECT m3.threadId FROM messages m3 JOIN message_labels y ON y.messageId = m3.id WHERE y.labelId = 'INBOX'
+        )
+        GROUP BY m.threadId
+        ORDER BY latestAt DESC
+        LIMIT :limit
+        """,
+    )
+    @androidx.room.RewriteQueriesToDropUnusedColumns
+    fun observeArchived(accountId: String? = null, limit: Int = 500): Flow<List<ThreadRow>>
 
     /** Snoozed conversations (still waiting), soonest first. */
     @Query(
@@ -409,6 +468,13 @@ interface MessageDao {
 
     @Query("SELECT messageId FROM message_labels WHERE messageId IN (:messageIds) AND labelId = :label")
     suspend fun idsWithLabel(messageIds: List<String>, label: String): List<String>
+
+    /** Every label any message in the conversation has. */
+    @Query("SELECT DISTINCT l.labelId FROM message_labels l JOIN messages m ON m.id = l.messageId WHERE m.threadId = :threadId")
+    fun observeThreadLabels(threadId: String): Flow<List<String>>
+
+    @Query("SELECT * FROM message_labels WHERE messageId IN (:messageIds)")
+    suspend fun labelsOf(messageIds: List<String>): List<MessageLabelEntity>
 
     @Query("DELETE FROM message_labels WHERE messageId IN (:messageIds) AND labelId IN (:labels)")
     suspend fun removeLabels(messageIds: List<String>, labels: List<String>)

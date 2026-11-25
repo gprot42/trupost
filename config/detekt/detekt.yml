@@ -22,6 +22,10 @@ complexity:
     ignorePrivate: true
     thresholdInFiles: 25
     thresholdInClasses: 25
+    # Interfaces here are lists of endpoints (Retrofit), queries (Room) or a provider contract; splitting them
+    # would only scatter related calls.
+    thresholdInInterfaces: 15
+    ignoreAnnotated: ['Dao']
 
 style:
   MagicNumber:

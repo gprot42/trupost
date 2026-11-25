@@ -46,6 +46,7 @@ class InboxSelection internal constructor(
     private val state: InboxUiState,
     private val onBulk: (List<ThreadId>, BulkAction) -> Unit,
     private val confirmDelete: MutableState<Boolean>,
+    private val onMove: (List<ThreadId>, String) -> Unit,
 ) {
     private val visibleIds: Set<String> get() = state.visibleThreads.map { it.threadId.value }.toSet()
 
@@ -57,6 +58,14 @@ class InboxSelection internal constructor(
     /** Everything selected is already read, so the action offered is Mark unread. */
     val allRead: Boolean get() = state.visibleThreads.filter { it.threadId.value in ids }.none { it.isUnread }
     val askingToDelete: Boolean get() = confirmDelete.value
+
+    /** The selected conversations, for "Move to…" (which needs to know their accounts). */
+    val threads get() = state.visibleThreads.filter { it.threadId.value in ids }
+
+    fun move(target: String) {
+        onMove(ids.map(::ThreadId), target)
+        clear()
+    }
 
     fun toggle(id: ThreadId) {
         saved.value = if (id.value in ids) (ids - id.value).toList() else (ids + id.value).toList()
@@ -89,7 +98,7 @@ class InboxSelection internal constructor(
 internal fun rememberInboxSelection(state: InboxUiState, actions: InboxActions): InboxSelection {
     val saved = rememberSaveable { mutableStateOf(listOf<String>()) }
     val confirm = remember { mutableStateOf(false) }
-    val selection = InboxSelection(saved, state, actions.onBulk, confirm)
+    val selection = InboxSelection(saved, state, actions.onBulk, confirm, actions.onMove)
     // A different mailbox or account is a different list: start again.
     LaunchedEffect(state.mailbox, state.selectedAccount) { saved.value = emptyList() }
     BackHandler(enabled = selection.active) { selection.clear() }
@@ -98,7 +107,7 @@ internal fun rememberInboxSelection(state: InboxUiState, actions: InboxActions):
 
 /** Replaces the bottom dock while conversations are selected, so the actions stay under your thumb. */
 @Composable
-internal fun SelectionDock(selection: InboxSelection, modifier: Modifier = Modifier) {
+internal fun SelectionDock(selection: InboxSelection, onMoveTo: () -> Unit, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = Space.xs, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = selection::clear) { Icon(MailIcons.Close, stringResource(R.string.inbox_select_clear)) }
@@ -121,6 +130,7 @@ internal fun SelectionDock(selection: InboxSelection, modifier: Modifier = Modif
                     stringResource(if (allRead) R.string.inbox_action_unread else R.string.inbox_action_read),
                 )
             }
+            IconButton(onClick = onMoveTo) { Icon(MailIcons.Folder, stringResource(R.string.inbox_move_to)) }
             IconButton(onClick = { selection.perform(BulkAction.DELETE) }) { Icon(MailIcons.Trash, stringResource(R.string.inbox_action_delete)) }
             IconButton(onClick = { selection.perform(BulkAction.ARCHIVE) }) { Icon(MailIcons.Archive, stringResource(R.string.inbox_action_archive)) }
         }

@@ -31,6 +31,7 @@ import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.security.TokenStore
 import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.RemoteFolder
 import com.example.mail.core.sync.PendingOp
 import com.example.mail.core.sync.PermanentFailureException
 import com.example.mail.core.sync.ReauthRequiredException
@@ -79,12 +80,18 @@ class ImapEngine @Inject constructor(
         val since = Date(System.currentTimeMillis() - window.toMillis())
         var changed = 0
         var removed = 0
-        listOfNotNull(roles.inbox to SystemLabels.INBOX, roles.sent?.to(SystemLabels.SENT), roles.trash?.to(SystemLabels.TRASH))
-            .forEach { (folder, label) ->
-                val (c1, r1) = syncFolder(account, c, folder, label, since)
-                changed += c1
-                removed += r1
-            }
+        listOfNotNull(
+            roles.inbox to SystemLabels.INBOX,
+            roles.sent?.to(SystemLabels.SENT),
+            roles.trash?.to(SystemLabels.TRASH),
+            // Cheap with CONDSTORE (one STATUS each when nothing changed), and Archive and Spam are where mail goes.
+            roles.archive?.to(SystemLabels.ARCHIVE),
+            roles.spam?.to(SystemLabels.SPAM),
+        ).forEach { (folder, label) ->
+            val (c1, r1) = syncFolder(account, c, folder, label, since)
+            changed += c1
+            removed += r1
+        }
         SyncResult(changed = changed, removed = removed, cursor = null)
     }
 
@@ -241,8 +248,7 @@ class ImapEngine @Inject constructor(
                 if (SystemLabels.UNREAD in op.removeLabels) setFlag(c, rows, Flags.Flag.SEEN, true)
                 if (SystemLabels.STARRED in op.addLabels) setFlag(c, rows, Flags.Flag.FLAGGED, true)
                 if (SystemLabels.STARRED in op.removeLabels) setFlag(c, rows, Flags.Flag.FLAGGED, false)
-                if (SystemLabels.INBOX in op.removeLabels) move(c, rows, roles.archive ?: c.ensureFolder("Archive"))
-                if (SystemLabels.INBOX in op.addLabels) move(c, rows, roles.inbox)
+                moveTarget(op, roles)?.let { dest -> move(c, rows, c.ensureFolder(dest)) }
             }
             is PendingOp.Trash -> move(c, rows, roles.trash ?: c.ensureFolder("Trash"))
             is PendingOp.Untrash -> move(c, rows, roles.inbox)
@@ -282,6 +288,25 @@ class ImapEngine @Inject constructor(
      * server has no IDLE, and stops if the password stops working.
      */
     override suspend fun signOut(account: Account) = tokenStore.remove(account.id.value)
+
+    override suspend fun listFolders(account: Account): List<RemoteFolder> = withClient(account) { c, _ ->
+        val roles = c.roles()
+        val system = setOfNotNull(roles.inbox, roles.sent, roles.trash, roles.archive, roles.spam, "Drafts", "Outbox")
+        c.folders().filter { f -> system.none { it.equals(f, ignoreCase = true) } && !f.equals("INBOX", ignoreCase = true) }
+            .map { RemoteFolder(SystemLabels.FOLDER_PREFIX + it, it, isLabel = false) }
+    }
+
+    override suspend fun syncLabel(account: Account, labelId: String, window: Duration) = withClient(account) { c, _ ->
+        val roles = c.roles()
+        val folder = when {
+            labelId.startsWith(SystemLabels.FOLDER_PREFIX) -> labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+            labelId == SystemLabels.SPAM -> roles.spam
+            labelId == SystemLabels.ARCHIVE -> roles.archive
+            else -> null
+        } ?: return@withClient
+        syncFolder(account, c, folder, labelId, Date(System.currentTimeMillis() - window.toMillis()))
+        Unit
+    }
 
     override fun inboxChanges(account: Account): Flow<Unit> = channelFlow {
         var backoff = MIN_BACKOFF_MS
@@ -347,6 +372,21 @@ class ImapEngine @Inject constructor(
         val messageId = row.messageIdHeader ?: return null
         val uid = c.findByMessageId(ref.folder, messageId) ?: return null
         return ImapRef(ref.folder, c.status(ref.folder).uidValidity, uid)
+    }
+
+    /**
+     * Where a label change moves messages, if anywhere: an explicit folder, Spam, the Inbox or Archive. Leaving the
+     * inbox with nowhere else named means Archive. Spam and Archive are created if the server has none.
+     */
+    private fun moveTarget(op: PendingOp.Modify, roles: FolderRoles): String? {
+        val add = op.addLabels
+        add.firstOrNull { it.startsWith(SystemLabels.FOLDER_PREFIX) }?.let { return it.removePrefix(SystemLabels.FOLDER_PREFIX) }
+        return when {
+            SystemLabels.SPAM in add -> roles.spam ?: "Junk"
+            SystemLabels.INBOX in add -> roles.inbox
+            SystemLabels.ARCHIVE in add || SystemLabels.INBOX in op.removeLabels -> roles.archive ?: "Archive"
+            else -> null
+        }
     }
 
     private fun setFlag(c: ImapClient, rows: List<MessageEntity>, flag: Flags.Flag, value: Boolean) {
