@@ -9,14 +9,21 @@ import androidx.test.uiautomator.Until
 /** Release builds have no ".debug" suffix. */
 const val PACKAGE = "com.example.mail"
 
-/** Opens the demo mailbox if there's no account yet, so every run sees the same inbox. */
+/**
+ * Loads the demo mailbox if there's no account yet, so every run sees the same inbox. First run offers real accounts
+ * only, so the demo is loaded from Settings → About.
+ */
 fun MacrobenchmarkScope.ensureInbox() {
-    device.wait(Until.hasObject(By.text("Inbox")), 5_000)
-    val demo = device.findObject(By.textContains("demo"))
-    if (demo != null && device.findObject(By.textContains("Northwind")) == null) {
-        demo.click()
-        device.wait(Until.hasObject(By.textContains("Northwind")), 5_000)
-    }
+    device.wait(Until.hasObject(By.desc("Settings")), 5_000)
+    if (device.findObject(By.textContains("Northwind")) != null) return
+    device.findObject(By.desc("Settings"))?.click()
+    device.wait(Until.hasObject(By.text("About")), 5_000)
+    device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.text("About")))
+    device.findObject(By.text("About"))?.click()
+    device.wait(Until.findObject(By.text("Load a demo mailbox")), 5_000)?.click()
+    device.pressBack()
+    device.pressBack()
+    device.wait(Until.hasObject(By.textContains("Northwind")), 5_000)
 }
 
 /** The things people do most: scroll the inbox, open a conversation, go back. */

@@ -274,4 +274,8 @@
     <string name="ai_supergrok_sign_out_title">Sign out of SuperGrok?</string>
     <string name="ai_supergrok_sign_out_body">The app forgets this sign-in. A saved xAI key, if you have one, is used instead.</string>
     <string name="ai_supergrok_sign_out">Sign out</string>
+    <string name="settings_demo_group">For testing</string>
+    <string name="settings_demo_load">Load a demo mailbox</string>
+    <string name="settings_demo_detail">Sample mail for testing (debug builds only)</string>
+    <string name="settings_demo_loaded">Loaded. Go back to the inbox to see it.</string>
 </resources>

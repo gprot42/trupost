@@ -36,4 +36,4 @@ Reference images live in `src/test/screenshots/` in `core/designsystem` and `fea
 A plain `./gradlew test` (which CI runs) renders every screenshot to catch crashes, but doesn't compare pixels. Font rendering differs between macOS and Linux, so pixel comparison should run on one fixed OS.
 
 ## Trying the design without a Gmail account
-Debug builds have **Try with a demo mailbox** on the welcome screen and in the account switcher. It loads fictional sample mail: threads, a tracker pixel, attachments, a long-name stress test.
+Debug builds have **Load a demo mailbox** under Settings → About, and **Try with a demo mailbox** in the account switcher (never on the first-run welcome screen). It loads fictional sample mail: threads, a tracker pixel, attachments, a long-name stress test.

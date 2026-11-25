@@ -244,7 +244,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
             when {
                 state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 !state.hasAccounts -> {
-                    Welcome(state.demoAvailable, actions, Modifier.align(Alignment.Center))
+                    Welcome(actions, Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.TopEnd).padding(Space.xs)) { SettingsButton(actions.onOpenSettings) }
                 }
                 else -> PullToRefreshBox(
@@ -755,19 +755,15 @@ private fun ThreadItem(
 }
 
 @Composable
-private fun Welcome(demoAvailable: Boolean, actions: InboxActions, modifier: Modifier = Modifier) {
+private fun Welcome(actions: InboxActions, modifier: Modifier = Modifier) {
     EmptyState(
         icon = MailIcons.ShieldCheck,
         title = stringResource(R.string.inbox_welcome_title),
         body = stringResource(R.string.inbox_welcome_body),
         modifier = modifier,
         action = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Button(onClick = actions.onAddAccount) { Text(stringResource(R.string.inbox_add_account)) }
-                if (demoAvailable) {
-                    TextButton(onClick = actions.onLoadDemo) { Text(stringResource(R.string.inbox_try_demo)) }
-                }
-            }
+            // First run offers real accounts only. Debug builds keep the sample mailbox in the account switcher.
+            Button(onClick = actions.onAddAccount) { Text(stringResource(R.string.inbox_add_account)) }
         },
     )
 }

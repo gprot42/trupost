@@ -6,7 +6,10 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -116,7 +119,7 @@ internal fun SettingsPageContent(
         SettingsPage.SENDING -> SendingPage(state, viewModel, onDialog)
         SettingsPage.AI -> AiSettingsPage()
         SettingsPage.SYNC -> SyncPage(state, onDialog)
-        SettingsPage.ABOUT -> AboutPage(viewModel.appInfo, nav.onOpenLicences)
+        SettingsPage.ABOUT -> AboutPage(viewModel.appInfo, nav.onOpenLicences, if (viewModel.demoAvailable) ({ viewModel.loadDemo() }) else null)
     }
 }
 
@@ -355,7 +358,7 @@ private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit)
 }
 
 @Composable
-private fun AboutPage(info: AppInfo, onOpenLicences: () -> Unit) {
+private fun AboutPage(info: AppInfo, onOpenLicences: () -> Unit, onLoadDemo: (() -> Unit)?) {
     val context = LocalContext.current
     SettingsGroup(footer = stringResource(R.string.settings_about_detail)) {
         row {
@@ -381,6 +384,21 @@ private fun AboutPage(info: AppInfo, onOpenLicences: () -> Unit) {
                 chevron = true,
                 onClick = onOpenLicences,
             )
+        }
+    }
+    if (onLoadDemo != null) {
+        var loaded by remember { mutableStateOf(false) }
+        SettingsGroup(stringResource(R.string.settings_demo_group)) {
+            row {
+                SettingRow(
+                    title = stringResource(R.string.settings_demo_load),
+                    subtitle = stringResource(if (loaded) R.string.settings_demo_loaded else R.string.settings_demo_detail),
+                    onClick = {
+                        onLoadDemo()
+                        loaded = true
+                    },
+                )
+            }
         }
     }
 }

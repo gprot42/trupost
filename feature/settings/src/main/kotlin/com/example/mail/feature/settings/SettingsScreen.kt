@@ -39,6 +39,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.AfterThreadAction
 import com.example.mail.core.data.AppInfo
+import com.example.mail.core.data.DemoMailbox
+import java.util.Optional
 import com.example.mail.core.data.AttachmentDownload
 import com.example.mail.core.data.ListDensity
 import com.example.mail.core.data.MailRules
@@ -81,7 +83,13 @@ class SettingsViewModel @Inject constructor(
     private val rules: MailRules,
     private val sync: SyncSettings,
     val appInfo: AppInfo,
+    private val demo: Optional<DemoMailbox>,
 ) : ViewModel() {
+    /** Debug builds only: a sample mailbox for testing, loaded from About. Never offered on first run. */
+    val demoAvailable: Boolean get() = demo.isPresent
+
+    fun loadDemo() = viewModelScope.launch { demo.orElse(null)?.load() }
+
     val state = combine(repo.settings, accounts.accounts, rules.observeBlocked(), rules.observeVips(), ::SettingsUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
