@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +38,10 @@ import com.example.mail.core.ai.AiProvider
 import com.example.mail.core.ai.AiRepository
 import com.example.mail.core.ai.GrokEffort
 import com.example.mail.core.ai.MailAi
+import com.example.mail.core.ai.XaiDeviceCode
+import com.example.mail.core.ai.XaiPoll
+import com.example.mail.core.ai.XaiSignIn
+import com.example.mail.core.ai.XaiTokens
 import com.example.mail.core.ai.aiMessage
 import com.example.mail.core.ai.nameRes
 import com.example.mail.core.common.MailLog
@@ -44,6 +49,9 @@ import com.example.mail.core.designsystem.icon.MailIcons
 import com.example.mail.core.designsystem.theme.Space
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -62,12 +70,17 @@ data class AiSettingsState(
     /** The provider's model list, once loaded; null until then (the picker still allows typing a name). */
     val models: List<String>? = null,
     val loadingModels: Boolean = false,
+    /** A SuperGrok sign-in under way: the code to approve on x.ai. */
+    val signIn: SuperGrokSignIn? = null,
 )
+
+data class SuperGrokSignIn(val userCode: String = "", val url: String = "", val error: String? = null)
 
 @HiltViewModel
 class AiSettingsViewModel @Inject constructor(
     private val repo: AiRepository,
     private val ai: MailAi,
+    private val xai: XaiSignIn,
     @ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
     private val extra = MutableStateFlow(AiSettingsState())
@@ -83,6 +96,59 @@ class AiSettingsViewModel @Inject constructor(
         repo.setKey(provider, key)
         extra.value = AiSettingsState()
         if (key.isNotBlank()) test(provider)
+    }
+
+    private var signInJob: Job? = null
+
+    /**
+     * Signs in with a SuperGrok or SuperGrok Heavy subscription: gets a code, then waits while the user approves
+     * it on x.ai in their browser. The password never passes through this app.
+     */
+    @Suppress("TooGenericExceptionCaught") // any failure is shown in the dialog
+    fun startSuperGrokSignIn() {
+        signInJob?.cancel()
+        extra.update { it.copy(signIn = SuperGrokSignIn()) }
+        signInJob = viewModelScope.launch {
+            try {
+                val code = xai.start()
+                extra.update { it.copy(signIn = SuperGrokSignIn(code.userCode, code.verificationUrl)) }
+                val tokens = awaitApproval(code)
+                repo.saveXaiSignIn(tokens)
+                extra.value = AiSettingsState()
+                test(AiProvider.XAI)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MailLog.w(TAG, "SuperGrok sign-in failed", e)
+                val why = (e as? SignInStopped)?.message ?: e.aiMessage(context.resources)
+                extra.update { it.copy(signIn = (it.signIn ?: SuperGrokSignIn()).copy(error = why)) }
+            }
+        }
+    }
+
+    private suspend fun awaitApproval(code: XaiDeviceCode): XaiTokens {
+        var gap = code.intervalSeconds * MILLIS
+        val deadline = System.currentTimeMillis() + code.expiresInSeconds * MILLIS
+        while (System.currentTimeMillis() < deadline) {
+            delay(gap)
+            when (val poll = xai.poll(code.deviceCode)) {
+                is XaiPoll.Approved -> return poll.tokens
+                is XaiPoll.Waiting -> if (poll.slowDown) gap = (gap + SLOW_DOWN_MS).coerceAtMost(MAX_GAP_MS)
+                XaiPoll.Refused -> throw SignInStopped(context.getString(R.string.ai_supergrok_refused))
+                XaiPoll.Expired -> break
+            }
+        }
+        throw SignInStopped(context.getString(R.string.ai_supergrok_expired))
+    }
+
+    fun cancelSuperGrokSignIn() {
+        signInJob?.cancel()
+        extra.update { it.copy(signIn = null) }
+    }
+
+    fun signOutSuperGrok() = viewModelScope.launch {
+        repo.signOutXai()
+        extra.value = AiSettingsState()
     }
 
     fun setModel(provider: AiProvider, model: String) = viewModelScope.launch {
@@ -128,10 +194,16 @@ class AiSettingsViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "AiSettings"
+        const val MILLIS = 1000L
+        const val SLOW_DOWN_MS = 2000L
+        const val MAX_GAP_MS = 15_000L
     }
 }
 
-private enum class AiDialog { KEY, MODEL, EFFORT }
+/** The sign-in ended without tokens (refused, or the code ran out); the message is shown as is. */
+private class SignInStopped(message: String) : Exception(message)
+
+private enum class AiDialog { KEY, MODEL, EFFORT, SIGN_OUT }
 
 /** Settings → AI assistant: choose a provider, add your key, pick a model. Off until you turn it on. */
 @Composable
@@ -146,7 +218,11 @@ internal fun AiSettingsPage(viewModel: AiSettingsViewModel = hiltViewModel()) {
         row { ProviderRow(stringResource(R.string.ai_off), stringResource(R.string.ai_off_detail), provider == null) { viewModel.setProvider(null) } }
         AiProvider.entries.forEach { p ->
             row {
-                val detail = stringResource(if (p in config.withKey) R.string.ai_key_saved else R.string.ai_key_needed)
+                val detail = when {
+                    p == AiProvider.XAI && config.xaiAccount != null -> stringResource(R.string.ai_supergrok_short)
+                    p in config.withKey -> stringResource(R.string.ai_key_saved)
+                    else -> stringResource(R.string.ai_key_needed)
+                }
                 ProviderRow(stringResource(p.nameRes), stringResource(R.string.ai_by, p.company) + " · " + detail, provider == p) {
                     viewModel.setProvider(p)
                 }
@@ -165,7 +241,10 @@ internal fun AiSettingsPage(viewModel: AiSettingsViewModel = hiltViewModel()) {
                 onClick = { dialog = AiDialog.KEY },
             )
         }
-        if (hasKey) {
+        if (provider == AiProvider.XAI) {
+            row { SuperGrokRow(config.xaiAccount, onSignIn = viewModel::startSuperGrokSignIn, onSignOut = { dialog = AiDialog.SIGN_OUT }) }
+        }
+        if (provider in config.usable) {
             row {
                 SettingRow(
                     title = stringResource(R.string.ai_model),
@@ -187,16 +266,25 @@ internal fun AiSettingsPage(viewModel: AiSettingsViewModel = hiltViewModel()) {
     }
     GroupNote(stringResource(R.string.ai_what_is_sent, provider.company))
 
+    AiDialogs(dialog, state, provider, viewModel, onClose = { dialog = null })
+}
+
+@Composable
+private fun AiDialogs(dialog: AiDialog?, state: AiSettingsState, provider: AiProvider, viewModel: AiSettingsViewModel, onClose: () -> Unit) {
+    val config = state.config
+    val hasKey = provider in config.withKey
+    state.signIn?.let { SuperGrokDialog(it, onCancel = viewModel::cancelSuperGrokSignIn, onRetry = viewModel::startSuperGrokSignIn) }
     when (dialog) {
         null -> Unit
-        AiDialog.KEY -> KeyDialog(provider, hasKey, onSave = { viewModel.setKey(provider, it); dialog = null }, onDismiss = { dialog = null })
-        AiDialog.MODEL -> ModelDialog(state, provider, onPick = { viewModel.setModel(provider, it); dialog = null }, onDismiss = { dialog = null })
+        AiDialog.SIGN_OUT -> SignOutDialog(onSignOut = { viewModel.signOutSuperGrok(); onClose() }, onDismiss = { onClose() })
+        AiDialog.KEY -> KeyDialog(provider, hasKey, onSave = { viewModel.setKey(provider, it); onClose() }, onDismiss = { onClose() })
+        AiDialog.MODEL -> ModelDialog(state, provider, onPick = { viewModel.setModel(provider, it); onClose() }, onDismiss = { onClose() })
         AiDialog.EFFORT -> ChoiceDialog(
             title = stringResource(R.string.ai_effort),
             options = GrokEffort.entries.map { it to stringResource(it.labelRes()) + "\n" + stringResource(it.detailRes()) },
             selected = config.effort,
-            onSelect = { viewModel.setEffort(it); dialog = null },
-            onDismiss = { dialog = null },
+            onSelect = { viewModel.setEffort(it); onClose() },
+            onDismiss = { onClose() },
         )
     }
 }
@@ -234,6 +322,72 @@ private fun TestRow(state: AiSettingsState, onTest: () -> Unit) {
         },
         enabled = !state.testing,
         onClick = onTest,
+    )
+}
+
+@Composable
+private fun SuperGrokRow(account: String?, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    SettingRow(
+        title = stringResource(R.string.ai_supergrok),
+        subtitle = when {
+            account == null -> stringResource(R.string.ai_supergrok_detail)
+            account.isEmpty() -> stringResource(R.string.ai_supergrok_signed_in)
+            else -> stringResource(R.string.ai_supergrok_signed_in_as, account)
+        },
+        icon = MailIcons.Person,
+        onClick = if (account == null) onSignIn else onSignOut,
+    )
+}
+
+@Composable
+private fun SignOutDialog(onSignOut: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ai_supergrok_sign_out_title)) },
+        text = { Text(stringResource(R.string.ai_supergrok_sign_out_body)) },
+        confirmButton = { TextButton(onClick = onSignOut) { Text(stringResource(R.string.ai_supergrok_sign_out)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_cancel)) } },
+    )
+}
+
+/** The code to approve on x.ai, a button that opens the page, and a spinner until xAI says it's approved. */
+@Composable
+private fun SuperGrokDialog(signIn: SuperGrokSignIn, onCancel: () -> Unit, onRetry: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = {}, // closing by accident would throw the code away; Cancel is explicit
+        title = { Text(stringResource(R.string.ai_supergrok_title)) },
+        text = {
+            Column {
+                when {
+                    signIn.error != null -> Text(signIn.error, color = MaterialTheme.colorScheme.error)
+                    signIn.userCode.isEmpty() -> CircularProgressIndicator(Modifier.padding(Space.l))
+                    else -> {
+                        Text(stringResource(R.string.ai_supergrok_steps))
+                        SelectionContainer {
+                            Text(
+                                signIn.userCode,
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.padding(vertical = Space.m),
+                            )
+                        }
+                        TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signIn.url))) } }) {
+                            Text(stringResource(R.string.ai_supergrok_open))
+                        }
+                        Text(
+                            stringResource(R.string.ai_supergrok_waiting),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = Space.s),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (signIn.error != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.ai_supergrok_retry)) }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.account_cancel)) } },
     )
 }
 

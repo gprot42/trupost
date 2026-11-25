@@ -15,6 +15,8 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,11 +30,16 @@ data class AiConfig(
     val withKey: Set<AiProvider> = emptySet(),
     /** Providers the user has agreed to send mail text to (asked once each, at first use). */
     val consented: Set<AiProvider> = emptySet(),
+    /** Signed in to xAI with a SuperGrok subscription: the account shown ("" if xAI gave no email). Null: not signed in. */
+    val xaiAccount: String? = null,
 ) {
     fun model(p: AiProvider): String = models[p] ?: p.defaultModel
 
-    /** A provider is chosen and has a key: the AI buttons are shown. */
-    val ready: Boolean get() = provider != null && provider in withKey
+    /** Providers that can be used now: those with a key, and xAI when signed in with SuperGrok. */
+    val usable: Set<AiProvider> get() = withKey + setOfNotNull(AiProvider.XAI.takeIf { xaiAccount != null })
+
+    /** A provider is chosen and can be used: the AI buttons are shown. */
+    val ready: Boolean get() = provider != null && provider in usable
 }
 
 private val Context.aiStore by preferencesDataStore(name = "ai")
@@ -41,7 +48,11 @@ private val Context.aiStore by preferencesDataStore(name = "ai")
 class AiRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val tokens: TokenStore,
+    private val xai: XaiSignIn,
 ) {
+    private val xaiAccountKey = stringPreferencesKey("xai_account")
+    private val refreshing = Mutex()
+
     private val providerKey = stringPreferencesKey("provider")
     private val effortKey = stringPreferencesKey("grok_effort")
     private val withKeyKey = stringSetPreferencesKey("with_key")
@@ -53,6 +64,7 @@ class AiRepository @Inject constructor(
             models = AiProvider.entries.mapNotNull { a -> p[modelKey(a)]?.let { a to it } }.toMap(),
             effort = p[effortKey]?.let { e -> GrokEffort.entries.firstOrNull { it.name == e } } ?: GrokEffort.FAST,
             withKey = p[withKeyKey].orEmpty().mapNotNull(AiProvider::fromId).toSet(),
+            xaiAccount = p[xaiAccountKey],
             consented = p[consentKey].orEmpty().mapNotNull(AiProvider::fromId).toSet(),
         )
     }
@@ -75,7 +87,42 @@ class AiRepository @Inject constructor(
         }
     }
 
-    suspend fun key(provider: AiProvider): String? = tokens.get(slot(provider))
+    /** What to authenticate with: for xAI, the SuperGrok sign-in when there is one, otherwise the saved key. */
+    suspend fun key(provider: AiProvider): String? =
+        (if (provider == AiProvider.XAI) xaiAccessToken() else null) ?: tokens.get(slot(provider))
+
+    /** Keeps the tokens from an approved SuperGrok sign-in (encrypted, like keys). */
+    suspend fun saveXaiSignIn(fresh: XaiTokens, now: Long = System.currentTimeMillis()) {
+        storeXai(fresh, keepRefresh = null, now = now)
+        context.aiStore.edit {
+            it[xaiAccountKey] = XaiSignIn.emailOf(fresh.accessToken).orEmpty()
+            // A different account may now be in use: ask again before sending mail with it.
+            it[consentKey] = it[consentKey].orEmpty() - AiProvider.XAI.id
+        }
+    }
+
+    suspend fun signOutXai() {
+        tokens.remove(XAI_SESSION)
+        context.aiStore.edit { it.remove(xaiAccountKey) }
+    }
+
+    /** A usable access token, refreshed when it's about to run out; null when not signed in. */
+    private suspend fun xaiAccessToken(now: Long = System.currentTimeMillis()): String? = refreshing.withLock {
+        val saved = tokens.get(XAI_SESSION)?.split('\n') ?: return@withLock null
+        val (access, refresh) = saved[0] to saved.getOrNull(1).orEmpty()
+        val expiresAt = saved.getOrNull(2)?.toLongOrNull() ?: 0
+        when {
+            expiresAt > now + REFRESH_EARLY_MS -> access
+            // Sign-in can't be renewed: BadKey tells the user to sign in again.
+            refresh.isEmpty() -> if (expiresAt > now) access else throw AiException.BadKey()
+            else -> xai.refresh(refresh).also { storeXai(it, keepRefresh = refresh, now = now) }.accessToken
+        }
+    }
+
+    private suspend fun storeXai(t: XaiTokens, keepRefresh: String?, now: Long) {
+        val expiresAt = now + t.expiresInSeconds * MILLIS
+        tokens.put(XAI_SESSION, listOf(t.accessToken, t.refreshToken ?: keepRefresh.orEmpty(), expiresAt.toString()).joinToString("\n"))
+    }
 
     suspend fun setModel(provider: AiProvider, model: String) {
         context.aiStore.edit { it[modelKey(provider)] = model.trim() }
@@ -92,11 +139,21 @@ class AiRepository @Inject constructor(
     private fun modelKey(p: AiProvider) = stringPreferencesKey("model_${p.id}")
 
     private fun slot(p: AiProvider) = "ai:${p.id}"
+
+    private companion object {
+        const val XAI_SESSION = "ai:xai:session"
+        const val REFRESH_EARLY_MS = 120_000L
+        const val MILLIS = 1000L
+    }
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AiModule {
+    @Provides
+    @Singleton
+    fun provideXaiSignIn(): XaiSignIn = XaiSignIn()
+
     @Provides
     @Singleton
     fun provideAiBackend(decorator: Optional<AiBackendDecorator>): AiBackend {
