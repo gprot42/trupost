@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_provider_xai">Grok</string>
+    <string name="ai_provider_gemini">Gemini</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_error_key">The provider rejected the API key. Check it in Settings → AI assistant.</string>
+    <string name="ai_error_no_key">Add an API key in Settings → AI assistant first.</string>
+    <string name="ai_error_rate">The provider says you\'ve hit a rate limit or run out of credit. Try again later or check your account there.</string>
+    <string name="ai_error_model">The provider doesn\'t have the model "%1$s". Pick another in Settings → AI assistant.</string>
+    <string name="ai_error_no_answer">The model gave no answer (%1$s). Try again or rephrase.</string>
+    <string name="ai_error_offline">Couldn\'t reach the provider. Check your connection.</string>
+    <string name="ai_error_server">The provider returned an error (%1$d). %2$s</string>
+    <string name="ai_consent_title">Send this to %1$s?</string>
+    <string name="ai_consent_body">The text you use AI on (this conversation or draft, with sender names and addresses) is sent to %1$s with your API key, and handled under their terms. Attachments and your other mail are not sent. Nothing is sent unless you tap an AI action.</string>
+    <string name="ai_consent_ok">Send</string>
+    <string name="ai_consent_cancel">Cancel</string>
+</resources>

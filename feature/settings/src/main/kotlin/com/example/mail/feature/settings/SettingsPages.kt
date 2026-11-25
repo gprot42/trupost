@@ -25,6 +25,7 @@ enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     NOTIFICATIONS(R.string.settings_notifications, MailIcons.Bell),
     PRIVACY(R.string.settings_page_privacy, MailIcons.ShieldCheck),
     SENDING(R.string.settings_sending, MailIcons.Send),
+    AI(R.string.settings_page_ai, MailIcons.Sparkle),
     SYNC(R.string.settings_sync, MailIcons.Sync),
     ABOUT(R.string.settings_about, MailIcons.Info),
 }
@@ -37,6 +38,7 @@ internal fun SettingsPage.tint(): Tint = when (this) {
     SettingsPage.NOTIFICATIONS -> MailTheme.colors.bills
     SettingsPage.PRIVACY -> MailTheme.colors.protection
     SettingsPage.SENDING -> MailTheme.colors.travel
+    SettingsPage.AI -> MailTheme.colors.packages
     SettingsPage.SYNC -> Tint(MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
     SettingsPage.ABOUT -> Tint(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh)
 }
@@ -57,6 +59,8 @@ internal fun pageSummary(page: SettingsPage, state: SettingsUiState, appInfo: Ap
             R.string.settings_summary_undo,
             pluralStringResource(R.plurals.settings_seconds, s.undoSendSeconds, s.undoSendSeconds),
         )
+        // The AI page shows its own state; the home row says what it's for.
+        SettingsPage.AI -> stringResource(R.string.settings_summary_ai)
         SettingsPage.SYNC -> stringResource(windowLabelRes(s.syncWindowDays)) + dot + stringResource(checkLabelRes(s.backgroundSyncMinutes))
         SettingsPage.ABOUT -> stringResource(R.string.settings_summary_version, appInfo.versionName)
     }
@@ -84,6 +88,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_default_account, SettingsPage.SENDING, R.string.settings_keywords_default),
         Entry(R.string.settings_undo_send, SettingsPage.SENDING),
         Entry(R.string.settings_smart_replies, SettingsPage.SENDING, R.string.settings_keywords_replies),
+        Entry(R.string.settings_page_ai, SettingsPage.AI, R.string.settings_keywords_ai),
         Entry(R.string.settings_keep_mail, SettingsPage.SYNC, R.string.settings_keywords_window),
         Entry(R.string.settings_check_mail, SettingsPage.SYNC, R.string.settings_keywords_check),
         Entry(R.string.settings_download_attachments, SettingsPage.SYNC, R.string.settings_keywords_attachments),
@@ -107,6 +112,7 @@ internal fun SettingsPageContent(
         SettingsPage.NOTIFICATIONS -> NotificationsPage(state, viewModel, onDialog)
         SettingsPage.PRIVACY -> PrivacyPage(state, viewModel, onDialog)
         SettingsPage.SENDING -> SendingPage(state, viewModel, onDialog)
+        SettingsPage.AI -> AiSettingsPage()
         SettingsPage.SYNC -> SyncPage(state, onDialog)
         SettingsPage.ABOUT -> AboutPage(viewModel.appInfo, nav.onOpenLicences)
     }

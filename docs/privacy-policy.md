@@ -51,13 +51,23 @@ The app only connects to other parties for the following, and only when needed:
    register an installation ID, fetch its settings and send usage and diagnostic statistics about the library.
    Turning the setting off stops the library from running.
 
+5. **An AI provider, only if you set one up** (off by default). In Settings → AI assistant you can choose xAI
+   (Grok), Google (Gemini) or OpenRouter and add your own API key. After that, when you tap an AI action
+   (summarise, ask a question, write or rewrite a message), the text of that one conversation or draft,
+   including sender names and addresses, is sent straight from your phone to that provider and handled under
+   its terms. Attachments are not sent, nothing is sent in the background, and the app asks before the first
+   time it sends to each provider. Your API key is stored encrypted on your phone and sent only to that provider.
+   We never receive the text, the answers or the key.
+
 ## Google user data
 
 [App name]'s use of information received from Google APIs adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements. Gmail data is used only to provide the email features you see in the
 app. It is not transferred to anyone else, not used for advertising, and not read by people, except with
-your explicit permission for a specific message (for example, if you send it to us for support).
+your explicit permission for a specific message (for example, if you send it to us for support). If you turn on
+the AI assistant and use it on a Gmail conversation, that conversation's text is sent to the AI provider you
+chose, at your request, to produce the summary or draft you asked for; it is not used for anything else by us.
 
 ## Children
 

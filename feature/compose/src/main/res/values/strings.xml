@@ -23,4 +23,17 @@
     <string name="compose_error_load">Couldn\'t open this draft.</string>
     <string name="compose_send_later">Send later</string>
     <string name="compose_add_recipient">Add recipient</string>
+    <string name="compose_ai">Write with AI</string>
+    <string name="compose_ai_title">Write with %1$s</string>
+    <string name="compose_ai_instruction">What should it say?</string>
+    <string name="compose_ai_instruction_hint">Say yes and suggest Tuesday at 10</string>
+    <string name="compose_ai_draft">Write it</string>
+    <string name="compose_ai_rewrite">Or change what you wrote</string>
+    <string name="compose_ai_shorter">Shorter</string>
+    <string name="compose_ai_friendlier">Friendlier</string>
+    <string name="compose_ai_formal">More formal</string>
+    <string name="compose_ai_grammar">Fix grammar</string>
+    <string name="compose_ai_use">Use this</string>
+    <string name="compose_ai_discard">Discard</string>
+    <string name="compose_ai_check">Read it before you send.</string>
 </resources>

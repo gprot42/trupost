@@ -115,6 +115,7 @@ fun ThreadRoute(
     /** After archiving or deleting, when the "open the next conversation" setting is on. */
     onOpenNext: (ThreadId) -> Unit = {},
     viewModel: ThreadViewModel = hiltViewModel(),
+    aiViewModel: ThreadAiViewModel = hiltViewModel(),
 ) {
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val failed by viewModel.bodyLoadFailed.collectAsStateWithLifecycle()
@@ -125,6 +126,8 @@ fun ThreadRoute(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val place by viewModel.place.collectAsStateWithLifecycle()
+    val ai by aiViewModel.state.collectAsStateWithLifecycle()
+    var aiOpen by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<ThreadPicker?>(null) }
     val printLabels = HtmlSanitizer.PrintLabels(
         from = stringResource(R.string.thread_print_from),
@@ -173,6 +176,7 @@ fun ThreadRoute(
             onBlock = viewModel::blockSender,
             onToggleVip = viewModel::toggleVip,
             onUnsubscribe = viewModel::unsubscribe,
+            onAskAi = if (ai.provider != null) ({ aiOpen = true }) else null,
             onMoveTo = { picking = ThreadPicker.MOVE },
             onLabels = { picking = ThreadPicker.LABELS },
             onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
@@ -208,6 +212,10 @@ fun ThreadRoute(
     )
 
     report?.let { SecurityReportSheet(it, onDismiss = { report = null }) }
+
+    if (aiOpen) {
+        ThreadAiSheet(ai, onAsk = aiViewModel::ask, onConsent = aiViewModel::consent, onDismiss = { aiViewModel.cancel(); aiOpen = false })
+    }
 
     place?.let { p -> ThreadPickers(picking, p, onMove = viewModel::moveTo, onLabel = viewModel::setLabel, onDismiss = { picking = null }) }
 
@@ -287,6 +295,8 @@ data class ThreadActions(
     val onToggleVip: () -> Unit = {},
     val onUnsubscribe: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    /** Null until an AI provider is set up in Settings; the menu entry is hidden then. */
+    val onAskAi: (() -> Unit)? = null,
     val onMoveTo: () -> Unit = {},
     val onLabels: () -> Unit = {},
     /** Report spam, or Not spam when the conversation is already in Spam. */
@@ -740,6 +750,7 @@ private fun ThreadMenu(muted: Boolean, sender: SenderInfo?, place: ThreadPlace?,
     Box {
         IconButton(onClick = { open = true }) { Icon(MailIcons.More, stringResource(R.string.thread_more)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            actions.onAskAi?.let { item(stringResource(R.string.thread_ai), MailIcons.Sparkle, it)() }
             item(stringResource(R.string.thread_mark_unread), MailIcons.Envelope, actions.onMarkUnread)()
             item(stringResource(R.string.thread_move_to), MailIcons.Folder, actions.onMoveTo)()
             if (place?.labelChoices?.isNotEmpty() == true) item(stringResource(R.string.thread_label_as), MailIcons.Label, actions.onLabels)()

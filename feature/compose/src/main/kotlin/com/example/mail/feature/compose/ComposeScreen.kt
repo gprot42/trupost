@@ -1,5 +1,7 @@
 package com.example.mail.feature.compose
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.mail.core.ai.DraftText
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -87,8 +89,16 @@ import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.DraftAttachment
 
 @Composable
-fun ComposeRoute(onClosed: () -> Unit, onSent: () -> Unit, onOpenSettings: (() -> Unit)? = null, viewModel: ComposeViewModel = hiltViewModel()) {
+fun ComposeRoute(
+    onClosed: () -> Unit,
+    onSent: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
+    viewModel: ComposeViewModel = hiltViewModel(),
+    aiViewModel: ComposeAiViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val ai by aiViewModel.state.collectAsStateWithLifecycle()
+    var aiOpen by rememberSaveable { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) viewModel.addAttachments(uris)
     }
@@ -113,6 +123,7 @@ fun ComposeRoute(onClosed: () -> Unit, onSent: () -> Unit, onOpenSettings: (() -
             onCc = viewModel::onCc,
             onBcc = viewModel::onBcc,
             onPickSuggestion = viewModel::pickSuggestion,
+            onAi = if (ai.provider != null) ({ aiOpen = true }) else null,
             onSubject = viewModel::onSubject,
             onBody = viewModel::onBody,
             onFrom = viewModel::onFrom,
@@ -122,6 +133,24 @@ fun ComposeRoute(onClosed: () -> Unit, onSent: () -> Unit, onOpenSettings: (() -
             onDismissError = viewModel::dismissError,
         ),
     )
+    if (aiOpen) {
+        val sender = state.accounts.firstOrNull { it.id == state.from }?.displayName
+        ComposeAiSheet(
+            state = ai,
+            hasOwnText = DraftText.own(state.body).isNotBlank(),
+            onAsk = { aiViewModel.ask(it, state.body, state.fromAlias?.name ?: sender) },
+            onConsent = aiViewModel::consent,
+            onUse = { text ->
+                viewModel.replaceWriting(text)
+                aiViewModel.reset()
+                aiOpen = false
+            },
+            onDismiss = {
+                aiViewModel.reset()
+                aiOpen = false
+            },
+        )
+    }
 }
 
 data class ComposeActions(
@@ -133,6 +162,8 @@ data class ComposeActions(
     val onCc: (String) -> Unit = {},
     val onBcc: (String) -> Unit = {},
     val onPickSuggestion: (Contact) -> Unit = {},
+    /** Null until an AI provider is set up in Settings; the entry is hidden then. */
+    val onAi: (() -> Unit)? = null,
     val onSubject: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFrom: (AccountId, EmailAddress?) -> Unit = { _, _ -> },
@@ -263,8 +294,19 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
                 }
             }
 
+            AiEntry(actions.onAi)
             BodyField(state, actions.onBody, bodyFocus)
         }
+    }
+}
+
+/** "Write with AI", shown once a provider is set up in Settings. */
+@Composable
+private fun AiEntry(onAi: (() -> Unit)?) {
+    if (onAi == null) return
+    TextButton(onClick = onAi, modifier = Modifier.padding(horizontal = Space.s)) {
+        Icon(MailIcons.Sparkle, null, Modifier.padding(end = Space.s))
+        Text(stringResource(R.string.compose_ai))
     }
 }
 
@@ -273,9 +315,10 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
 private fun BodyField(state: ComposeUiState, onBody: (String) -> Unit, focus: FocusRequester) {
     // Holds the cursor; the text itself lives in the ViewModel (drafts are saved from there).
     var bodyField by remember { mutableStateOf(TextFieldValue(state.body, TextRange(state.bodyCursor.coerceIn(0, state.body.length)))) }
-    // The body only changes from outside once, when the draft finishes loading. After that the field leads and
-    // the ViewModel follows; syncing back on every change would race with typing and jump the cursor.
-    LaunchedEffect(state.loading) {
+    // The body changes from outside when the draft finishes loading and when AI text is accepted (bodyRevision).
+    // Otherwise the field leads and the ViewModel follows; syncing back on every change would race with typing
+    // and jump the cursor.
+    LaunchedEffect(state.loading, state.bodyRevision) {
         if (!state.loading && bodyField.text != state.body) {
             bodyField = TextFieldValue(state.body, TextRange(state.bodyCursor.coerceIn(0, state.body.length)))
         }

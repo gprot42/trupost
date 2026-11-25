@@ -51,6 +51,10 @@ These use IMAP with app passwords, so there's no review to pass. Test one real a
 
 ## 6. Privacy policy and listing
 - [ ] Fill in `docs/privacy-policy.md` (`[brackets]`), have it reviewed, and publish it at a public URL.
+- [ ] Google's Limited Use rules restrict sending Gmail data to AI models. The AI assistant sends a conversation
+      only at the user's explicit request, to a provider they configured with their own key, and never for
+      training by us; describe exactly this in the verification form and confirm it is acceptable **before**
+      relying on it for Gmail accounts. If Google objects, hide the AI actions for Gmail accounts.
 - [ ] Put that URL in `gradle.properties` as `mail.privacyPolicyUrl`, so Settings → About links to it.
 - [ ] Play Console → App content: privacy policy URL, ads (none), content rating, target audience (not
       children), news app (no), Data safety form (answers in `docs/store-listing.md`).

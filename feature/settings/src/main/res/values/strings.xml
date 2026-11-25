@@ -213,4 +213,42 @@
     <string name="settings_keywords_check" translatable="false">background interval frequency battery push</string>
     <string name="settings_keywords_attachments" translatable="false">wifi mobile data files offline</string>
     <string name="account_identity">You</string>
+
+    <!-- AI assistant -->
+    <string name="settings_page_ai">AI assistant</string>
+    <string name="settings_summary_ai">Summaries and drafts with Grok, Gemini or OpenRouter</string>
+    <string name="settings_keywords_ai" translatable="false">grok gemini openrouter xai llm gpt summarise summarize draft api key model heavy</string>
+    <string name="ai_intro">Off unless you turn it on. With your own API key, you can ask an AI model to summarise a conversation or help write a message.</string>
+    <string name="ai_provider">Provider</string>
+    <string name="ai_off">Off</string>
+    <string name="ai_off_detail">No mail is sent to any AI service</string>
+    <string name="ai_by">%1$s</string>
+    <string name="ai_selected">Selected</string>
+    <string name="ai_key">API key</string>
+    <string name="ai_key_saved">key saved</string>
+    <string name="ai_key_needed">needs a key</string>
+    <string name="ai_key_saved_detail">Saved on this phone, encrypted. Tap to replace or remove it.</string>
+    <string name="ai_key_missing_detail">Paste your key to start</string>
+    <string name="ai_key_title">%1$s API key</string>
+    <string name="ai_key_stored">Kept only on this phone, encrypted with a key in its secure hardware. It is sent only to this provider.</string>
+    <string name="ai_key_get">Get a key at %1$s</string>
+    <string name="ai_key_save">Save</string>
+    <string name="ai_key_remove">Remove key</string>
+    <string name="ai_model">Model</string>
+    <string name="ai_model_filter">Filter, or type a model name</string>
+    <string name="ai_model_use_typed">Use what I typed</string>
+    <string name="ai_effort">Thinking</string>
+    <string name="ai_effort_fast">Fast</string>
+    <string name="ai_effort_fast_detail">Quick answers. Plenty for summaries and short replies.</string>
+    <string name="ai_effort_auto">Auto</string>
+    <string name="ai_effort_auto_detail">Balanced</string>
+    <string name="ai_effort_expert">Expert</string>
+    <string name="ai_effort_expert_detail">Thinks longer before answering</string>
+    <string name="ai_effort_heavy">Heavy</string>
+    <string name="ai_effort_heavy_detail">The most thorough. Can take minutes and costs the most.</string>
+    <string name="ai_test">Test connection</string>
+    <string name="ai_test_detail">Sends one word to check the key and model. No mail is sent.</string>
+    <string name="ai_testing">Testing…</string>
+    <string name="ai_test_ok">Working</string>
+    <string name="ai_what_is_sent">When you tap an AI action, the text of that conversation or draft is sent to %1$s and handled under their terms. Attachments and the rest of your mail are never sent, and nothing is sent in the background.</string>
 </resources>

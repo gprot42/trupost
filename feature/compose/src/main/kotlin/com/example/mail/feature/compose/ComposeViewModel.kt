@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mail.core.common.MailLog
+import com.example.mail.core.ai.DraftText
 import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.model.EmailAddress
@@ -58,6 +59,8 @@ data class ComposeUiState(
     val body: String = "",
     /** Where the cursor starts in [body]: after a suggested reply, otherwise at the top. */
     val bodyCursor: Int = 0,
+    /** Goes up when the body is replaced from outside the text field (AI text accepted), so the field re-reads it. */
+    val bodyRevision: Int = 0,
     val showCcBcc: Boolean = false,
     val attachments: List<DraftAttachment> = emptyList(),
     val error: ComposeError? = null,
@@ -196,6 +199,12 @@ class ComposeViewModel @Inject constructor(
         return last
     }
     fun onSubject(v: String) = edit { copy(subject = v) }
+
+    /** Puts accepted AI text where the user's own words go, leaving the signature and any quoted message as they are. */
+    fun replaceWriting(text: String) = edit {
+        val updated = DraftText.replaceOwn(body, text)
+        copy(body = updated, bodyCursor = text.trim().length.coerceAtMost(updated.length), bodyRevision = bodyRevision + 1)
+    }
     fun onBody(v: String) = edit { copy(body = v) }
     fun onFrom(id: AccountId, alias: EmailAddress? = null) = edit { copy(from = id, fromAlias = alias) }
     fun showCcBcc() = _state.update { it.copy(showCcBcc = true) }

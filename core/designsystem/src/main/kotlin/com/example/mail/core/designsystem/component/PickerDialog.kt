@@ -69,3 +69,15 @@ fun CheckListDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text(doneLabel) } },
     )
 }
+
+/** A yes/no question with an explanation. Dismissing counts as no. */
+@Composable
+fun ConfirmDialog(title: String, body: String, confirmLabel: String, cancelLabel: String, onResult: (Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onResult(false) },
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = { onResult(true) }) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = { onResult(false) }) { Text(cancelLabel) } },
+    )
+}

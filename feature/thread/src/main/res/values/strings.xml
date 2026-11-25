@@ -96,4 +96,12 @@
     <string name="thread_box_archive">Archive</string>
     <string name="thread_box_spam">Spam</string>
     <string name="thread_done">Done</string>
+    <string name="thread_ai">Ask AI</string>
+    <string name="thread_ai_title">Ask %1$s about this conversation</string>
+    <string name="thread_ai_summarise">Summarise</string>
+    <string name="thread_ai_actions">What do I need to do?</string>
+    <string name="thread_ai_question">Ask a question</string>
+    <string name="thread_ai_ask">Ask</string>
+    <string name="thread_ai_copy">Copy</string>
+    <string name="thread_ai_check">AI can be wrong. Check anything important against the messages.</string>
 </resources>

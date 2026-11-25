@@ -36,6 +36,9 @@ object MailIcons {
         fill("Star", "M12 3.2L14.6 8.6L20.5 9.4L16.2 13.5L17.3 19.4L12 16.6L6.7 19.4L7.8 13.5L3.5 9.4L9.4 8.6Z")
     }
     val Print: ImageVector by lazy { stroke("Print", "M7 8.5V3.5H17V8.5 M7 17H4.5V8.5H19.5V17H17 M7 14H17V20.5H7Z") }
+    val Sparkle: ImageVector by lazy {
+        stroke("Sparkle", "M10 4L11.8 9.2L17 11L11.8 12.8L10 18L8.2 12.8L3 11L8.2 9.2Z M18 3.5V7.5 M16 5.5H20 M18.5 16V19 M17 17.5H20")
+    }
     val ChevronRight: ImageVector by lazy { stroke("ChevronRight", "M9.5 6L15.5 12L9.5 18") }
     val Sun: ImageVector by lazy {
         stroke("Sun", "M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z M12 3V5 M12 19V21 M3 12H5 M19 12H21 M5.6 5.6L7 7 M17 17L18.4 18.4 M5.6 18.4L7 17 M17 7L18.4 5.6")

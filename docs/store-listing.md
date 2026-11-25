@@ -33,6 +33,9 @@ are yours to choose. Tablets and foldables get the list and the conversation sid
 **Also:** a unified inbox across accounts, People and Attachments views, a home-screen widget, app lock with
 fingerprint or face, VIP notifications and quiet hours, and suggested replies (optional).
 
+**AI if you want it, on your terms.** Add your own Grok, Gemini or OpenRouter key to summarise long
+conversations and draft replies. Off by default; text is sent only when you tap, and only to the provider you chose.
+
 No ads. No analytics. No account with us.
 
 ## Category and tags
@@ -55,7 +58,7 @@ gambling or purchases. Expected rating: Everyone / PEGI 3.
 |---|---|---|
 | Does the app collect or share user data? | **Yes, collects** (Google counts on-device processing that is sent to a server, including the user's own mail provider, as collection) | Use Google's guidance: data sent only to the user's own provider at the user's request is still declared |
 | Data types | **Personal info:** email address. **Messages:** emails. **Files:** attachments. **App info and performance:** diagnostics, *only if Suggested replies is turned on* (ML Kit) | |
-| Shared with third parties? | **No** | Transfers to the provider the user signs in to, at their direction, aren't "sharing" |
+| Shared with third parties? | **Check before submitting** | Transfers to the provider the user signs in to, at their direction, aren't "sharing". The optional AI assistant sends a conversation's text to xAI, Google or OpenRouter when the user taps an AI action, with their own API key. Google's form exempts user-initiated transfers where the user reasonably expects it, but confirm the current wording; if in doubt declare **Messages: emails, shared, optional, app functionality**. |
 | Purpose | App functionality (and, for ML Kit's diagnostics, analytics by Google about the library) | |
 | Optional? | Email and messages: required. Diagnostics: optional (setting is off by default) | |
 | Encrypted in transit? | **Yes** | TLS to every provider. Release builds offer only SSL/TLS and STARTTLS (with STARTTLS required) for IMAP/SMTP; the unencrypted option exists only in debug builds for the local test server. |
