@@ -366,6 +366,15 @@ interface MessageDao {
     @Query("SELECT * FROM messages WHERE lower(fromAddress) = :address")
     suspend fun fromSender(address: String): List<MessageEntity>
 
+    /** To and Cc lines of mail you sent, newest first: the people you write to, for address suggestions. */
+    @Query(
+        """
+        SELECT m.toLine || ', ' || m.ccLine FROM messages m JOIN message_labels l ON l.messageId = m.id
+        WHERE l.labelId = 'SENT' ORDER BY m.receivedAtMillis DESC LIMIT :limit
+        """,
+    )
+    suspend fun sentRecipientLines(limit: Int): List<String>
+
     @Query(
         """
         SELECT lower(m.fromAddress) AS address, MAX(m.fromName) AS name, COUNT(*) AS messageCount,

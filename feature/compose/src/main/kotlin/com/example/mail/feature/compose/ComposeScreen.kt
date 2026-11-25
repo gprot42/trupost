@@ -1,5 +1,9 @@
 package com.example.mail.feature.compose
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import com.example.mail.core.data.Contact
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.layout.widthIn
@@ -107,6 +111,7 @@ fun ComposeRoute(onClosed: () -> Unit, onSent: () -> Unit, onOpenSettings: (() -
             onTo = viewModel::onTo,
             onCc = viewModel::onCc,
             onBcc = viewModel::onBcc,
+            onPickSuggestion = viewModel::pickSuggestion,
             onSubject = viewModel::onSubject,
             onBody = viewModel::onBody,
             onFrom = viewModel::onFrom,
@@ -126,6 +131,7 @@ data class ComposeActions(
     val onTo: (String) -> Unit = {},
     val onCc: (String) -> Unit = {},
     val onBcc: (String) -> Unit = {},
+    val onPickSuggestion: (Contact) -> Unit = {},
     val onSubject: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
     val onFrom: (AccountId) -> Unit = {},
@@ -214,11 +220,10 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
                 FromRow(state, actions.onFrom)
                 ListDivider()
             }
-            Field(
+            RecipientInput(
                 label = stringResource(R.string.compose_to),
                 value = state.to,
                 onValueChange = actions.onTo,
-                keyboardType = KeyboardType.Email,
                 focusRequester = toFocus,
                 trailing = if (!state.showCcBcc) {
                     { TextButton(onClick = actions.onShowCcBcc) { Text(stringResource(R.string.compose_cc_bcc)) } }
@@ -226,11 +231,14 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
                     null
                 },
             )
+            Suggestions(state, RecipientField.TO, actions.onPickSuggestion)
             ListDivider()
             if (state.showCcBcc) {
-                Field(stringResource(R.string.compose_cc), state.cc, actions.onCc, KeyboardType.Email)
+                RecipientInput(stringResource(R.string.compose_cc), state.cc, actions.onCc)
+                Suggestions(state, RecipientField.CC, actions.onPickSuggestion)
                 ListDivider()
-                Field(stringResource(R.string.compose_bcc), state.bcc, actions.onBcc, KeyboardType.Email)
+                RecipientInput(stringResource(R.string.compose_bcc), state.bcc, actions.onBcc)
+                Suggestions(state, RecipientField.BCC, actions.onPickSuggestion)
                 ListDivider()
             }
             Field(stringResource(R.string.compose_subject), state.subject, actions.onSubject, KeyboardType.Text, capitalize = true)
@@ -318,6 +326,76 @@ private fun Field(
                 .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m },
         )
         trailing?.invoke()
+    }
+}
+
+/**
+ * An address line. Keeps its own text and cursor; when the text is replaced from outside (a suggestion was picked)
+ * the cursor moves to the end, ready for the next address.
+ */
+@Composable
+private fun RecipientInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    focusRequester: FocusRequester? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    // Not focused (a loaded draft or reply): show the start of the line. Focused (a suggestion was just picked):
+    // cursor at the end, ready for the next address.
+    var focused by remember { mutableStateOf(false) }
+    var field by remember { mutableStateOf(TextFieldValue(value)) }
+    if (field.text != value) field = TextFieldValue(value, if (focused) TextRange(value.length) else TextRange.Zero)
+    Row(Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(min = 64.dp).padding(end = Space.s).clearAndSetSemantics { },
+        )
+        TextField(
+            value = field,
+            onValueChange = {
+                field = it
+                if (it.text != value) onValueChange(it.text)
+            },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            colors = transparentFieldColors(),
+            modifier = Modifier.weight(1f).semantics { contentDescription = label }
+                .onFocusChanged { focused = it.isFocused }
+                .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m },
+        )
+        trailing?.invoke()
+    }
+}
+
+/** People matching the name being typed, from mail on this phone. */
+@Composable
+private fun Suggestions(state: ComposeUiState, field: RecipientField, onPick: (Contact) -> Unit) {
+    if (state.suggestFor != field) return
+    Column(Modifier.fillMaxWidth().padding(start = Space.gutter + 64.dp, end = Space.s, bottom = Space.xs)) {
+        state.suggestions.forEach { c ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = stringResource(R.string.compose_add_recipient)) { onPick(c) }
+                    .padding(horizontal = Space.s, vertical = Space.xs),
+            ) {
+                Text(c.name ?: c.address, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (c.name != null) {
+                    Text(
+                        c.address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 

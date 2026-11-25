@@ -22,4 +22,5 @@
     <string name="compose_error_attach">Couldn\'t attach that file.</string>
     <string name="compose_error_load">Couldn\'t open this draft.</string>
     <string name="compose_send_later">Send later</string>
+    <string name="compose_add_recipient">Add recipient</string>
 </resources>

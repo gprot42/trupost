@@ -20,4 +20,9 @@
     <string name="widget_locked">Mail is locked. Open the app to read.</string>
     <string name="widget_compose">New message</string>
     <string name="widget_no_subject">(no subject)</string>
+    <string name="compose_intent_no_account">Add an email account first, then try again.</string>
+    <plurals name="compose_intent_skipped">
+        <item quantity="one">%d file couldn\'t be attached.</item>
+        <item quantity="other">%d files couldn\'t be attached.</item>
+    </plurals>
 </resources>

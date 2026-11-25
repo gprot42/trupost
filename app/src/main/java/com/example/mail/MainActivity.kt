@@ -48,6 +48,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.mail.feature.settings.SubscriptionsRoute
 import com.example.mail.core.data.Notifier
 import android.content.Intent
+import android.widget.Toast
+import com.example.mail.core.data.IncomingMail
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +73,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var liveUpdates: LiveUpdates
 
+    @Inject lateinit var incomingMail: IncomingMail
+
     private val lockTimer = AppLockTimer()
     private val locked = mutableStateOf(false)
     private var appLockEnabled = false
@@ -79,10 +84,31 @@ class MainActivity : FragmentActivity() {
     /** Set when the widget's pencil is tapped. */
     private val pendingCompose = mutableStateOf(false)
 
+    /** A draft made from a mailto: link or something shared to the app, to open in compose. */
+    private val pendingDraft = mutableStateOf<String?>(null)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(Notifier.EXTRA_THREAD_ID)?.let { pendingThread.value = it }
         if (intent.getBooleanExtra(EXTRA_COMPOSE, false)) pendingCompose.value = true
+        handleCompose(intent)
+    }
+
+    /** mailto: links and Share: becomes a draft from the default account, opened in compose. */
+    private fun handleCompose(intent: Intent) {
+        val request = ComposeIntents.toRequest(intent) ?: return
+        lifecycleScope.launch {
+            when (val result = incomingMail.createDraft(request)) {
+                IncomingMail.Result.NoAccount -> Toast.makeText(this@MainActivity, R.string.compose_intent_no_account, Toast.LENGTH_LONG).show()
+                is IncomingMail.Result.Draft -> {
+                    if (result.skippedFiles > 0) {
+                        val text = resources.getQuantityString(R.plurals.compose_intent_skipped, result.skippedFiles, result.skippedFiles)
+                        Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                    }
+                    pendingDraft.value = result.draftId
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,6 +117,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             intent.getStringExtra(Notifier.EXTRA_THREAD_ID)?.let { pendingThread.value = it }
             if (intent.getBooleanExtra(EXTRA_COMPOSE, false)) pendingCompose.value = true
+            handleCompose(intent)
         }
         // Read once up front so the very first frame is already covered when the lock is on.
         val initial = runBlocking { settingsRepository.current() }
@@ -135,20 +162,7 @@ class MainActivity : FragmentActivity() {
                     return@MailTheme
                 }
                 val nav = rememberNavController()
-                val openThread by pendingThread
-                LaunchedEffect(openThread) {
-                    openThread?.let {
-                        nav.navigate("thread/${Uri.encode(it)}")
-                        pendingThread.value = null
-                    }
-                }
-                val openCompose by pendingCompose
-                LaunchedEffect(openCompose) {
-                    if (openCompose) {
-                        nav.compose()
-                        pendingCompose.value = false
-                    }
-                }
+                PendingNavigation(nav)
                 NavHost(navController = nav, startDestination = Routes.INBOX) {
                     composable(Routes.INBOX) {
                         // Wide screens: the conversation opens in a pane beside the list, with its own back stack.
@@ -329,6 +343,32 @@ class MainActivity : FragmentActivity() {
         lockTimer.onBackground()
         // Reads, archives and so on made in the app show on the widget once you leave.
         lifecycleScope.launch { runCatching { InboxWidget.refresh(applicationContext) } }
+    }
+
+    /** Opens what a notification, the widget, a mailto: link or a share asked for, once the screen is ready. */
+    @Composable
+    private fun PendingNavigation(nav: NavHostController) {
+        val openThread by pendingThread
+        LaunchedEffect(openThread) {
+            openThread?.let {
+                nav.navigate("thread/${Uri.encode(it)}")
+                pendingThread.value = null
+            }
+        }
+        val openDraft by pendingDraft
+        LaunchedEffect(openDraft) {
+            openDraft?.let {
+                nav.compose(draftId = it)
+                pendingDraft.value = null
+            }
+        }
+        val openCompose by pendingCompose
+        LaunchedEffect(openCompose) {
+            if (openCompose) {
+                nav.compose()
+                pendingCompose.value = false
+            }
+        }
     }
 
     companion object {

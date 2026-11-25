@@ -92,6 +92,7 @@ dependencies {
     implementation(projects.core.security)
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
+    implementation(projects.core.mime)
     implementation(projects.providers.gmail)
     implementation(projects.providers.imap)
     implementation(projects.providers.graph)

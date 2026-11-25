@@ -7,6 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.mail.core.common.MailLog
 import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.SettingsRepository
+import com.example.mail.core.model.EmailAddress
+import com.example.mail.core.data.RecipientSuggestions
+import com.example.mail.core.data.RecipientMatcher
+import com.example.mail.core.data.Contact
 import com.example.mail.core.data.DraftRepository
 import com.example.mail.core.data.ReplyMode
 import com.example.mail.core.data.SendCheck
@@ -31,6 +35,8 @@ import javax.inject.Inject
 
 enum class ComposeMode { NEW, REPLY, REPLY_ALL, FORWARD, DRAFT }
 
+enum class RecipientField { TO, CC, BCC }
+
 sealed interface ComposeError {
     data object NoRecipients : ComposeError
     data class InvalidAddresses(val addresses: List<String>) : ComposeError
@@ -54,6 +60,9 @@ data class ComposeUiState(
     val attachments: List<DraftAttachment> = emptyList(),
     val error: ComposeError? = null,
     val sending: Boolean = false,
+    /** Address suggestions for the name being typed in [suggestFor]. */
+    val suggestions: List<Contact> = emptyList(),
+    val suggestFor: RecipientField? = null,
 )
 
 sealed interface ComposeEvent {
@@ -68,7 +77,10 @@ class ComposeViewModel @Inject constructor(
     private val drafts: DraftRepository,
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
+    private val recipients: RecipientSuggestions,
 ) : ViewModel() {
+    /** Loaded once per compose screen; the list doesn't change while you type. */
+    private var contacts: List<Contact> = emptyList()
 
     private val _state = MutableStateFlow(ComposeUiState())
     val state: StateFlow<ComposeUiState> = _state.asStateFlow()
@@ -83,6 +95,7 @@ class ComposeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { load() }
+        viewModelScope.launch { contacts = runCatching { recipients.contacts() }.getOrDefault(emptyList()) }
         viewModelScope.launch { edits.debounce(AUTOSAVE_MS).collect { save() } }
     }
 
@@ -134,9 +147,51 @@ class ComposeViewModel @Inject constructor(
         }
     }
 
-    fun onTo(v: String) = edit { copy(to = v) }
-    fun onCc(v: String) = edit { copy(cc = v) }
-    fun onBcc(v: String) = edit { copy(bcc = v) }
+    fun onTo(v: String) = editRecipients(RecipientField.TO, v)
+    fun onCc(v: String) = editRecipients(RecipientField.CC, v)
+    fun onBcc(v: String) = editRecipients(RecipientField.BCC, v)
+
+    /** Replaces the half-typed name with the chosen address, ready for the next one. */
+    fun pickSuggestion(contact: Contact) {
+        val field = _state.value.suggestFor ?: return
+        val current = _state.value.field(field)
+        val kept = current.substring(0, lastSeparator(current) + 1).trimEnd()
+        val prefix = if (kept.isEmpty()) "" else "$kept "
+        editRecipients(field, prefix + RecipientMatcher.format(contact) + ", ", suggest = false)
+    }
+
+    fun dismissSuggestions() = _state.update { it.copy(suggestions = emptyList(), suggestFor = null) }
+
+    private fun editRecipients(field: RecipientField, value: String, suggest: Boolean = true) {
+        val token = value.substring(lastSeparator(value) + 1).trim()
+        val already = (EmailAddress.parseList(_state.value.to) + EmailAddress.parseList(_state.value.cc) + EmailAddress.parseList(_state.value.bcc))
+            .map { it.address.lowercase() }.toSet()
+        val found = if (suggest && token.isNotEmpty() && '<' !in token) RecipientMatcher.match(contacts, token, already) else emptyList()
+        edit {
+            when (field) {
+                RecipientField.TO -> copy(to = value)
+                RecipientField.CC -> copy(cc = value)
+                RecipientField.BCC -> copy(bcc = value)
+            }.copy(suggestions = found, suggestFor = field.takeIf { found.isNotEmpty() })
+        }
+    }
+
+    private fun ComposeUiState.field(f: RecipientField) = when (f) {
+        RecipientField.TO -> to
+        RecipientField.CC -> cc
+        RecipientField.BCC -> bcc
+    }
+
+    /** Index of the last comma or semicolon outside a quoted name, or -1. */
+    private fun lastSeparator(s: String): Int {
+        var quoted = false
+        var last = -1
+        s.forEachIndexed { i, c ->
+            if (c == '"') quoted = !quoted
+            if (!quoted && (c == ',' || c == ';')) last = i
+        }
+        return last
+    }
     fun onSubject(v: String) = edit { copy(subject = v) }
     fun onBody(v: String) = edit { copy(body = v) }
     fun onFrom(id: AccountId) = edit { copy(from = id) }
