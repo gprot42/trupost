@@ -1,6 +1,7 @@
 package com.example.mail.feature.compose
 
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.example.mail.core.ai.DraftText
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -165,7 +165,7 @@ data class ComposeActions(
     /** Null until an AI provider is set up in Settings; the entry is hidden then. */
     val onAi: (() -> Unit)? = null,
     val onSubject: (String) -> Unit = {},
-    val onBody: (String) -> Unit = {},
+    val onBody: (String, String?) -> Unit = { _, _ -> },
     val onFrom: (AccountId, EmailAddress?) -> Unit = { _, _ -> },
     val onShowCcBcc: () -> Unit = {},
     val onRemoveAttachment: (DraftAttachment) -> Unit = {},
@@ -233,71 +233,76 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
             if (!autoFocus) return@LaunchedEffect
             if (state.to.isBlank()) toFocus.requestFocus() else bodyFocus.requestFocus()
         }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            state.error?.let { error ->
-                Notice(
-                    text = errorText(error),
-                    tone = NoticeTone.Warning,
-                    actionLabel = stringResource(R.string.compose_ok),
-                    onAction = actions.onDismissError,
-                )
-            }
-            if (state.accounts.size > 1 || state.accounts.any { it.aliases.isNotEmpty() }) {
-                FromRow(state, actions.onFrom)
-                ListDivider()
-            }
-            RecipientInput(
-                label = stringResource(R.string.compose_to),
-                value = state.to,
-                onValueChange = actions.onTo,
-                focusRequester = toFocus,
-                trailing = if (!state.showCcBcc) {
-                    { TextButton(onClick = actions.onShowCcBcc) { Text(stringResource(R.string.compose_cc_bcc)) } }
-                } else {
-                    null
-                },
-            )
-            Suggestions(state, RecipientField.TO, actions.onPickSuggestion)
-            ListDivider()
-            if (state.showCcBcc) {
-                RecipientInput(stringResource(R.string.compose_cc), state.cc, actions.onCc)
-                Suggestions(state, RecipientField.CC, actions.onPickSuggestion)
-                ListDivider()
-                RecipientInput(stringResource(R.string.compose_bcc), state.bcc, actions.onBcc)
-                Suggestions(state, RecipientField.BCC, actions.onPickSuggestion)
-                ListDivider()
-            }
-            Field(stringResource(R.string.compose_subject), state.subject, actions.onSubject, KeyboardType.Text, capitalize = true)
-            ListDivider()
-
-            if (state.attachments.isNotEmpty()) {
-                val context = LocalContext.current
-                FlowRow(
-                    Modifier.padding(horizontal = Space.l, vertical = Space.s),
-                    horizontalArrangement = Arrangement.spacedBy(Space.s),
-                    verticalArrangement = Arrangement.spacedBy(Space.s),
-                ) {
-                    state.attachments.forEach { a ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AttachmentTile(a.filename, Formatter.formatShortFileSize(context, a.sizeBytes), onClick = {})
-                            IconButton(onClick = { actions.onRemoveAttachment(a) }) {
-                                Icon(MailIcons.Close, stringResource(R.string.compose_remove_attachment, a.filename), Modifier.size(18.dp))
+        val rich = rememberRichTextState()
+        var bodyFocused by remember { mutableStateOf(false) }
+        // The format bar stays put above the keyboard while the message scrolls behind it.
+        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Headers(state, actions, toFocus)
+                if (state.attachments.isNotEmpty()) {
+                    val context = LocalContext.current
+                    FlowRow(
+                        Modifier.padding(horizontal = Space.l, vertical = Space.s),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                        verticalArrangement = Arrangement.spacedBy(Space.s),
+                    ) {
+                        state.attachments.forEach { a ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AttachmentTile(a.filename, Formatter.formatShortFileSize(context, a.sizeBytes), onClick = {})
+                                IconButton(onClick = { actions.onRemoveAttachment(a) }) {
+                                    Icon(MailIcons.Close, stringResource(R.string.compose_remove_attachment, a.filename), Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            AiEntry(actions.onAi)
-            BodyField(state, actions.onBody, bodyFocus)
+                AiEntry(actions.onAi)
+                BodyEditor(rich, state, actions.onBody, bodyFocus) { bodyFocused = it }
+            }
+            if (bodyFocused) FormatBar(rich)
         }
     }
+}
+
+/** Any error, then From, To, Cc/Bcc and Subject. */
+@Composable
+private fun Headers(state: ComposeUiState, actions: ComposeActions, toFocus: FocusRequester) {
+    state.error?.let { error ->
+        Notice(
+            text = errorText(error),
+            tone = NoticeTone.Warning,
+            actionLabel = stringResource(R.string.compose_ok),
+            onAction = actions.onDismissError,
+        )
+    }
+    if (state.accounts.size > 1 || state.accounts.any { it.aliases.isNotEmpty() }) {
+        FromRow(state, actions.onFrom)
+        ListDivider()
+    }
+    RecipientInput(
+        label = stringResource(R.string.compose_to),
+        value = state.to,
+        onValueChange = actions.onTo,
+        focusRequester = toFocus,
+        trailing = if (!state.showCcBcc) {
+            { TextButton(onClick = actions.onShowCcBcc) { Text(stringResource(R.string.compose_cc_bcc)) } }
+        } else {
+            null
+        },
+    )
+    Suggestions(state, RecipientField.TO, actions.onPickSuggestion)
+    ListDivider()
+    if (state.showCcBcc) {
+        RecipientInput(stringResource(R.string.compose_cc), state.cc, actions.onCc)
+        Suggestions(state, RecipientField.CC, actions.onPickSuggestion)
+        ListDivider()
+        RecipientInput(stringResource(R.string.compose_bcc), state.bcc, actions.onBcc)
+        Suggestions(state, RecipientField.BCC, actions.onPickSuggestion)
+        ListDivider()
+    }
+    Field(stringResource(R.string.compose_subject), state.subject, actions.onSubject, KeyboardType.Text, capitalize = true)
+    ListDivider()
 }
 
 /** "Write with AI", shown once a provider is set up in Settings. */
@@ -308,33 +313,6 @@ private fun AiEntry(onAi: (() -> Unit)?) {
         Icon(MailIcons.Sparkle, null, Modifier.padding(end = Space.s))
         Text(stringResource(R.string.compose_ai))
     }
-}
-
-/** The message text. Keeps its own cursor so a suggested reply can start with the cursor after the suggestion. */
-@Composable
-private fun BodyField(state: ComposeUiState, onBody: (String) -> Unit, focus: FocusRequester) {
-    // Holds the cursor; the text itself lives in the ViewModel (drafts are saved from there).
-    var bodyField by remember { mutableStateOf(TextFieldValue(state.body, TextRange(state.bodyCursor.coerceIn(0, state.body.length)))) }
-    // The body changes from outside when the draft finishes loading and when AI text is accepted (bodyRevision).
-    // Otherwise the field leads and the ViewModel follows; syncing back on every change would race with typing
-    // and jump the cursor.
-    LaunchedEffect(state.loading, state.bodyRevision) {
-        if (!state.loading && bodyField.text != state.body) {
-            bodyField = TextFieldValue(state.body, TextRange(state.bodyCursor.coerceIn(0, state.body.length)))
-        }
-    }
-    TextField(
-        value = bodyField,
-        onValueChange = {
-            bodyField = it
-            if (it.text != state.body) onBody(it.text)
-        },
-        placeholder = { Text(stringResource(R.string.compose_body_hint)) },
-        textStyle = MaterialTheme.typography.bodyLarge,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        colors = transparentFieldColors(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp).padding(horizontal = Space.xs).focusRequester(focus),
-    )
 }
 
 @Composable

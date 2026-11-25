@@ -68,6 +68,14 @@ object HtmlSanitizer {
         return wrap(clean, allowRemoteContent)
     }
 
+    /** Cleaned HTML without the page wrapper, for placing inside another document (a quoted original). */
+    fun sanitizeFragment(html: String): String {
+        val clean = Cleaner(safelist).clean(Jsoup.parse(html))
+        clean.select("img[src]").filter(Trackers::isTracker).forEach { it.remove() }
+        clean.outputSettings().prettyPrint(false)
+        return clean.body().html()
+    }
+
     /** One message in a printed conversation. Header values are plain text; they are escaped, never parsed. */
     data class PrintPart(
         val from: String,

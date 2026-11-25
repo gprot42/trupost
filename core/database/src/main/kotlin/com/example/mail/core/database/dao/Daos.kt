@@ -331,6 +331,15 @@ interface MessageDao {
     @Query("SELECT EXISTS(SELECT 1 FROM message_bodies WHERE messageId = :messageId)")
     suspend fun hasBody(messageId: String): Boolean
 
+    /** The stored body of the message with this Message-ID header (the one a reply answers), if it was fetched. */
+    @Query(
+        """
+        SELECT b.* FROM message_bodies b JOIN messages m ON m.id = b.messageId
+        WHERE m.accountId = :accountId AND m.messageIdHeader = :header LIMIT 1
+        """,
+    )
+    suspend fun bodyByHeader(accountId: String, header: String): MessageBodyEntity?
+
     @Upsert
     suspend fun upsertMessages(messages: List<MessageEntity>)
 

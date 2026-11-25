@@ -3,6 +3,8 @@ agp = "8.13.1"
 kotlin = "2.1.10"
 # 11.6.x matches Kotlin 2.1 / Compose BOM 2025.01; newer majors need newer Kotlin and Compose.
 aboutlibraries = "11.6.3"
+# rc11 is built against Kotlin 2.1.10 and Compose 1.7; later releases need Compose 1.8.
+richeditor = "1.0.0-rc11"
 ksp = "2.1.10-1.0.29"
 hilt = "2.55"
 androidxHilt = "1.2.0"
@@ -44,6 +46,7 @@ targetSdk = "35"
 minSdk = "26"
 
 [libraries]
+richeditor-compose = { module = "com.mohamedrejeb.richeditor:richeditor-compose", version.ref = "richeditor" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutlibraries" }
 detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }

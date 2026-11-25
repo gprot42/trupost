@@ -18,6 +18,7 @@ import com.example.mail.core.database.dao.MessageDao
 import com.example.mail.core.database.entity.DraftAttachmentEntity
 import com.example.mail.core.database.entity.DraftEntity
 import com.example.mail.core.database.entity.toModel
+import com.example.mail.core.html.ComposeHtml
 import com.example.mail.core.html.HtmlSanitizer
 import com.example.mail.core.mime.ReplyBuilder
 import com.example.mail.core.model.AccountId
@@ -70,6 +71,19 @@ class DraftRepository @Inject constructor(
     val drafts: Flow<List<Draft>> = draftDao.observeAll().map { rows -> rows.map { it.toModel() } }
 
     suspend fun get(id: String): Draft? = draftDao.get(id)?.toModel()
+
+    /**
+     * The HTML part for [draft], or null if plain text says it all. A reply whose quote was left alone shows the
+     * original as it looked; an edited quote goes out exactly as edited.
+     */
+    internal suspend fun htmlFor(draft: DraftEntity): String? {
+        val answered = draft.inReplyToHeader?.let { messageDao.bodyByHeader(draft.accountId, it) }
+        val original = answered?.let { body ->
+            val text = body.plainText?.takeIf(String::isNotBlank) ?: body.html?.let(HtmlSanitizer::toPlainText).orEmpty()
+            ComposeHtml.Original(body.html, text.trimEnd().lines().map { "> $it" })
+        }
+        return ComposeHtml.forSending(draft.bodyHtml, draft.body, original)
+    }
 
     suspend fun createNew(accountId: AccountId): Draft {
         val account = checkNotNull(accountDao.get(accountId.value)) { "account gone" }
@@ -153,6 +167,8 @@ class DraftRepository @Inject constructor(
         val subject: String = "",
         val body: String = "",
         val fromAlias: EmailAddress? = null,
+        /** The body with formatting, as HTML; null for a plain-text message. */
+        val bodyHtml: String? = null,
     )
 
     suspend fun save(id: String, accountId: AccountId, fields: Fields) {
@@ -162,6 +178,7 @@ class DraftRepository @Inject constructor(
             existing.copy(
                 accountId = accountId.value, toLine = fields.to, ccLine = fields.cc, bccLine = fields.bcc,
                 subject = fields.subject, body = fields.body, fromAlias = fields.fromAlias?.format(),
+                bodyHtml = fields.bodyHtml,
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
@@ -286,6 +303,7 @@ class SendWorker @AssistedInject constructor(
             bcc = EmailAddress.parseList(d.bccLine),
             subject = d.subject,
             body = d.body,
+            html = drafts.htmlFor(d),
             inReplyTo = d.inReplyToHeader,
             references = d.referencesHeader?.split(' ')?.filter { it.isNotBlank() }.orEmpty(),
             threadRemoteId = d.threadRemoteId,

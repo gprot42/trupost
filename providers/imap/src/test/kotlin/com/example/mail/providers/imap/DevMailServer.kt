@@ -51,7 +51,8 @@ object DevMailServer {
                 .apply { setHeader("List-Unsubscribe", "<mailto:unsub@local.test?subject=unsubscribe>") },
         )
 
-        // http://localhost:8091/deliver?from=a@b&name=A&subject=S&body=B[&inReplyTo=<id>] injects a new message.
+        // http://localhost:8091/deliver?from=a@b&name=A&subject=S&body=B[&html=H][&inReplyTo=<id>] injects a new message;
+        // http://localhost:8091/last shows the newest message sent through this server, raw.
         val http = java.net.ServerSocket(8091, 50, java.net.InetAddress.getByName("127.0.0.1"))
         Thread {
             while (true) {
@@ -59,10 +60,17 @@ object DevMailServer {
                     val requestLine = socket.getInputStream().bufferedReader().readLine().orEmpty() // GET /deliver?... HTTP/1.1
                     val q = requestLine.split(' ').getOrElse(1) { "" }.substringAfter('?', "").split('&').filter { '=' in it }
                         .associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+                    if (requestLine.contains(" /last")) {
+                        // The newest message anyone sent through this server, raw: to check what the app really sends.
+                        val raw = greenMail.receivedMessages.lastOrNull()
+                            ?.let { java.io.ByteArrayOutputStream().also(it::writeTo).toByteArray() } ?: "nothing sent yet\n".toByteArray()
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${raw.size}\r\nConnection: close\r\n\r\n".toByteArray() + raw)
+                        return@use
+                    }
                     val reply = q["inReplyTo"]
                     val m = OutgoingMessage(
                         EmailAddress(q["from"] ?: "someone@else.test", q["name"]), me,
-                        subject = q["subject"] ?: "Hello", body = q["body"] ?: "Hi there",
+                        subject = q["subject"] ?: "Hello", body = q["body"] ?: "Hi there", html = q["html"],
                         inReplyTo = reply, references = listOfNotNull(reply),
                     )
                     greenMail.userManager.getUser(USER).deliver(MimeMessage(session, MimeBuilder.build(m).inputStream()))

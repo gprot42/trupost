@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mail.core.common.MailLog
 import com.example.mail.core.ai.DraftText
+import com.example.mail.core.html.ComposeHtml
 import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.model.EmailAddress
@@ -57,6 +58,8 @@ data class ComposeUiState(
     val bcc: String = "",
     val subject: String = "",
     val body: String = "",
+    /** The body with its formatting, as the editor wrote it. Null until the body is edited, and after AI rewrites it. */
+    val bodyHtml: String? = null,
     /** Where the cursor starts in [body]: after a suggested reply, otherwise at the top. */
     val bodyCursor: Int = 0,
     /** Goes up when the body is replaced from outside the text field (AI text accepted), so the field re-reads it. */
@@ -142,6 +145,7 @@ class ComposeViewModel @Inject constructor(
                 bcc = draft.bcc,
                 subject = draft.subject,
                 body = draft.body,
+                bodyHtml = draft.bodyHtml,
                 bodyCursor = savedStateHandle.get<String>(ARG_BODY)?.takeIf { it.isNotBlank() && mode != ComposeMode.DRAFT }?.length ?: 0,
                 showCcBcc = draft.cc.isNotBlank() || draft.bcc.isNotBlank(),
                 attachments = draft.attachments,
@@ -203,9 +207,9 @@ class ComposeViewModel @Inject constructor(
     /** Puts accepted AI text where the user's own words go, leaving the signature and any quoted message as they are. */
     fun replaceWriting(text: String) = edit {
         val updated = DraftText.replaceOwn(body, text)
-        copy(body = updated, bodyCursor = text.trim().length.coerceAtMost(updated.length), bodyRevision = bodyRevision + 1)
+        copy(body = updated, bodyHtml = null, bodyCursor = text.trim().length.coerceAtMost(updated.length), bodyRevision = bodyRevision + 1)
     }
-    fun onBody(v: String) = edit { copy(body = v) }
+    fun onBody(text: String, html: String?) = edit { copy(body = text, bodyHtml = html) }
     fun onFrom(id: AccountId, alias: EmailAddress? = null) = edit { copy(from = id, fromAlias = alias) }
     fun showCcBcc() = _state.update { it.copy(showCcBcc = true) }
     fun dismissError() = _state.update { it.copy(error = null) }
@@ -289,7 +293,9 @@ class ComposeViewModel @Inject constructor(
         val id = draftId ?: return
         val s = _state.value
         val from = s.from ?: return
-        drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, s.body, s.fromAlias))
+        // Plain messages stay plain: the HTML is kept only when it carries formatting.
+        val html = s.bodyHtml?.takeIf(ComposeHtml::hasFormatting)
+        drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, s.body, s.fromAlias, bodyHtml = html))
     }
 
     private suspend fun refreshAttachments() {

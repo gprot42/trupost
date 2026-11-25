@@ -12,6 +12,8 @@ android {
 dependencies {
     implementation(projects.core.data)
     implementation(projects.core.ai)
+    implementation(projects.core.html)
+    implementation(libs.richeditor.compose)
     implementation(projects.core.common)
     implementation(projects.core.designsystem)
     implementation(libs.androidx.activity.compose)
