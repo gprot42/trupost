@@ -13,7 +13,15 @@ data class ParsedAttachment(
     val isInline: Boolean,
 )
 
-data class ParsedBody(val html: String?, val plainText: String?, val attachments: List<ParsedAttachment>)
+data class ParsedBody(
+    val html: String?,
+    val plainText: String?,
+    val attachments: List<ParsedAttachment>,
+    /** A meeting invitation's iCalendar text, when it came inline. */
+    val calendar: String? = null,
+    /** The invitation came as a file instead; its attachment ID, to download. */
+    val calendarAttachmentId: String? = null,
+)
 
 /** Walks a Gmail `format=full` payload tree. The first text/html and text/plain parts win. */
 object GmailMimeParser {
@@ -24,12 +32,19 @@ object GmailMimeParser {
         var html: String? = null
         var plain: String? = null
         val attachments = mutableListOf<ParsedAttachment>()
+        var calendar: String? = null
+        var calendarFile: String? = null
 
         fun walk(part: MessagePart) {
             val mime = part.mimeType?.lowercase().orEmpty()
             val disposition = part.header("Content-Disposition")?.lowercase().orEmpty()
             val attachmentId = part.body?.attachmentId
             val isFile = !part.filename.isNullOrEmpty() || disposition.startsWith("attachment")
+            // Invitations arrive as an unnamed text/calendar part, as an .ics file, or both.
+            if (mime == "text/calendar" || part.filename?.endsWith(".ics", ignoreCase = true) == true) {
+                if (calendar == null) calendar = decodeText(part)
+                if (calendarFile == null) calendarFile = attachmentId
+            }
             when {
                 mime.startsWith("multipart/") || mime == "message/rfc822" -> part.parts?.forEach(::walk)
                 isFile && attachmentId != null -> {
@@ -51,7 +66,7 @@ object GmailMimeParser {
         }
 
         walk(payload)
-        return ParsedBody(html, plain, attachments)
+        return ParsedBody(html, plain, attachments, calendar, calendarFile.takeIf { calendar == null })
     }
 
     fun decodeBase64Url(data: String): ByteArray = Base64.getUrlDecoder().decode(data.trim())

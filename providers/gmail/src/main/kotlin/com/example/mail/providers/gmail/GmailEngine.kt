@@ -173,8 +173,12 @@ class GmailEngine @Inject constructor(
             throw e
         }
         val parsed = msg.payload?.let(GmailMimeParser::parse) ?: ParsedBody(null, null, emptyList())
+        // An invitation sent only as an .ics file has to be fetched; it's a few kilobytes.
+        val calendar = parsed.calendar ?: parsed.calendarAttachmentId?.let { id ->
+            runCatching { api.getAttachment(auth, local.remoteId, id).data?.let(GmailMimeParser::decodeBase64Url)?.toString(Charsets.UTF_8) }.getOrNull()
+        }
         messageDao.saveBody(
-            MessageBodyEntity(local.id, parsed.html, parsed.plainText, System.currentTimeMillis()),
+            MessageBodyEntity(local.id, parsed.html, parsed.plainText, calendar = calendar, fetchedAtMillis = System.currentTimeMillis()),
             parsed.attachments.map {
                 AttachmentEntity(
                     id = "${local.id}|${it.partId}",

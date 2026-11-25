@@ -141,6 +141,14 @@ class GraphEngine @Inject constructor(
 
     private fun escapeHtml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
+    /** An invitation sent as an .ics file. (Outlook's own meeting requests carry no file; those aren't read yet.) */
+    private suspend fun inviteText(bearer: String, remoteId: String, attachments: List<GraphAttachment>): String? {
+        val ics = attachments.firstOrNull {
+            it.contentType?.startsWith("text/calendar", true) == true || it.name?.endsWith(".ics", true) == true
+        } ?: return null
+        return runCatching { api.attachmentBytes(bearer, remoteId, ics.id).use { it.string() } }.getOrNull()
+    }
+
     /** Where a label change moves a message, if anywhere. Leaving the inbox with nowhere else named means Archive. */
     private fun moveTarget(op: PendingOp.Modify): String? {
         val add = op.addLabels
@@ -251,8 +259,12 @@ class GraphEngine @Inject constructor(
         val content = message.body?.content
         val isHtml = message.body?.contentType.equals("html", ignoreCase = true)
         val attachments = if (message.hasAttachments == true || row.hasAttachments) api.attachments(bearer, row.remoteId).value else emptyList()
+        val calendar = inviteText(bearer, row.remoteId, attachments)
         messageDao.saveBody(
-            MessageBodyEntity(row.id, if (isHtml) content else null, if (isHtml) null else content, System.currentTimeMillis()),
+            MessageBodyEntity(
+                row.id, if (isHtml) content else null, if (isHtml) null else content,
+                fetchedAtMillis = System.currentTimeMillis(), calendar = calendar,
+            ),
             attachments.map {
                 AttachmentEntity(
                     id = "${row.id}|${it.id}", messageId = row.id, remoteId = it.id, filename = it.name ?: "attachment",

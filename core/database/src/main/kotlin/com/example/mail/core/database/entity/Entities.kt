@@ -118,6 +118,8 @@ data class MessageBodyEntity(
     val html: String?,
     val plainText: String?,
     val fetchedAtMillis: Long,
+    /** iCalendar text of a meeting invitation carried by the message, if any. */
+    val calendar: String? = null,
 )
 
 @Entity(
@@ -195,6 +197,10 @@ data class DraftEntity(
     val error: String? = null,
     /** An alias to send from ("Name <address>"); null for the account's own address. */
     val fromAlias: String? = null,
+    /** The body with formatting, as HTML; null when the draft is plain text. [body] always holds the plain text. */
+    val bodyHtml: String? = null,
+    /** The copy of this draft on the server (Gmail draft ID, IMAP location, Outlook message ID), once uploaded. */
+    val remoteId: String? = null,
 ) {
     companion object {
         const val STATUS_DRAFT = "DRAFT"
@@ -443,7 +449,7 @@ fun AttachmentEntity.toModel() = Attachment(
 
 fun MessageWithDetails.toModel() = MessageDetail(
     summary = message.toSummary(),
-    body = body?.let { MessageBody(it.html, it.plainText) },
+    body = body?.let { MessageBody(it.html, it.plainText, it.calendar) },
     attachments = attachments.map { it.toModel() },
 )
 
@@ -462,4 +468,5 @@ fun DraftWithAttachments.toModel() = Draft(
     isReply = draft.inReplyToHeader != null,
     updatedAtMillis = draft.updatedAtMillis,
     fromAlias = draft.fromAlias?.let { EmailAddress.parseOne(it) },
+    bodyHtml = draft.bodyHtml,
 )

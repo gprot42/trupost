@@ -2,12 +2,14 @@ package com.example.mail.core.mime
 
 import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.OutgoingMessage
+import jakarta.activation.DataHandler
 import jakarta.mail.Message
 import jakarta.mail.Session
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeBodyPart
 import jakarta.mail.internet.MimeMessage
 import jakarta.mail.internet.MimeMultipart
+import jakarta.mail.util.ByteArrayDataSource
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Date
@@ -36,11 +38,12 @@ object MimeBuilder {
         message.inReplyTo?.let { mime.setHeader("In-Reply-To", it) }
         if (message.references.isNotEmpty()) mime.setHeader("References", message.references.joinToString(" "))
 
+        val rich = alternative(message)
         if (message.attachments.isEmpty()) {
-            mime.setText(message.body, "UTF-8", "plain")
+            if (rich == null) mime.setText(message.body, "UTF-8", "plain") else mime.setContent(rich)
         } else {
             val multipart = MimeMultipart("mixed")
-            multipart.addBodyPart(MimeBodyPart().apply { setText(message.body, "UTF-8", "plain") })
+            multipart.addBodyPart(rich?.let { MimeBodyPart().apply { setContent(it) } } ?: plainPart(message))
             message.attachments.forEach { a ->
                 multipart.addBodyPart(
                     MimeBodyPart().apply {
@@ -53,6 +56,25 @@ object MimeBuilder {
         }
         mime.saveChanges()
         return ByteArrayOutputStream().also { mime.writeTo(it) }.toByteArray()
+    }
+
+    private fun plainPart(message: OutgoingMessage) = MimeBodyPart().apply { setText(message.body, "UTF-8", "plain") }
+
+    /**
+     * `multipart/alternative` when there is more than plain text: the plain text first, then the richer versions
+     * (HTML, then a calendar reply), so every mail client can show something. Null for a plain-text message.
+     */
+    private fun alternative(message: OutgoingMessage): MimeMultipart? {
+        if (message.html == null && message.calendarReply == null) return null
+        val parts = MimeMultipart("alternative")
+        parts.addBodyPart(plainPart(message))
+        message.html?.let { html -> parts.addBodyPart(MimeBodyPart().apply { setText(html, "UTF-8", "html") }) }
+        message.calendarReply?.let { ics ->
+            val type = "text/calendar; charset=UTF-8; method=REPLY"
+            val source = ByteArrayDataSource(ics.toByteArray(Charsets.UTF_8), type)
+            parts.addBodyPart(MimeBodyPart().apply { dataHandler = DataHandler(source) })
+        }
+        return parts
     }
 
     private fun EmailAddress.toInternet() = InternetAddress(address, name, "UTF-8")

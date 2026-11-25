@@ -11,14 +11,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Updating the app keeps your mail: version 8's data survives the move to 9 (folders, aliases). */
+/** Updating the app keeps your mail: version 8's data survives every later version (folders, aliases, invites, formatted drafts). */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
     @get:Rule
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), MailDatabase::class.java)
 
     @Test
-    fun from8To9KeepsAccountsMessagesAndDrafts() {
+    fun from8ToCurrentKeepsAccountsMessagesAndDrafts() {
         helper.createDatabase(DB, 8).apply {
             execSQL("INSERT INTO accounts (id, provider, email, displayName, needsReauth, signature) VALUES ('a', 'IMAP', 'me@x.test', 'Me', 0, 'sig')")
             execSQL(
@@ -29,7 +29,7 @@ class MigrationTest {
             execSQL("INSERT INTO drafts (id, accountId, toLine, ccLine, bccLine, subject, body, status, updatedAtMillis) VALUES ('d', 'a', '', '', '', 'Hi', '', 'DRAFT', 1)")
             close()
         }
-        helper.runMigrationsAndValidate(DB, 9, true)
+        helper.runMigrationsAndValidate(DB, 10, true)
 
         val db = Room.databaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, MailDatabase::class.java, DB).build()
         try {
@@ -39,6 +39,7 @@ class MigrationTest {
                 assertEquals("", account?.aliases)
                 assertEquals("Hello", db.messageDao().get("a|1")?.subject)
                 assertEquals(null, db.draftDao().get("d")?.draft?.fromAlias)
+                assertEquals(null, db.draftDao().get("d")?.draft?.bodyHtml)
                 assertTrue(db.folderDao().forAccount("a").isEmpty())
             }
         } finally {

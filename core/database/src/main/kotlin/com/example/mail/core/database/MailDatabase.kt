@@ -52,10 +52,10 @@ import com.example.mail.core.database.entity.MessageLabelEntity
         AssistantSuppressionEntity::class,
         FolderEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
-    autoMigrations = [AutoMigration(from = 8, to = 9)],
+    autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
 )
 abstract class MailDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao

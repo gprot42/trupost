@@ -11,6 +11,8 @@ import com.example.mail.core.data.MessageSecurity
 import com.example.mail.core.data.SecurityRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.OpenedFromList
+import com.example.mail.core.mime.InviteAnswer
+import com.example.mail.core.data.Invites
 import com.example.mail.core.data.MailSelection
 import com.example.mail.core.model.AccountId
 import com.example.mail.core.model.SystemLabels
@@ -74,6 +76,10 @@ sealed interface ThreadEvent {
      */
     data class Close(val next: ThreadId? = null) : ThreadEvent
 
+    data class InviteAnswered(val answer: InviteAnswer) : ThreadEvent
+
+    data object InviteFailed : ThreadEvent
+
     data object Unsubscribed : ThreadEvent
     data object UnsubscribeFailed : ThreadEvent
     data class OpenUnsubscribePage(val url: String) : ThreadEvent
@@ -93,6 +99,7 @@ class ThreadViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val openedFrom: OpenedFromList,
     private val folderRepo: FolderRepository,
+    private val invites: Invites,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
@@ -138,6 +145,24 @@ class ThreadViewModel @Inject constructor(
                 combine(mail.observeThreadLabels(threadId), folderRepo.observe(account)) { labels, folders -> ThreadPlace(account, labels, folders) }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What you've answered to invitations, by event UID. */
+    val inviteAnswers: StateFlow<Map<String, InviteAnswer>> =
+        invites.answers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Accept, maybe or decline: emails the organiser a calendar reply. [subject] words it ("Accepted: Lunch"). */
+    @Suppress("TooGenericExceptionCaught") // any failure to send is reported the same way
+    fun answerInvite(messageId: MessageId, answer: InviteAnswer, subject: (InviteAnswer, String) -> String) {
+        viewModelScope.launch {
+            try {
+                invites.respond(messageId, answer, subject)
+                _events.send(ThreadEvent.InviteAnswered(answer))
+            } catch (e: Exception) {
+                MailLog.w(TAG, "invite answer failed", e)
+                _events.send(ThreadEvent.InviteFailed)
+            }
+        }
+    }
 
     fun moveTo(label: String) = closeAfter(moveOn = true) { actions.moveTo(target, label) }
 

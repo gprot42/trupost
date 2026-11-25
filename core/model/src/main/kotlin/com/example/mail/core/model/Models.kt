@@ -124,7 +124,12 @@ data class ThreadSummary(
     }
 }
 
-data class MessageBody(val html: String?, val plainText: String?)
+data class MessageBody(
+    val html: String?,
+    val plainText: String?,
+    /** The iCalendar text of a meeting invitation in this message, if it has one. */
+    val calendar: String? = null,
+)
 
 data class Attachment(
     val id: String,
@@ -160,6 +165,10 @@ data class OutgoingMessage(
     /** Provider thread to file the message in (Gmail threadId), if replying. */
     val threadRemoteId: String? = null,
     val attachments: List<OutgoingAttachment> = emptyList(),
+    /** The formatted version of [body], sent alongside it; null for a plain-text message. */
+    val html: String? = null,
+    /** An iCalendar REPLY (accept/decline) to send as a `text/calendar; method=REPLY` part. */
+    val calendarReply: String? = null,
 )
 
 enum class DraftStatus { DRAFT, QUEUED, SCHEDULED, SENDING, FAILED }
@@ -183,4 +192,6 @@ data class Draft(
     val updatedAtMillis: Long,
     /** Sending from an alias instead of the account's own address. */
     val fromAlias: EmailAddress? = null,
+    /** The formatted body (bold, lists, links) as HTML; null for a plain-text draft. [body] is its plain text. */
+    val bodyHtml: String? = null,
 )

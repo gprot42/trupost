@@ -104,4 +104,17 @@
     <string name="thread_ai_ask">Ask</string>
     <string name="thread_ai_copy">Copy</string>
     <string name="thread_ai_check">AI can be wrong. Check anything important against the messages.</string>
+    <string name="invite_label">Invitation</string>
+    <string name="invite_cancelled">Cancelled event</string>
+    <string name="invite_untitled">(No title)</string>
+    <string name="invite_from">From %1$s</string>
+    <string name="invite_accept">Accept</string>
+    <string name="invite_maybe">Maybe</string>
+    <string name="invite_decline">Decline</string>
+    <string name="invite_add">Add to calendar</string>
+    <string name="invite_sent">Answer sent: %1$s</string>
+    <string name="invite_failed">Couldn\'t send your answer. Check your connection and try again.</string>
+    <string name="invite_subject_accept">Accepted: %1$s</string>
+    <string name="invite_subject_maybe">Tentative: %1$s</string>
+    <string name="invite_subject_decline">Declined: %1$s</string>
 </resources>

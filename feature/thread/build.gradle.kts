@@ -11,6 +11,7 @@ android {
 dependencies {
     implementation(projects.core.data)
     implementation(projects.core.ai)
+    implementation(projects.core.mime)
     implementation(projects.core.common)
     implementation(projects.core.html)
     implementation(projects.core.designsystem)

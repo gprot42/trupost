@@ -94,6 +94,7 @@ import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Motion
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.html.HtmlSanitizer
+import com.example.mail.core.mime.InviteAnswer
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.designsystem.component.CheckListDialog
 import com.example.mail.core.designsystem.component.PickerOption
@@ -126,6 +127,8 @@ fun ThreadRoute(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val place by viewModel.place.collectAsStateWithLifecycle()
+    val inviteAnswers by viewModel.inviteAnswers.collectAsStateWithLifecycle()
+    val inviteSubjects = InviteAnswer.entries.associateWith { stringResource(it.subjectRes()) }
     val ai by aiViewModel.state.collectAsStateWithLifecycle()
     var aiOpen by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<ThreadPicker?>(null) }
@@ -148,6 +151,9 @@ fun ThreadRoute(
                 is ThreadEvent.OpenFile -> openFile(context, event.file, event.mimeType)
                 ThreadEvent.AttachmentFailed ->
                     Toast.makeText(context, R.string.thread_attachment_failed, Toast.LENGTH_SHORT).show()
+                is ThreadEvent.InviteAnswered ->
+                    Toast.makeText(context, context.getString(R.string.invite_sent, context.getString(event.answer.labelRes())), Toast.LENGTH_SHORT).show()
+                ThreadEvent.InviteFailed -> Toast.makeText(context, R.string.invite_failed, Toast.LENGTH_LONG).show()
                 is ThreadEvent.Close -> event.next?.let(onOpenNext) ?: onBack()
                 ThreadEvent.Unsubscribed -> Toast.makeText(context, R.string.thread_unsubscribed, Toast.LENGTH_LONG).show()
                 ThreadEvent.UnsubscribeFailed -> Toast.makeText(context, R.string.thread_unsubscribe_failed, Toast.LENGTH_LONG).show()
@@ -180,6 +186,7 @@ fun ThreadRoute(
             onMoveTo = { picking = ThreadPicker.MOVE },
             onLabels = { picking = ThreadPicker.LABELS },
             onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
+            onAnswerInvite = { id, answer -> viewModel.answerInvite(id, answer) { a, title -> inviteSubjects.getValue(a).format(title) } },
             onPrint = {
                 messages?.takeIf { it.isNotEmpty() }?.let { ms ->
                     ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
@@ -196,6 +203,7 @@ fun ThreadRoute(
         suggestions = suggestions,
         onSmartReply = onSmartReply,
         place = place,
+        inviteAnswers = inviteAnswers,
         loadsImagesFrom = settings::loadsImagesFrom,
         onAlwaysLoadImages = viewModel::alwaysLoadImagesFrom,
         onOpenSettings = onOpenSettings,
@@ -295,6 +303,7 @@ data class ThreadActions(
     val onToggleVip: () -> Unit = {},
     val onUnsubscribe: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    val onAnswerInvite: (MessageId, InviteAnswer) -> Unit = { _, _ -> },
     /** Null until an AI provider is set up in Settings; the menu entry is hidden then. */
     val onAskAi: (() -> Unit)? = null,
     val onMoveTo: () -> Unit = {},
@@ -324,6 +333,7 @@ fun ThreadScreen(
     loadsImagesFrom: (String) -> Boolean = { false },
     onAlwaysLoadImages: (String) -> Unit = {},
     place: ThreadPlace? = null,
+    inviteAnswers: Map<String, InviteAnswer> = emptyMap(),
 ) {
     var snoozing by remember { mutableStateOf(false) }
     val onBack = actions.onBack
@@ -429,6 +439,8 @@ fun ThreadScreen(
                             security = security[message.summary.id.value],
                             onReport = { security[message.summary.id.value]?.let { onReport(message, it) } },
                             onLink = { uri -> onLink(uri, security[message.summary.id.value]) },
+                            inviteAnswer = { uid -> inviteAnswers[uid] },
+                            onAnswerInvite = { actions.onAnswerInvite(message.summary.id, it) },
                             autoLoadImages = loadsImagesFrom(message.summary.from.address),
                             onAlwaysLoadImages = { onAlwaysLoadImages(message.summary.from.address) },
                         )
@@ -483,6 +495,8 @@ private fun ExpandedMessage(
     onLink: (Uri) -> Unit = {},
     autoLoadImages: Boolean = false,
     onAlwaysLoadImages: () -> Unit = {},
+    inviteAnswer: (String) -> InviteAnswer? = { null },
+    onAnswerInvite: (InviteAnswer) -> Unit = {},
 ) {
     val s = message.summary
     var loadedByTap by rememberSaveable(s.id.value) { mutableStateOf(false) }
@@ -548,6 +562,8 @@ private fun ExpandedMessage(
                 onAction = onReport,
             )
         }
+
+        InviteCard(body.calendar, inviteAnswer, onAnswerInvite)
 
         // Privacy shield: what this message could have done, and what we stopped. Tap for the full report.
         val trackers = security?.trackers?.trackerCount ?: 0
@@ -782,4 +798,10 @@ private fun SenderMenuItems(sender: SenderInfo, actions: ThreadActions, close: (
         leadingIcon = { Icon(MailIcons.Block, null, tint = MaterialTheme.colorScheme.error) },
         onClick = { close(); actions.onBlock() },
     )
+}
+
+private fun InviteAnswer.subjectRes() = when (this) {
+    InviteAnswer.ACCEPT -> R.string.invite_subject_accept
+    InviteAnswer.MAYBE -> R.string.invite_subject_maybe
+    InviteAnswer.DECLINE -> R.string.invite_subject_decline
 }

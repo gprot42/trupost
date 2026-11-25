@@ -218,7 +218,7 @@ class ImapEngine @Inject constructor(
             return@withClient
         }
         messageDao.saveBody(
-            MessageBodyEntity(row.id, body.html, body.plainText, System.currentTimeMillis()),
+            MessageBodyEntity(row.id, body.html, body.plainText, calendar = body.calendar, fetchedAtMillis = System.currentTimeMillis()),
             body.attachments.map {
                 AttachmentEntity(
                     id = "${row.id}|${it.partPath}", messageId = row.id, remoteId = it.partPath, filename = it.filename,

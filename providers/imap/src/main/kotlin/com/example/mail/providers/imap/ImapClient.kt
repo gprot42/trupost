@@ -67,7 +67,7 @@ data class FolderRoles(val inbox: String, val sent: String?, val trash: String?,
 
 data class ImapAttachment(val partPath: String, val filename: String, val mimeType: String, val size: Long, val contentId: String?, val isInline: Boolean)
 
-data class ImapBody(val html: String?, val plainText: String?, val attachments: List<ImapAttachment>)
+data class ImapBody(val html: String?, val plainText: String?, val attachments: List<ImapAttachment>, val calendar: String? = null)
 
 /**
  * Thin, blocking IMAP/SMTP client over Angus Mail. One instance = one connection; always [close] it.
@@ -220,7 +220,12 @@ class ImapClient(
         var html: String? = null
         var plain: String? = null
         val attachments = mutableListOf<ImapAttachment>()
+        var calendar: String? = null
         fun walk(part: Part, path: String) {
+            // A meeting invitation: an unnamed text/calendar part, an .ics file, or both. Small, so read it now.
+            if (calendar == null && (part.isMimeType("text/calendar") || part.fileName?.endsWith(".ics", ignoreCase = true) == true)) {
+                calendar = runCatching { part.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+            }
             when {
                 part.isMimeType("multipart/*") -> {
                     val mp = part.content as Multipart
@@ -243,7 +248,7 @@ class ImapClient(
             }
         }
         walk(message, "")
-        ImapBody(html, plain, attachments)
+        ImapBody(html, plain, attachments, calendar)
     }
 
     fun downloadPart(folder: String, uid: Long, partPath: String): ByteArray = withFolder(folder, Folder.READ_ONLY) { f ->
