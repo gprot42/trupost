@@ -23,6 +23,7 @@
     <string name="accounts_privacy_body">This app connects directly to your provider. Your mail never passes through our servers. We don\'t have any.</string>
     <string name="accounts_error_oauth">Google sign-in isn\'t set up for this build. Use “Gmail (app password)” below instead.</string>
     <string name="accounts_error_api_disabled">Google refused access to Gmail. Check that the Gmail API is enabled in the Cloud project and that this account is listed as a test user, or use “Gmail (app password)” below.</string>
+    <string name="accounts_error_detail">%1$s\n\nDetails: %2$s</string>
     <string name="accounts_error_network">Couldn\'t reach Google. Check your connection and try again.</string>
     <string name="accounts_error_unknown">Something went wrong while adding the account. Please try again.</string>
     <string name="imap_title_preset">Add %1$s</string>

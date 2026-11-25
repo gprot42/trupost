@@ -177,7 +177,7 @@ class ImapSetupViewModel @Inject constructor(
                     scheduler.syncNow()
                     _done.send(Unit)
                 }
-                ImapSetupResult.WrongPassword -> fail(ImapError.WRONG_PASSWORD)
+                is ImapSetupResult.WrongPassword -> fail(ImapError.WRONG_PASSWORD, result.reason)
                 ImapSetupResult.CannotReachServer -> fail(ImapError.CANNOT_REACH)
                 ImapSetupResult.SecureConnectionFailed -> fail(ImapError.SECURE_FAILED)
                 is ImapSetupResult.Failed -> fail(ImapError.OTHER, result.reason)
@@ -324,7 +324,9 @@ private fun ServerFields(
 @Composable
 private fun errorText(error: ImapError, detail: String?): String = when (error) {
     ImapError.MISSING_FIELDS -> stringResource(R.string.imap_error_missing)
-    ImapError.WRONG_PASSWORD -> stringResource(R.string.imap_error_password)
+    ImapError.WRONG_PASSWORD -> stringResource(R.string.imap_error_password).let { text ->
+        if (detail.isNullOrBlank()) text else stringResource(R.string.accounts_error_detail, text, detail)
+    }
     ImapError.CANNOT_REACH -> stringResource(R.string.imap_error_reach)
     ImapError.SECURE_FAILED -> stringResource(R.string.imap_error_secure)
     ImapError.OTHER -> stringResource(R.string.imap_error_other, detail.orEmpty())

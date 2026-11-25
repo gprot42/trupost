@@ -96,7 +96,12 @@ fun AddAccountScreen(
             Notice(text = stringResource(R.string.accounts_privacy_body), tone = NoticeTone.Info)
 
             state.error?.let { error ->
-                Notice(text = stringResource(error.messageRes()), tone = NoticeTone.Warning)
+                val message = stringResource(error.messageRes())
+                val detail = state.detail
+                Notice(
+                    text = if (detail.isNullOrBlank()) message else stringResource(R.string.accounts_error_detail, message, detail),
+                    tone = NoticeTone.Warning,
+                )
             }
 
             SectionLabel(stringResource(R.string.accounts_available))

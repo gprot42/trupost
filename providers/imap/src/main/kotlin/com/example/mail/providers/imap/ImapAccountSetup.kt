@@ -1,5 +1,7 @@
 package com.example.mail.providers.imap
 
+import com.example.mail.core.common.MailLog
+import com.example.mail.core.common.Redactor
 import com.example.mail.core.database.dao.AccountDao
 import com.example.mail.core.database.entity.AccountEntity
 import com.example.mail.core.model.AccountId
@@ -17,7 +19,10 @@ fun imapAccountId(email: String) = "imap:${email.trim().lowercase()}"
 
 sealed interface ImapSetupResult {
     data class Added(val accountId: AccountId) : ImapSetupResult
-    data object WrongPassword : ImapSetupResult
+
+    /** [reason] is what the server said, which often names the real problem ("app password required"). */
+    data class WrongPassword(val reason: String = "") : ImapSetupResult
+
     data object CannotReachServer : ImapSetupResult
     data object SecureConnectionFailed : ImapSetupResult
     data class Failed(val reason: String) : ImapSetupResult
@@ -34,16 +39,25 @@ class ImapAccountSetup @Inject constructor(
      */
     suspend fun verifyAndAdd(email: String, password: String, config: ImapConfig): ImapSetupResult = withContext(Dispatchers.IO) {
         val id = imapAccountId(email)
-        val password = password.ifEmpty { tokenStore.get(id) ?: return@withContext ImapSetupResult.WrongPassword }
+        val password = password.ifEmpty { tokenStore.get(id) ?: return@withContext ImapSetupResult.WrongPassword() }
+        MailLog.i(TAG, "checking ${config.imapHost}:${config.imapPort} (${config.imapSecurity}) and " +
+            "${config.smtpHost}:${config.smtpPort} (${config.smtpSecurity})")
+        var step = "IMAP sign-in"
         try {
             ImapClient(config, password).use { client ->
                 client.connect()
-                client.roles()
+                step = "IMAP folder list"
+                val roles = client.roles()
+                MailLog.i(TAG, "IMAP ok; sent=${roles.sent} trash=${roles.trash} archive=${roles.archive} drafts=${roles.drafts}")
+                step = "SMTP sign-in"
                 client.verifySmtp()
+                MailLog.i(TAG, "SMTP ok")
             }
         } catch (e: AuthenticationFailedException) {
-            return@withContext ImapSetupResult.WrongPassword
+            MailLog.w(TAG, "$step refused: ${e.message}", e)
+            return@withContext ImapSetupResult.WrongPassword("$step: ${Redactor.redact(e.message.orEmpty()).take(DETAIL_LENGTH)}")
         } catch (e: MessagingException) {
+            MailLog.w(TAG, "$step failed: ${e.message}", e)
             return@withContext classify(e)
         }
         // Password first: anything watching the accounts table may connect the moment the row appears.
@@ -68,6 +82,11 @@ class ImapAccountSetup @Inject constructor(
             }
             cause = cause.cause ?: (cause as? MessagingException)?.nextException
         }
-        return ImapSetupResult.Failed(e.message.orEmpty().take(200))
+        return ImapSetupResult.Failed(Redactor.redact(e.message.orEmpty()).take(DETAIL_LENGTH))
+    }
+
+    private companion object {
+        const val TAG = "ImapSetup"
+        const val DETAIL_LENGTH = 200
     }
 }

@@ -6,6 +6,7 @@ import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mail.core.common.MailLog
+import com.example.mail.core.common.Redactor
 import com.example.mail.core.data.SyncScheduler
 import com.example.mail.providers.gmail.GmailAccountSetup
 import com.example.mail.providers.graph.GraphAccountSetup
@@ -14,6 +15,7 @@ import com.example.mail.providers.gmail.GmailAuthorizer
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +28,8 @@ import javax.inject.Inject
 
 enum class AddAccountError { OAUTH_NOT_CONFIGURED, MICROSOFT_NOT_CONFIGURED, GMAIL_API_DISABLED, NETWORK, UNKNOWN }
 
-data class AddAccountUiState(val working: Boolean = false, val error: AddAccountError? = null)
+/** [detail] is the technical reason behind [error] (status code, server reply), shown so it can be reported. */
+data class AddAccountUiState(val working: Boolean = false, val error: AddAccountError? = null, val detail: String? = null)
 
 sealed interface AddAccountEvent {
     data class LaunchConsent(val intentSender: IntentSender) : AddAccountEvent
@@ -49,22 +52,37 @@ class AddAccountViewModel @Inject constructor(
     private val _events = Channel<AddAccountEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    fun addGmail() = launchWorking {
+    fun addGmail() = launchWorking("google") {
+        MailLog.i(TAG, "google: asking Play services for Gmail access")
         val result = authorizer.authorize()
         val pending = result.pendingIntent
+        MailLog.i(TAG, "google: answered; consentNeeded=${result.hasResolution()} token=${result.accessToken != null}")
         if (result.hasResolution() && pending != null) {
             _events.send(AddAccountEvent.LaunchConsent(pending.intentSender))
         } else {
-            finish(checkNotNull(result.accessToken))
+            finish(checkNotNull(result.accessToken) { "Play services gave neither a consent screen nor a token" })
         }
     }
 
     fun onConsentResult(resultCode: Int, data: Intent?) {
+        MailLog.i(TAG, "google: consent screen closed; resultCode=$resultCode hasData=${data != null}")
         if (resultCode != Activity.RESULT_OK) {
-            _state.value = AddAccountUiState() // user backed out: not an error
+            // Backing out is not an error, but Google also closes the screen this way when it refuses the app,
+            // and then the reason is in the result.
+            val refusal = runCatching { authorizer.resultFromIntent(data) }.exceptionOrNull() as? Exception
+            if (refusal == null || (refusal is ApiException && refusal.statusCode == CommonStatusCodes.CANCELED)) {
+                MailLog.i(TAG, "google: cancelled by the user (${refusal?.let(::describe) ?: "no reason given"})")
+                _state.value = AddAccountUiState()
+            } else {
+                failed("google consent", refusal)
+            }
             return
         }
-        launchWorking { finish(checkNotNull(authorizer.resultFromIntent(data).accessToken)) }
+        launchWorking("google") {
+            val result = authorizer.resultFromIntent(data)
+            MailLog.i(TAG, "google: consent given; token=${result.accessToken != null} scopes=${result.grantedScopes}")
+            finish(checkNotNull(result.accessToken) { "consent given but Play services returned no token" })
+        }
     }
 
     fun addMicrosoft() {
@@ -72,15 +90,16 @@ class AddAccountViewModel @Inject constructor(
             _state.value = AddAccountUiState(error = AddAccountError.MICROSOFT_NOT_CONFIGURED)
             return
         }
-        launchWorking { _events.send(AddAccountEvent.LaunchMicrosoft(microsoft.signInIntent())) }
+        launchWorking("microsoft") { _events.send(AddAccountEvent.LaunchMicrosoft(microsoft.signInIntent())) }
     }
 
     fun onMicrosoftResult(resultCode: Int, data: Intent?) {
+        MailLog.i(TAG, "microsoft: sign-in closed; resultCode=$resultCode hasData=${data != null}")
         if (resultCode != Activity.RESULT_OK || data == null) {
             _state.value = AddAccountUiState()
             return
         }
-        launchWorking {
+        launchWorking("microsoft") {
             graphSetup.complete(microsoft.completeSignIn(data))
             scheduler.syncNow()
             _state.value = AddAccountUiState()
@@ -89,23 +108,46 @@ class AddAccountViewModel @Inject constructor(
     }
 
     private suspend fun finish(accessToken: String) {
+        MailLog.i(TAG, "google: token received; reading the Gmail profile")
         setup.complete(accessToken)
+        MailLog.i(TAG, "google: account saved; starting first sync")
         scheduler.syncNow()
         _state.value = AddAccountUiState()
         _events.send(AddAccountEvent.Done)
     }
 
-    private fun launchWorking(block: suspend () -> Unit) {
+    private fun launchWorking(what: String, block: suspend () -> Unit) {
         _state.value = AddAccountUiState(working = true)
         viewModelScope.launch {
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                MailLog.w(TAG, "add account failed", e)
-                _state.value = AddAccountUiState(error = classify(e))
+                failed(what, e)
             }
         }
     }
+
+    private fun failed(what: String, e: Exception) {
+        val detail = describe(e)
+        MailLog.w(TAG, "$what failed: ${classify(e)}: $detail", e)
+        _state.value = AddAccountUiState(error = classify(e), detail = detail)
+    }
+
+    /** The technical reason in one line: Play services status, or the HTTP status and what the server replied. */
+    private fun describe(e: Exception): String = Redactor.redact(
+        when (e) {
+            is ApiException ->
+                "Google Play services status ${e.statusCode} (${CommonStatusCodes.getStatusCodeString(e.statusCode)})" +
+                    e.status.statusMessage?.let { ": $it" }.orEmpty()
+            is HttpException -> {
+                val reply = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+                "HTTP ${e.code()} from ${e.response()?.raw()?.request?.url?.host}: ${reply.replace(Regex("\\s+"), " ")}"
+            }
+            else -> "${e.javaClass.simpleName}: ${e.message}"
+        },
+    ).take(DETAIL_LENGTH)
 
     private fun classify(e: Exception): AddAccountError = when {
         // DEVELOPER_ERROR: no Android OAuth client matches this package name + signing SHA-1.
@@ -118,5 +160,6 @@ class AddAccountViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "AddAccount"
+        const val DETAIL_LENGTH = 400
     }
 }
