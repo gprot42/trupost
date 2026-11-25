@@ -97,7 +97,7 @@ class OpsRunnerTest {
             applied += op
         }
         override suspend fun initialSync(account: Account, window: Duration) = Unit
-        override suspend fun deltaSync(account: Account) = SyncResult(0, 0, null)
+        override suspend fun deltaSync(account: Account, window: java.time.Duration) = SyncResult(0, 0, null)
         override suspend fun fetchBody(account: Account, messageId: MessageId) = Unit
         override suspend fun downloadAttachment(account: Account, attachment: Attachment) = ByteArray(0)
         override suspend fun send(account: Account, message: OutgoingMessage) = Unit

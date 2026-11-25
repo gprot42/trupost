@@ -2,11 +2,8 @@ package com.example.mail.core.data
 
 import com.example.mail.core.common.MailLog
 import com.example.mail.core.database.dao.AccountDao
-import com.example.mail.core.database.dao.MessageDao
 import com.example.mail.core.database.entity.toModel
 import com.example.mail.core.model.Account
-import com.example.mail.core.model.MessageId
-import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
 import com.example.mail.core.sync.ReauthRequiredException
 import javax.inject.Inject
@@ -26,25 +23,27 @@ class EngineRegistry @Inject constructor(
 /** Runs a sync pass for every account. Called by [SyncWorker]; kept separate so it is easy to test. */
 class Syncer @Inject constructor(
     private val accountDao: AccountDao,
-    private val messageDao: MessageDao,
     private val engines: EngineRegistry,
     private val opsRunner: OpsRunner,
     private val rules: MailRules,
     private val notifier: Notifier,
     private val assistant: AssistantRepository,
     private val listeners: Set<@JvmSuppressWildcards MailboxListener>,
+    private val prefetcher: OfflinePrefetcher,
+    private val settings: SettingsRepository,
 ) {
     /** @return true if anything failed in a way worth retrying (network, server 5xx). */
     suspend fun syncAll(): Boolean {
         var retry = false
+        val window = SyncSettings.window(settings.current().syncWindowDays)
         for (account in accountDao.getAll().map { it.toModel() }) {
             if (account.needsReauth) continue
             try {
                 val engine = engines.forAccount(account)
                 // Push local edits first so the server state we pull already includes them.
                 if (opsRunner.drain(account.id.value)) retry = true
-                engine.deltaSync(account)
-                prefetchBodies(engine, account)
+                engine.deltaSync(account, window)
+                prefetcher.run(engine, account)
             } catch (e: ReauthRequiredException) {
                 MailLog.w(TAG, "account needs sign-in again", e)
                 accountDao.setNeedsReauth(account.id.value, true)
@@ -61,19 +60,7 @@ class Syncer @Inject constructor(
         return retry
     }
 
-    /** Bodies for recent inbox mail, so it can be read offline. Failures here don't fail the sync. */
-    private suspend fun prefetchBodies(engine: MailEngine, account: Account) {
-        // Sent too: IMAP has no server-side preview, so a reply would otherwise show no snippet.
-        val missing = messageDao.missingBodies(account.id.value, SystemLabels.INBOX, PREFETCH_LIMIT) +
-            messageDao.missingBodies(account.id.value, SystemLabels.SENT, PREFETCH_LIMIT / 4)
-        for (m in missing) {
-            runCatching { engine.fetchBody(account, MessageId(m.id)) }
-                .onFailure { MailLog.w(TAG, "body prefetch failed", it) }
-        }
-    }
-
     private companion object {
         const val TAG = "Syncer"
-        const val PREFETCH_LIMIT = 100
     }
 }

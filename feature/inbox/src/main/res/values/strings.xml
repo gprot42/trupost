@@ -95,4 +95,6 @@
     <string name="inbox_accounts">Accounts</string>
     <string name="inbox_needs_sign_in">Needs sign-in</string>
     <string name="inbox_selected">Selected</string>
+    <string name="inbox_delete_confirm_title">Delete this conversation?</string>
+    <string name="inbox_cancel">Cancel</string>
 </resources>

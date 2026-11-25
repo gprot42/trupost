@@ -14,6 +14,7 @@ import com.example.mail.core.data.MailRules
 import com.example.mail.core.data.MailSettings
 import com.example.mail.core.data.Notifier
 import com.example.mail.core.data.NotifyMode
+import com.example.mail.core.data.OpenedFromList
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.SwipeAction
 import com.example.mail.core.data.SyncScheduler
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Optional
@@ -94,7 +96,8 @@ data class InboxUiState(
     val scheduled: List<Draft> get() = drafts.filter { it.status == DraftStatus.SCHEDULED }
 
     val hasAccounts: Boolean get() = accounts.isNotEmpty()
-    val reauthEmails: List<String> get() = accounts.filter { it.needsReauth }.map { it.email }
+    val reauthAccounts: List<Account> get() = accounts.filter { it.needsReauth }
+    val reauthEmails: List<String> get() = reauthAccounts.map { it.email }
     val ownAddresses: Set<String> get() = accounts.map { it.email.lowercase() }.toSet()
     val unreadThreads: Int get() = threads.count { it.isUnread }
     val selected: Account? get() = accounts.firstOrNull { it.id == selectedAccount }
@@ -123,6 +126,7 @@ class InboxViewModel @Inject constructor(
     private val rules: MailRules,
     private val notifier: Notifier,
     private val assistant: AssistantRepository,
+    private val openedFrom: OpenedFromList,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(InboxFilter.ALL)
@@ -178,10 +182,11 @@ class InboxViewModel @Inject constructor(
         combine(core, drafts.drafts, settings.settings, undoCenter.current, combine(waiting, canNotify, assistantState, ::Triple)) { base, d, s, undo, (w, can, a) ->
             base.copy(
                 drafts = d, settings = s, undo = undo, screenerWaiting = w,
-                notificationsBlocked = base.hasAccounts && s.notifyMode != NotifyMode.OFF && !can,
+                notificationsBlocked = base.accounts.any { s.notifyModeFor(it.id.value) != NotifyMode.OFF } && !can,
                 today = a.first, cards = a.second, filter = a.third,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState(demoAvailable = demo.isPresent))
+        }.onEach { state -> openedFrom.threads = state.visibleThreads.map { it.threadId } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState(demoAvailable = demo.isPresent))
 
     fun refresh() = scheduler.syncNow()
 

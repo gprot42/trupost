@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -92,6 +93,7 @@ import com.example.mail.core.designsystem.rememberShortDate
 import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.Provider
 import com.example.mail.core.model.ThreadId
 import com.example.mail.core.model.ThreadSummary
 import kotlinx.coroutines.launch
@@ -107,6 +109,7 @@ fun InboxRoute(
     onOpenSubscriptions: () -> Unit,
     onOpenPeople: () -> Unit = {},
     onOpenAttachments: () -> Unit = {},
+    onFixImapAccount: (AccountId) -> Unit = {},
     selectedThread: ThreadId? = null,
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
@@ -132,6 +135,7 @@ fun InboxRoute(
         selectedThread = selectedThread,
         actions = InboxActions(
             onAddAccount = onAddAccount,
+            onFixImapAccount = onFixImapAccount,
             onOpenThread = onOpenThread,
             onRefresh = viewModel::refresh,
             onSelectAccount = viewModel::selectAccount,
@@ -163,6 +167,7 @@ fun InboxRoute(
 
 data class InboxActions(
     val onAddAccount: () -> Unit = {},
+    val onFixImapAccount: (AccountId) -> Unit = {},
     val onOpenThread: (ThreadId) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onSelectAccount: (AccountId?) -> Unit = {},
@@ -198,6 +203,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     val scope = rememberCoroutineScope()
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     var snoozing by remember { mutableStateOf<ThreadSummary?>(null) }
+    var deleting by remember { mutableStateOf<ThreadSummary?>(null) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val tooLate = stringResource(R.string.inbox_send_too_late)
     val undoLabel = stringResource(R.string.inbox_undo)
@@ -244,9 +250,9 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                 ) {
                     InboxList(
                         state,
-                        actions.copy(onSwipe = { thread, action ->
-                            if (action == SwipeAction.SNOOZE) snoozing = thread else actions.onSwipe(thread, action)
-                        }),
+                        actions.copy(
+                            onSwipe = routeSwipe(state.settings.confirmDelete, actions.onSwipe, onSnooze = { snoozing = it }, onAskDelete = { deleting = it }),
+                        ),
                         undoSend,
                         onWhy = { explaining = it },
                         selectedThread = selectedThread,
@@ -266,6 +272,20 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
             secondaryLabel = stringResource(R.string.inbox_why_wrong),
             onSecondary = { actions.onCardNotCorrect(card); explaining = null },
             onDismiss = { explaining = null },
+        )
+    }
+
+    deleting?.let { thread ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.inbox_delete_confirm_title)) },
+            text = { Text(thread.latest.subject.ifBlank { stringResource(R.string.inbox_no_subject) }) },
+            confirmButton = {
+                TextButton(onClick = { actions.onSwipe(thread, SwipeAction.DELETE); deleting = null }) {
+                    Text(stringResource(R.string.inbox_action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.inbox_cancel)) } },
         )
     }
 
@@ -419,12 +439,13 @@ private fun InboxList(
                 onAction = { actions.onCancelScheduled(draft.id) },
             )
         }
-        items(state.reauthEmails, key = { "reauth-$it" }) { email ->
+        items(state.reauthAccounts, key = { "reauth-${it.email}" }) { account ->
             Notice(
-                text = stringResource(R.string.inbox_reauth, email),
+                text = stringResource(R.string.inbox_reauth, account.email),
                 tone = NoticeTone.Warning,
                 actionLabel = stringResource(R.string.inbox_sign_in),
-                onAction = actions.onAddAccount,
+                // IMAP: re-enter the password in the account's settings. OAuth: sign in again through the provider.
+                onAction = { if (account.provider == Provider.IMAP) actions.onFixImapAccount(account.id) else actions.onAddAccount() },
             )
         }
         items(state.outgoing, key = { "out-${it.id}" }) { draft ->
@@ -488,8 +509,8 @@ private fun InboxList(
             // Swipe actions are inbox gestures; other mailboxes keep their rows still.
             val swipes = state.mailbox == Mailbox.INBOX
             SwipeRow(
-                startToEnd = if (swipes) swipeSpec(state.settings.swipeRight, thread) { actions.onSwipe(thread, it) } else null,
-                endToStart = if (swipes) swipeSpec(state.settings.swipeLeft, thread) { actions.onSwipe(thread, it) } else null,
+                startToEnd = if (swipes) swipeSpec(state.settings.swipeRight, thread, state.settings.confirmDelete) { actions.onSwipe(thread, it) } else null,
+                endToStart = if (swipes) swipeSpec(state.settings.swipeLeft, thread, state.settings.confirmDelete) { actions.onSwipe(thread, it) } else null,
                 modifier = Modifier.animateItem(),
             ) {
                 // In two-pane mode, the open conversation stays highlighted in the list.
@@ -510,8 +531,22 @@ private fun InboxList(
     }
 }
 
+/** Snooze needs a time, and delete may need a yes, before the swipe does anything. */
+private fun routeSwipe(
+    confirmDelete: Boolean,
+    perform: (ThreadSummary, SwipeAction) -> Unit,
+    onSnooze: (ThreadSummary) -> Unit,
+    onAskDelete: (ThreadSummary) -> Unit,
+): (ThreadSummary, SwipeAction) -> Unit = { thread, action ->
+    when {
+        action == SwipeAction.SNOOZE -> onSnooze(thread)
+        action == SwipeAction.DELETE && confirmDelete -> onAskDelete(thread)
+        else -> perform(thread, action)
+    }
+}
+
 @Composable
-private fun swipeSpec(action: SwipeAction, thread: ThreadSummary, onSwipe: (SwipeAction) -> Unit): SwipeSpec? {
+private fun swipeSpec(action: SwipeAction, thread: ThreadSummary, confirmDelete: Boolean, onSwipe: (SwipeAction) -> Unit): SwipeSpec? {
     val colors = MailTheme.colors
     return when (action) {
         SwipeAction.ARCHIVE -> SwipeSpec(
@@ -522,7 +557,8 @@ private fun swipeSpec(action: SwipeAction, thread: ThreadSummary, onSwipe: (Swip
         SwipeAction.DELETE -> SwipeSpec(
             stringResource(R.string.inbox_action_delete), MailIcons.Trash,
             Tint(MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer),
-            dismisses = true,
+            // When asking first, the row springs back and stays until you confirm.
+            dismisses = !confirmDelete,
         ) { onSwipe(action) }
         SwipeAction.READ_TOGGLE -> SwipeSpec(
             stringResource(if (thread.isUnread) R.string.inbox_action_read else R.string.inbox_action_unread),

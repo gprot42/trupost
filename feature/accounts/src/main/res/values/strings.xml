@@ -43,6 +43,9 @@
     <string name="imap_none">None</string>
     <string name="imap_insecure_warning">Without encryption, your password and mail travel in plain text. Only use this on a network you trust.</string>
     <string name="imap_sign_in">Sign in</string>
+    <string name="imap_title_edit">Server settings</string>
+    <string name="imap_keep_password">Leave blank to keep the saved password</string>
+    <string name="imap_save">Check and save</string>
     <string name="imap_error_missing">Fill in your email address, password and server details.</string>
     <string name="imap_error_password">The server rejected the email address or password. For Yahoo, AOL and iCloud, use an app password.</string>
     <string name="imap_error_reach">Couldn\'t reach the mail server. Check the server name, port and your connection.</string>

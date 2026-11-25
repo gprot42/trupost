@@ -97,6 +97,9 @@ class MicrosoftAuth @Inject constructor(
 
     suspend fun save(accountId: String, state: AuthState) = tokenStore.put(accountId, state.jsonSerializeString())
 
+    /** Deletes the stored tokens. Microsoft has no revocation endpoint for public clients; the refresh token is simply dropped. */
+    suspend fun forget(accountId: String) = tokenStore.remove(accountId)
+
     fun currentAccessToken(state: AuthState): String = checkNotNull(state.accessToken) { "no access token" }
 
     companion object {

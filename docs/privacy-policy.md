@@ -25,8 +25,9 @@ All of this stays on your phone, in the app's private storage:
 | Items the Assistant finds (deliveries, trips, bills) | To show them in the Today strip. Worked out on the phone from mail already there. |
 
 Android backup is turned off for the app, so none of this is copied to a cloud backup by the app.
-Uninstalling the app, or removing an account in it, deletes that data from the phone. Mail on your
-provider's servers is not affected.
+Uninstalling the app, or removing an account in it (Settings → the account → Remove account), deletes that
+account's mail, drafts, downloaded attachments, settings and sign-in from the phone. For a Google account,
+removing it also withdraws the app's access at Google. Mail on your provider's servers is not affected.
 
 ## What leaves your phone, and to whom
 
@@ -41,7 +42,8 @@ The app only connects to other parties for the following, and only when needed:
 3. **Senders' servers, only when you ask**: loading remote images in a message you opened, opening a link,
    tracking a package, or unsubscribing from a mailing list. Remote images are blocked by default and known
    tracking pixels are removed, so senders can't tell when you read their mail unless you choose to load
-   their content.
+   their content: for one message, always for a sender you pick, or for all mail if you turn that on in
+   Settings. Known tracking pixels stay blocked even then.
 4. **Google ML Kit, only if you turn on Suggested replies** (off by default). The suggestions are worked out
    on your phone and your mail text is not sent anywhere. The ML Kit library itself contacts Google to
    register an installation ID, fetch its settings and send usage and diagnostic statistics about the library.

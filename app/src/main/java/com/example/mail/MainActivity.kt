@@ -5,6 +5,14 @@ import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import com.example.mail.core.data.ThemeMode
+import com.example.mail.feature.settings.AccountSettingsRoute
+import com.example.mail.feature.settings.LicencesRoute
+import com.example.mail.feature.settings.AccountSettingsViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -85,7 +93,9 @@ class MainActivity : FragmentActivity() {
             if (intent.getBooleanExtra(EXTRA_COMPOSE, false)) pendingCompose.value = true
         }
         // Read once up front so the very first frame is already covered when the lock is on.
-        appLockEnabled = runBlocking { settingsRepository.current().appLockEnabled }
+        val initial = runBlocking { settingsRepository.current() }
+        appLockEnabled = initial.appLockEnabled
+        val initialTheme = initial.theme
         applySecureFlag()
         lifecycleScope.launch {
             settingsRepository.settings.map { it.appLockEnabled }.distinctUntilChanged().collect {
@@ -106,8 +116,20 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        val themes = settingsRepository.settings.map { it.theme }.distinctUntilChanged()
         setContent {
-            MailTheme {
+            val theme by themes.collectAsState(initial = initialTheme)
+            val dark = when (theme) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            // Status and navigation bar icons follow the app's theme, not the phone's, when they differ.
+            LaunchedEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            MailTheme(darkTheme = dark) {
                 if (locked.value) {
                     LockScreen(onUnlock = ::promptUnlock)
                     return@MailTheme
@@ -150,6 +172,13 @@ class MainActivity : FragmentActivity() {
                                             onReply = { messageId, kind -> nav.reply(messageId, kind) },
                                             onOpenSettings = { nav.openSettings() },
                                             onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
+                                            onOpenNext = { next ->
+                                                selected = next.value
+                                                detailNav.navigate("thread/${Uri.encode(next.value)}") {
+                                                    popUpTo(Routes.NO_SELECTION)
+                                                    launchSingleTop = true
+                                                }
+                                            },
                                         )
                                     }
                                 }
@@ -176,6 +205,7 @@ class MainActivity : FragmentActivity() {
                             onOpenSubscriptions = { nav.navigate(Routes.SUBSCRIPTIONS) },
                             onOpenPeople = { nav.navigate(Routes.PEOPLE) },
                             onOpenAttachments = { nav.navigate(Routes.ATTACHMENTS) },
+                            onFixImapAccount = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
                         )
                             },
                         )
@@ -189,6 +219,8 @@ class MainActivity : FragmentActivity() {
                             onReply = { messageId, kind -> nav.reply(messageId, kind) },
                             onOpenSettings = { nav.openSettings() },
                             onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
+                            // Replace this conversation with the next one, so Back still goes to the list.
+                            onOpenNext = { next -> nav.navigate("thread/${Uri.encode(next.value)}") { popUpTo(Routes.THREAD) { inclusive = true } } },
                         )
                     }
                     composable(
@@ -252,7 +284,32 @@ class MainActivity : FragmentActivity() {
                         )
                     }
                     composable(Routes.SETTINGS) {
-                        SettingsRoute(onBack = { nav.popBackStack() })
+                        SettingsRoute(
+                            onBack = { nav.popBackStack() },
+                            onOpenAccount = { nav.navigate("settings/account/${Uri.encode(it.value)}") },
+                            onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
+                            onOpenLicences = { nav.navigate(Routes.LICENCES) },
+                        )
+                    }
+                    composable(Routes.LICENCES) { LicencesRoute(onBack = { nav.popBackStack() }) }
+                    composable(
+                        Routes.ACCOUNT_SETTINGS,
+                        arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
+                    ) {
+                        AccountSettingsRoute(
+                            onBack = { nav.popBackStack() },
+                            onEditServer = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
+                            onSignInAgain = { nav.navigate(Routes.ADD_ACCOUNT) },
+                        )
+                    }
+                    composable(
+                        Routes.IMAP_EDIT,
+                        arguments = listOf(navArgument(ImapSetupViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
+                    ) {
+                        ImapSetupRoute(
+                            onBack = { nav.popBackStack() },
+                            onDone = { nav.popBackStack() },
+                        )
                     }
                 }
             }
@@ -318,6 +375,9 @@ private object Routes {
     const val NO_SELECTION = "no-selection"
     const val SUBSCRIPTIONS = "subscriptions"
     const val IMAP_SETUP = "accounts/imap/{${ImapSetupViewModel.ARG_PRESET}}"
+    const val LICENCES = "settings/licences"
+    const val IMAP_EDIT = "accounts/imap/edit/{${ImapSetupViewModel.ARG_ACCOUNT_ID}}"
+    const val ACCOUNT_SETTINGS = "settings/account/{${AccountSettingsViewModel.ARG_ACCOUNT_ID}}"
 }
 
 /** Settings from anywhere; never stacks a second copy. */

@@ -45,12 +45,20 @@ class SyncScheduler @Inject constructor(
     private val workManager = WorkManager.getInstance(context)
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Background polling. Android's minimum period is 15 minutes; push comes in a later phase. */
-    fun schedulePeriodic() {
-        val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+    /**
+     * Background polling every [minutes] (Android's minimum is 15), or none when 0: then mail is only checked
+     * while the app is open, and there are no new-mail notifications.
+     */
+    fun schedulePeriodic(minutes: Int) {
+        if (minutes <= 0) {
+            workManager.cancelUniqueWork(PERIODIC)
+            return
+        }
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(minutes.toLong().coerceAtLeast(MIN_PERIOD), TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
-        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        // UPDATE keeps the existing schedule's timing when nothing changed, and applies a new interval when it did.
+        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /**
@@ -83,6 +91,7 @@ class SyncScheduler @Inject constructor(
 
     private companion object {
         const val PERIODIC = "sync-periodic"
+        const val MIN_PERIOD = 15L
         const val NOW = "sync-now-v2"
         const val LEGACY_NOW = "sync-now"
     }

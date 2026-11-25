@@ -3,6 +3,7 @@ package com.example.mail.core.database
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.example.mail.core.database.dao.AccountDao
+import com.example.mail.core.database.dao.AccountRemovalDao
 import com.example.mail.core.database.dao.DraftDao
 import com.example.mail.core.database.dao.AssistantDao
 import com.example.mail.core.database.dao.FolderStateDao
@@ -52,6 +53,7 @@ import com.example.mail.core.database.entity.MessageLabelEntity
 )
 abstract class MailDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
+    abstract fun accountRemovalDao(): AccountRemovalDao
     abstract fun messageDao(): MessageDao
     abstract fun pendingOpDao(): PendingOpDao
     abstract fun draftDao(): DraftDao

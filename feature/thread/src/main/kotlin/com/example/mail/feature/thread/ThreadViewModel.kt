@@ -10,6 +10,8 @@ import com.example.mail.core.data.AssistantRepository
 import com.example.mail.core.data.MessageSecurity
 import com.example.mail.core.data.SecurityRepository
 import com.example.mail.core.data.SettingsRepository
+import com.example.mail.core.data.OpenedFromList
+import com.example.mail.core.data.MailSettings
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import com.example.mail.core.data.MailActions
@@ -52,8 +54,13 @@ private val MessageDetail.unsubscribe: UnsubscribeOptions?
 sealed interface ThreadEvent {
     data class OpenFile(val file: File, val mimeType: String) : ThreadEvent
     data object AttachmentFailed : ThreadEvent
-    /** The thread left the inbox (archived/deleted/marked unread): go back; the inbox offers Undo. */
-    data object Close : ThreadEvent
+
+    /**
+     * The thread left the inbox (archived/deleted/marked unread): go back, where the inbox offers Undo, or open
+     * [next] when the "after archiving or deleting" setting asks for the neighbouring conversation.
+     */
+    data class Close(val next: ThreadId? = null) : ThreadEvent
+
     data object Unsubscribed : ThreadEvent
     data object UnsubscribeFailed : ThreadEvent
     data class OpenUnsubscribePage(val url: String) : ThreadEvent
@@ -70,10 +77,13 @@ class ThreadViewModel @Inject constructor(
     private val assistant: AssistantRepository,
     private val securityRepo: SecurityRepository,
     private val smartReplies: SmartReplySource,
-    private val settings: SettingsRepository,
+    private val settingsRepo: SettingsRepository,
+    private val openedFrom: OpenedFromList,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
+
+    val settings: StateFlow<MailSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, MailSettings())
 
     /** Null while loading; empty if the thread was deleted on the server. */
     val messages: StateFlow<List<MessageDetail>?> = mail.observeThread(threadId)
@@ -100,7 +110,7 @@ class ThreadViewModel @Inject constructor(
 
     /** Short reply suggestions for the newest message, when it's from a person and the setting is on. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val suggestions: StateFlow<List<String>> = combine(messages.filterNotNull(), accounts.accounts, settings.settings) { ms, acc, s ->
+    val suggestions: StateFlow<List<String>> = combine(messages.filterNotNull(), accounts.accounts, settingsRepo.settings) { ms, acc, s ->
         if (!s.smartReplies) null else SmartReplyInput.turns(ms, acc.map { it.email.lowercase() }.toSet())
     }.distinctUntilChanged().mapLatest { turns ->
         if (turns == null) emptyList() else runCatching { smartReplies.suggest(turns) }.getOrDefault(emptyList()).take(3)
@@ -137,19 +147,23 @@ class ThreadViewModel @Inject constructor(
         viewModelScope.launch { actions.setRead(listOf(threadId), read = true) }
     }
 
-    fun archive() = closeAfter { actions.archive(listOf(threadId)) }
+    fun archive() = closeAfter(moveOn = true) { actions.archive(listOf(threadId)) }
 
-    fun delete() = closeAfter { actions.trash(listOf(threadId)) }
+    fun delete() = closeAfter(moveOn = true) { actions.trash(listOf(threadId)) }
 
     fun markUnread() = closeAfter { actions.markThreadUnread(threadId) }
 
-    fun snooze(atMillis: Long) = closeAfter { rules.snooze(threadId, atMillis) }
+    fun snooze(atMillis: Long) = closeAfter(moveOn = true) { rules.snooze(threadId, atMillis) }
+
+    fun alwaysLoadImagesFrom(address: String) {
+        viewModelScope.launch { settingsRepo.setImagesFromSender(address, always = true) }
+    }
 
     fun toggleMute() {
         viewModelScope.launch {
             if (muted.value) rules.unmute(threadId) else {
                 rules.mute(threadId)
-                _events.send(ThreadEvent.Close)
+                _events.send(ThreadEvent.Close())
             }
         }
     }
@@ -182,10 +196,13 @@ class ThreadViewModel @Inject constructor(
         viewModelScope.launch { actions.setStarred(messageId, starred) }
     }
 
-    private fun closeAfter(block: suspend () -> Unit) {
+    /** [moveOn]: archive, delete and snooze may open the neighbouring conversation instead of going back. */
+    private fun closeAfter(moveOn: Boolean = false, block: suspend () -> Unit) {
         viewModelScope.launch {
+            // Before the action: afterwards this conversation is no longer in the list.
+            val next = if (moveOn) openedFrom.neighbour(threadId, settingsRepo.current().afterThreadAction) else null
             block()
-            _events.send(ThreadEvent.Close)
+            _events.send(ThreadEvent.Close(next))
         }
     }
 

@@ -13,6 +13,8 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,11 +46,15 @@ fun SwipeRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // The swipe state is remembered per row, but the actions can change while the row is on screen
+    // (a different swipe setting, or "ask before deleting"); always use the current ones.
+    val currentStart by rememberUpdatedState(startToEnd)
+    val currentEnd by rememberUpdatedState(endToStart)
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             val spec = when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> startToEnd
-                SwipeToDismissBoxValue.EndToStart -> endToStart
+                SwipeToDismissBoxValue.StartToEnd -> currentStart
+                SwipeToDismissBoxValue.EndToStart -> currentEnd
                 SwipeToDismissBoxValue.Settled -> null
             }
             spec?.onSwipe?.invoke()

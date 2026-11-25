@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mail.core.common.MailLog
 import com.example.mail.core.data.AccountRepository
+import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.DraftRepository
 import com.example.mail.core.data.ReplyMode
 import com.example.mail.core.data.SendCheck
@@ -66,6 +67,7 @@ class ComposeViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val drafts: DraftRepository,
     private val accounts: AccountRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ComposeUiState())
@@ -100,7 +102,9 @@ class ComposeViewModel @Inject constructor(
                 }
                 else -> {
                     val requested = savedStateHandle.get<String>(ARG_ACCOUNT_ID)?.let(::AccountId)
-                    val account = all.firstOrNull { it.id == requested } ?: all.first()
+                    // The account being viewed, else the "write new mail from" setting, else the first.
+                    val preferred = settings.current().defaultAccountId?.let(::AccountId)
+                    val account = all.firstOrNull { it.id == requested } ?: all.firstOrNull { it.id == preferred } ?: all.first()
                     drafts.createNew(account.id).let { d ->
                         val to = savedStateHandle.get<String>(ARG_TO)
                         if (to.isNullOrBlank()) d else d.copy(to = to)

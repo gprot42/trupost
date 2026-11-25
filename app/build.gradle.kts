@@ -19,6 +19,15 @@ plugins {
     alias(libs.plugins.mail.android.compose)
     alias(libs.plugins.mail.hilt)
     alias(libs.plugins.baselineprofile)
+    // Builds the open-source licence list shown under Settings → About, from the dependencies at build time.
+    alias(libs.plugins.aboutlibraries)
+}
+
+aboutLibraries {
+    // Only what's in the dependencies' own metadata; never call out to GitHub or other services during a build.
+    offlineMode = true
+    // Not needed for the list, and keeps build machine details out of the app.
+    excludeFields = arrayOf("generated")
 }
 
 android {
@@ -34,6 +43,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"${localProps.getProperty("microsoft.clientId", "")}\"")
+        // Public URL of the hosted privacy policy (gradle.properties). Settings → About links to it when set.
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"${providers.gradleProperty("mail.privacyPolicyUrl").getOrElse("")}\"")
     }
 
     signingConfigs {

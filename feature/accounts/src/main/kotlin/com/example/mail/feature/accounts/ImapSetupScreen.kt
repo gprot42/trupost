@@ -84,6 +84,8 @@ data class ImapSetupState(
     val working: Boolean = false,
     val error: ImapError? = null,
     val errorDetail: String? = null,
+    /** Changing an existing account's settings: the address is fixed and a blank password keeps the saved one. */
+    val editing: Boolean = false,
 )
 
 @HiltViewModel
@@ -99,8 +101,31 @@ class ImapSetupViewModel @Inject constructor(
         "icloud" -> ImapPresets.ICLOUD
         else -> null
     }
-    private val _state = MutableStateFlow(ImapSetupState(preset = preset, showAdvanced = preset == null))
+    private val editAccountId: String? = savedStateHandle.get<String>(ARG_ACCOUNT_ID)
+    private var saved: ImapConfig? = null
+    private val _state = MutableStateFlow(
+        ImapSetupState(preset = preset, showAdvanced = preset == null, editing = editAccountId != null),
+    )
     val state = _state.asStateFlow()
+
+    init {
+        editAccountId?.let { id ->
+            viewModelScope.launch {
+                val config = setup.savedConfig(id) ?: return@launch
+                saved = config
+                _state.update {
+                    it.copy(
+                        email = id.removePrefix("imap:"),
+                        preset = ImapPresets.forEmail(id.removePrefix("imap:")),
+                        showAdvanced = true,
+                        imapHost = config.imapHost, imapPort = config.imapPort.toString(), imapSecurity = config.imapSecurity,
+                        smtpHost = config.smtpHost, smtpPort = config.smtpPort.toString(), smtpSecurity = config.smtpSecurity,
+                        username = config.username,
+                    )
+                }
+            }
+        }
+    }
     private val _done = Channel<Unit>(Channel.BUFFERED)
     val done = _done.receiveAsFlow()
 
@@ -121,7 +146,9 @@ class ImapSetupViewModel @Inject constructor(
 
     fun submit() {
         val s = _state.value
-        if (s.email.isBlank() || !s.email.contains('@') || s.password.isBlank()) {
+        // Editing may leave the password blank to keep the saved one.
+        val passwordMissing = s.password.isBlank() && !s.editing
+        if (!s.email.contains('@') || s.email.isBlank() || passwordMissing) {
             _state.update { it.copy(error = ImapError.MISSING_FIELDS) }
             return
         }
@@ -136,12 +163,12 @@ class ImapSetupViewModel @Inject constructor(
             }
             ImapConfig(
                 s.imapHost.trim(), imapPort, s.imapSecurity, s.smtpHost.trim(), smtpPort, s.smtpSecurity,
-                s.username.trim().ifBlank { s.email.trim() }, appendSentCopy = true,
+                s.username.trim().ifBlank { s.email.trim() }, appendSentCopy = saved?.appendSentCopy ?: true,
             )
         }
         _state.update { it.copy(working = true, error = null) }
         viewModelScope.launch {
-            when (val result = setup.verifyAndAdd(s.email, s.password, config)) {
+            when (val result = setup.verifyAndAdd(s.email, s.password.ifBlank { "" }, config)) {
                 is ImapSetupResult.Added -> {
                     scheduler.syncNow()
                     _done.send(Unit)
@@ -159,6 +186,7 @@ class ImapSetupViewModel @Inject constructor(
 
     companion object {
         const val ARG_PRESET = "preset"
+        const val ARG_ACCOUNT_ID = "accountId"
     }
 }
 
@@ -182,7 +210,11 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState())) {
             LargeTitle(
-                title = s.preset?.let { stringResource(R.string.imap_title_preset, it.name) } ?: stringResource(R.string.imap_title_other),
+                title = if (s.editing) {
+                    stringResource(R.string.imap_title_edit)
+                } else {
+                    s.preset?.let { stringResource(R.string.imap_title_preset, it.name) } ?: stringResource(R.string.imap_title_other)
+                },
                 subtitle = stringResource(R.string.imap_subtitle),
             )
             s.preset?.let { Notice(stringResource(R.string.imap_app_password_help, it.name, it.appPasswordHelp)) }
@@ -191,7 +223,7 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
             Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     value = s.email, onValueChange = viewModel::onEmail, label = { Text(stringResource(R.string.imap_email)) },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true, enabled = !s.editing, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -199,6 +231,7 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                     label = { Text(stringResource(if (s.preset != null) R.string.imap_app_password else R.string.imap_password)) },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    supportingText = if (s.editing) ({ Text(stringResource(R.string.imap_keep_password)) }) else null,
                     trailingIcon = {
                         TextButton(onClick = { showPassword = !showPassword }) {
                             Text(stringResource(if (showPassword) R.string.imap_hide else R.string.imap_show))
@@ -207,7 +240,7 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                if (s.preset != null) {
+                if (s.preset != null && !s.editing) {
                     TextButton(onClick = { viewModel.update { copy(showAdvanced = !showAdvanced, imapHost = imapHost.ifBlank { preset!!.config(email).imapHost }, smtpHost = smtpHost.ifBlank { preset!!.config(email).smtpHost }) } }) {
                         Text(stringResource(if (s.showAdvanced) R.string.imap_hide_advanced else R.string.imap_show_advanced))
                     }
@@ -241,8 +274,11 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                     enabled = !s.working,
                     modifier = Modifier.fillMaxWidth().padding(vertical = Space.l).heightIn(min = 52.dp),
                 ) {
-                    if (s.working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    else Text(stringResource(R.string.imap_sign_in))
+                    if (s.working) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                    } else {
+                        Text(stringResource(if (s.editing) R.string.imap_save else R.string.imap_sign_in))
+                    }
                 }
             }
         }

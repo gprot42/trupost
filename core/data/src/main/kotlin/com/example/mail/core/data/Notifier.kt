@@ -90,7 +90,7 @@ class Notifier @Inject constructor(
             val fresh = messageDao.inboxSince(acct, since)
             if (fresh.isEmpty()) continue
             settings.setNotifiedUpTo(acct, fresh.maxOf { it.receivedAtMillis })
-            val chosen = NotifyFilter.select(fresh, s.notifyMode, s.screenerEnabled, allowed, vips, blocked, muted, own)
+            val chosen = NotifyFilter.select(fresh, s.notifyModeFor(acct), s.screenerEnabled, allowed, vips, blocked, muted, own)
             if (chosen.isEmpty() || !canPost()) continue
             val quiet = s.quietHoursEnabled && QuietHours.contains(s.quietStart, s.quietEnd, LocalTime.now())
             post(account, chosen, silent = quiet)
@@ -113,10 +113,33 @@ class Notifier @Inject constructor(
 
     fun cancel(threadId: ThreadId) = manager.cancel(threadId.value.hashCode())
 
+    /**
+     * Android's own sound, vibration and importance screen for this account's notifications. Creates the channel
+     * first, since it otherwise only exists after the first notification.
+     */
+    fun channelSettingsIntent(account: Account): Intent {
+        ensureChannel(channelId(account), account.email, GROUP_ID)
+        return Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, channelId(account))
+    }
+
+    /** Clears a removed account's notifications and its notification channel. */
+    fun forgetAccount(account: Account) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val group = groupKey(account)
+        nm.activeNotifications.filter { it.notification.group == group }.forEach { nm.cancel(it.id) }
+        nm.deleteNotificationChannel(channelId(account))
+    }
+
+    private fun channelId(account: Account) = "mail_${account.id.value.hashCode()}"
+
+    private fun groupKey(account: Account) = "group_${account.id.value}"
+
     private fun post(account: Account, messages: List<MessageEntity>, silent: Boolean) {
-        val channel = "mail_${account.id.value.hashCode()}"
+        val channel = channelId(account)
         ensureChannel(channel, account.email, GROUP_ID)
-        val group = "group_${account.id.value}"
+        val group = groupKey(account)
         val byThread = messages.groupBy { it.threadId }
         byThread.forEach { (threadId, ms) ->
             val latest = ms.maxBy { it.receivedAtMillis }

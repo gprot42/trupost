@@ -16,7 +16,6 @@
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
-    <string name="settings_signatures">Signatures</string>
     <string name="settings_signature_hint">Added below new messages and replies</string>
     <string name="settings_action_snooze">Snooze</string>
     <string name="settings_notifications">Notifications</string>
@@ -52,4 +51,96 @@
     <string name="settings_app_lock_unavailable">Set a screen lock (PIN, pattern or password) on this phone first.</string>
     <string name="settings_smart_replies">Suggested replies</string>
     <string name="settings_smart_replies_detail">Short replies under conversations with people. Your mail never leaves this phone for this, but it uses Google\'s ML Kit, which contacts Google for its own settings and usage statistics.</string>
+
+    <!-- Accounts -->
+    <string name="settings_accounts">Accounts</string>
+    <string name="settings_add_account">Add account</string>
+    <string name="settings_account_needs_sign_in">Needs you to sign in again</string>
+    <string name="settings_default_account">Write new mail from</string>
+    <string name="settings_default_first">%1$s (first account)</string>
+    <string name="settings_provider_gmail">Google</string>
+    <string name="settings_provider_microsoft">Outlook / Microsoft 365</string>
+    <string name="settings_provider_imap">IMAP</string>
+    <string name="settings_provider_demo">Demo mailbox</string>
+    <string name="settings_notify_all_accounts_hint">For all accounts. Each account can have its own under Accounts.</string>
+
+    <!-- One account -->
+    <string name="account_sender_name">Your name</string>
+    <string name="account_sender_name_hint">Shown to people next to %1$s</string>
+    <string name="account_signature">Signature</string>
+    <string name="account_notifications">Notifications</string>
+    <string name="account_notify_same">Same as all accounts (%1$s)</string>
+    <string name="account_sound">Sound and vibration</string>
+    <string name="account_sound_detail">Android\'s settings for this account\'s notifications</string>
+    <string name="account_connection">Connection</string>
+    <string name="account_server">Server settings</string>
+    <string name="account_server_detail">Change the password, servers or ports</string>
+    <string name="account_server_reauth">Enter your password again to reconnect</string>
+    <string name="account_reauth_oauth">This account needs you to sign in again.</string>
+    <string name="account_sign_in_again">Sign in</string>
+    <string name="account_remove">Remove account</string>
+    <string name="account_remove_detail">Deletes this account\'s mail from this phone. Mail on the server isn\'t touched.</string>
+    <string name="account_remove_title">Remove %1$s?</string>
+    <string name="account_remove_body">Its mail, drafts and downloaded attachments are deleted from this phone, and the app forgets its password or sign-in. Mail on the server stays where it is, and you can add the account again later.</string>
+    <string name="account_remove_body_drafts">Unsent drafts and anything waiting in the outbox are deleted too.</string>
+    <string name="account_remove_body_gmail">The app\'s access to your Google account is withdrawn as well. If the phone is offline, you can remove it later under Third-party apps in your Google account.</string>
+    <string name="account_remove_confirm">Remove</string>
+    <string name="account_cancel">Cancel</string>
+    <string name="account_removing">Removing…</string>
+
+    <!-- Appearance -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Same as the phone</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+
+    <!-- Reading -->
+    <string name="settings_reading">Reading</string>
+    <string name="settings_remote_images">Remote images</string>
+    <string name="settings_images_ask">Ask each time</string>
+    <string name="settings_images_ask_detail">Blocked until you tap Load, so senders can\'t tell you opened their mail</string>
+    <string name="settings_images_always">Always load</string>
+    <string name="settings_images_always_detail">Senders can see when you open their mail. Known trackers stay blocked.</string>
+    <string name="settings_image_senders">Always load images from</string>
+    <string name="settings_after_action">After archiving or deleting</string>
+    <string name="settings_after_list">Go back to the list</string>
+    <string name="settings_after_newer">Open the newer conversation</string>
+    <string name="settings_after_older">Open the older conversation</string>
+    <string name="settings_confirm_delete">Ask before deleting</string>
+    <string name="settings_confirm_delete_detail">For the delete button and delete swipes</string>
+
+    <!-- Sync and storage -->
+    <string name="settings_sync">Sync and storage</string>
+    <string name="settings_keep_mail">Download mail from the last</string>
+    <string name="settings_keep_mail_detail">%1$s, when an account is added or this changes. New mail always arrives. Search finds older mail on the server.</string>
+    <string name="settings_days_30">30 days</string>
+    <string name="settings_days_90">90 days</string>
+    <string name="settings_days_365">1 year</string>
+    <string name="settings_keep_shorter_title">Only the last %1$s?</string>
+    <string name="settings_keep_shorter_body">Mail older than that is removed from this phone, along with its downloaded attachments. It stays on the server, and search can still find it.</string>
+    <string name="settings_keep_shorter_confirm">Remove older mail</string>
+    <string name="settings_check_mail">Check for new mail</string>
+    <string name="settings_check_15">Every 15 minutes</string>
+    <string name="settings_check_30">Every 30 minutes</string>
+    <string name="settings_check_60">Every hour</string>
+    <string name="settings_check_open">Only while the app is open</string>
+    <string name="settings_check_detail">In the background, so you get notifications. IMAP accounts that support it also get new mail instantly while the app is open.</string>
+    <string name="settings_check_open_detail">No new-mail notifications, and less battery and data used.</string>
+    <string name="settings_download_attachments">Download attachments</string>
+    <string name="settings_download_tap">When I open them</string>
+    <string name="settings_download_wifi">Automatically on Wi-Fi</string>
+    <string name="settings_download_always">Automatically, also on mobile data</string>
+    <string name="settings_download_detail">Attachments up to 25 MB in the last week\'s inbox mail, so they open instantly and offline.</string>
+    <string name="settings_sound_all">Sound and vibration</string>
+    <string name="settings_sound_all_detail">Android\'s notification settings for this app</string>
+
+    <!-- About -->
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_licences">Open-source licences</string>
+    <string name="settings_licences_detail">The libraries this app is built with</string>
+    <string name="settings_about_detail">No ads, no analytics, no account with us. Your mail goes only between this phone and your email provider.</string>
 </resources>

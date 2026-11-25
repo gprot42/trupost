@@ -44,6 +44,10 @@ class GmailEngine @Inject constructor(
 
     override val provider = Provider.GMAIL
 
+    override suspend fun signOut(account: Account) {
+        authorizer.revoke(account)
+    }
+
     override suspend fun initialSync(account: Account, window: Duration) = withAuth(account) { auth ->
         // Read the history ID *before* listing so nothing that arrives mid-sync is missed.
         val startHistoryId = api.profile(auth).historyId
@@ -60,9 +64,9 @@ class GmailEngine @Inject constructor(
         MailLog.i(TAG, "initial sync stored $stored messages")
     }
 
-    override suspend fun deltaSync(account: Account): SyncResult {
+    override suspend fun deltaSync(account: Account, window: Duration): SyncResult {
         val cursor = accountDao.get(account.id.value)?.syncCursor
-            ?: return fullResync(account, clearFirst = false)
+            ?: return fullResync(account, window, clearFirst = false)
 
         return withAuth(account) { auth ->
             val history = mutableListOf<History>()
@@ -77,7 +81,7 @@ class GmailEngine @Inject constructor(
                 } while (page != null)
             } catch (e: HttpException) {
                 // 404: the start history ID is too old (Gmail keeps roughly a week). Start over.
-                if (e.code() == 404) return@withAuth fullResync(account, clearFirst = true)
+                if (e.code() == 404) return@withAuth fullResync(account, window, clearFirst = true)
                 throw e
             }
 
@@ -89,9 +93,9 @@ class GmailEngine @Inject constructor(
         }
     }
 
-    private suspend fun fullResync(account: Account, clearFirst: Boolean): SyncResult {
+    private suspend fun fullResync(account: Account, window: Duration, clearFirst: Boolean): SyncResult {
         if (clearFirst) messageDao.deleteAllForAccount(account.id.value)
-        initialSync(account, MailEngine.DEFAULT_WINDOW)
+        initialSync(account, window)
         return SyncResult(changed = 0, removed = 0, cursor = null, fullResync = true)
     }
 

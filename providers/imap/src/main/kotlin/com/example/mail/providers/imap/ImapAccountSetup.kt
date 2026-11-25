@@ -13,6 +13,8 @@ import java.net.UnknownHostException
 import javax.inject.Inject
 import javax.net.ssl.SSLException
 
+fun imapAccountId(email: String) = "imap:${email.trim().lowercase()}"
+
 sealed interface ImapSetupResult {
     data class Added(val accountId: AccountId) : ImapSetupResult
     data object WrongPassword : ImapSetupResult
@@ -26,7 +28,13 @@ class ImapAccountSetup @Inject constructor(
     private val accountDao: AccountDao,
     private val tokenStore: TokenStore,
 ) {
+    /**
+     * Adds the account, or updates its settings if it already exists. A blank [password] keeps the saved one,
+     * so server settings can be changed without typing the password again.
+     */
     suspend fun verifyAndAdd(email: String, password: String, config: ImapConfig): ImapSetupResult = withContext(Dispatchers.IO) {
+        val id = imapAccountId(email)
+        val password = password.ifEmpty { tokenStore.get(id) ?: return@withContext ImapSetupResult.WrongPassword }
         try {
             ImapClient(config, password).use { client ->
                 client.connect()
@@ -38,7 +46,6 @@ class ImapAccountSetup @Inject constructor(
         } catch (e: MessagingException) {
             return@withContext classify(e)
         }
-        val id = "imap:${email.trim().lowercase()}"
         // Password first: anything watching the accounts table may connect the moment the row appears.
         tokenStore.put(id, password)
         accountDao.insertIfAbsent(AccountEntity(id, Provider.IMAP, email.trim().lowercase(), null, serverConfig = config.toJson()))
@@ -46,6 +53,10 @@ class ImapAccountSetup @Inject constructor(
         accountDao.setNeedsReauth(id, false)
         ImapSetupResult.Added(AccountId(id))
     }
+
+    /** Saved settings of an existing account, for editing. */
+    suspend fun savedConfig(accountId: String): ImapConfig? =
+        accountDao.get(accountId)?.serverConfig?.let { runCatching { ImapConfig.fromJson(it) }.getOrNull() }
 
     private fun classify(e: MessagingException): ImapSetupResult {
         var cause: Throwable? = e

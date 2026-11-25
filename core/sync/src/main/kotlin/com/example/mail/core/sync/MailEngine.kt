@@ -22,9 +22,10 @@ interface MailEngine {
 
     /**
      * Incremental sync using the provider's cursor (Gmail historyId, Graph delta token, IMAP MODSEQ).
-     * Falls back to [initialSync] when no cursor exists yet or the server rejects it.
+     * Falls back to [initialSync] when no cursor exists yet or the server rejects it; [window] is how far back
+     * that full fetch goes (the "download mail from the last" setting).
      */
-    suspend fun deltaSync(account: Account): SyncResult
+    suspend fun deltaSync(account: Account, window: Duration = DEFAULT_WINDOW): SyncResult
 
     /** Fetches the body and attachment list of one message and stores them locally. */
     suspend fun fetchBody(account: Account, messageId: MessageId)
@@ -52,6 +53,12 @@ interface MailEngine {
      * Collect it only while the app is on screen: an always-open connection would drain the battery.
      */
     fun inboxChanges(account: Account): Flow<Unit> = emptyFlow()
+
+    /**
+     * Forgets the account's credentials (password, tokens) when it's removed from the app. Must not throw for
+     * network problems: removal has to work offline. The account's mail is deleted separately.
+     */
+    suspend fun signOut(account: Account) {}
 
     companion object {
         val DEFAULT_WINDOW: Duration = Duration.ofDays(30)

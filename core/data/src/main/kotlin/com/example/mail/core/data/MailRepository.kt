@@ -2,6 +2,7 @@ package com.example.mail.core.data
 
 import android.content.Context
 import com.example.mail.core.database.dao.AccountDao
+import com.example.mail.core.database.dao.AccountRemovalDao
 import com.example.mail.core.database.dao.MessageDao
 import com.example.mail.core.database.entity.toModel
 import com.example.mail.core.model.Account
@@ -12,7 +13,10 @@ import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.model.ThreadId
 import com.example.mail.core.model.ThreadSummary
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.example.mail.core.common.MailLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -23,8 +27,45 @@ import javax.inject.Singleton
 @Singleton
 class AccountRepository @Inject constructor(
     private val accountDao: AccountDao,
+    private val removalDao: AccountRemovalDao,
+    private val engines: EngineRegistry,
+    private val settings: SettingsRepository,
+    private val notifier: Notifier,
+    private val listeners: Set<@JvmSuppressWildcards MailboxListener>,
 ) {
     val accounts: Flow<List<Account>> = accountDao.observeAll().map { rows -> rows.map { it.toModel() } }
+
+    fun observe(id: AccountId): Flow<Account?> = accounts.map { list -> list.firstOrNull { it.id == id } }
+
+    /** IMAP/SMTP connection settings as stored (JSON, no secrets), for editing them. */
+    suspend fun serverConfig(id: AccountId): String? = accountDao.get(id.value)?.serverConfig
+
+    /** The name people see next to your address. Blank goes back to just the address. */
+    suspend fun setSenderName(id: AccountId, name: String) = accountDao.setDisplayName(id.value, name.trim().ifBlank { null })
+
+    /**
+     * Removes an account from the app: its mail, drafts, downloaded files, settings and notifications are deleted
+     * from the phone, and its password or tokens are forgotten (Gmail access is also withdrawn at Google when
+     * online). Mail on the server is not touched. Finishes even if the caller goes away.
+     */
+    suspend fun remove(id: AccountId) = withContext(NonCancellable + Dispatchers.IO) {
+        val account = accountDao.get(id.value)?.toModel() ?: return@withContext
+        val files = removalDao.localFiles(id.value)
+        removalDao.deleteWithData(id.value)
+        files.forEach { path -> runCatching { File(path).run { delete(); parentFile?.delete() } } } // parent only if now empty
+        settings.forgetAccount(id)
+        runCatching { notifier.forgetAccount(account) }.onFailure { MailLog.w(TAG, "clearing notifications failed", it) }
+        listeners.forEach { l -> runCatching { l.onMailboxChanged() } }
+        // Last, and bounded: Gmail's revocation is a network call and must not hold up removal.
+        withTimeoutOrNull(SIGN_OUT_TIMEOUT_MS) {
+            runCatching { engines.forAccount(account).signOut(account) }.onFailure { MailLog.w(TAG, "sign-out failed", it) }
+        }
+    }
+
+    private companion object {
+        const val TAG = "AccountRepository"
+        const val SIGN_OUT_TIMEOUT_MS = 15_000L
+    }
 }
 
 @Singleton

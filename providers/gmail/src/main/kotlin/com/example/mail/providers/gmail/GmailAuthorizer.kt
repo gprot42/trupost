@@ -11,8 +11,13 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,6 +52,30 @@ class GmailAuthorizer @Inject constructor(
         return result.accessToken ?: throw ReauthRequiredException(account.id)
     }
 
+    /**
+     * Withdraws the app's Gmail access at Google (the same as removing it under "Third-party apps" in the Google
+     * account). Best effort: if the phone is offline the grant stays until the user removes it there, which the
+     * removal dialog says.
+     */
+    suspend fun revoke(account: Account): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val result = authorize(account.email)
+            val token = result.accessToken?.takeIf { !result.hasResolution() } ?: return@runCatching false
+            val conn = URL(REVOKE_URL).openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "POST"
+                conn.connectTimeout = TIMEOUT_MS
+                conn.readTimeout = TIMEOUT_MS
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                conn.outputStream.use { it.write("token=${URLEncoder.encode(token, "UTF-8")}".toByteArray()) }
+                conn.responseCode in 200..299
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrDefault(false)
+    }
+
     private fun request(email: String?): AuthorizationRequest = AuthorizationRequest.builder()
         .setRequestedScopes(SCOPES)
         .apply { if (email != null) setAccount(android.accounts.Account(email, "com.google")) }
@@ -60,6 +89,8 @@ class GmailAuthorizer @Inject constructor(
          */
         const val SCOPE_MODIFY = "https://www.googleapis.com/auth/gmail.modify"
         val SCOPES = listOf(Scope(SCOPE_MODIFY))
+        private const val REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+        private const val TIMEOUT_MS = 10_000
         private val TRANSIENT_CODES = setOf(
             CommonStatusCodes.NETWORK_ERROR,
             CommonStatusCodes.TIMEOUT,

@@ -27,10 +27,12 @@ class LiveUpdates @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     suspend fun run() {
         accountDao.observeAll()
-            .map { rows -> rows.map { it.toModel() }.filter { !it.needsReauth } }
-            // The account rows change after every sync (cursor, time); only reconnect when the set of accounts does.
-            // Accounts that need signing in again are filtered out above, so fixing one reconnects it.
-            .distinctUntilChanged { a, b -> a.map { it.id } == b.map { it.id } }
+            .map { rows -> rows.filter { !it.needsReauth } }
+            // The account rows change after every sync (cursor, time); only reconnect when the set of accounts, or
+            // an account's server settings, change. Accounts that need signing in again are filtered out above,
+            // so fixing one reconnects it.
+            .distinctUntilChanged { a, b -> a.map { it.id to it.serverConfig } == b.map { it.id to it.serverConfig } }
+            .map { rows -> rows.map { it.toModel() } }
             .flatMapLatest { accounts ->
                 MailLog.d(TAG, "watching ${accounts.size} account(s)")
                 if (accounts.isEmpty()) {

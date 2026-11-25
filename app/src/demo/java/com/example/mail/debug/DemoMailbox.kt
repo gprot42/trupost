@@ -174,7 +174,7 @@ class SampleMailbox @Inject constructor(
 class DemoEngine @Inject constructor(private val messageDao: MessageDao) : MailEngine {
     override val provider = Provider.DEMO
     override suspend fun initialSync(account: Account, window: Duration) = Unit
-    override suspend fun deltaSync(account: Account) = SyncResult(changed = 0, removed = 0, cursor = null)
+    override suspend fun deltaSync(account: Account, window: java.time.Duration) = SyncResult(changed = 0, removed = 0, cursor = null)
     override suspend fun fetchBody(account: Account, messageId: MessageId) = Unit
     override suspend fun downloadAttachment(account: Account, attachment: Attachment): ByteArray =
         "Sample attachment: ${attachment.filename}\n\nThis file comes from the debug demo mailbox.\n".toByteArray()

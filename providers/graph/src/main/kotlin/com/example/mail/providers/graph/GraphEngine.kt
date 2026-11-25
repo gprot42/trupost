@@ -64,7 +64,9 @@ class GraphEngine @Inject constructor(
         sync(account, window)
     }
 
-    override suspend fun deltaSync(account: Account): SyncResult = sync(account, MailEngine.DEFAULT_WINDOW)
+    override suspend fun deltaSync(account: Account, window: Duration): SyncResult = sync(account, window)
+
+    override suspend fun signOut(account: Account) = auth.forget(account.id.value)
 
     private suspend fun sync(account: Account, window: Duration): SyncResult = withAuth(account) { bearer ->
         var changed = 0

@@ -72,7 +72,7 @@ class ImapEngine @Inject constructor(
         sync(account, window)
     }
 
-    override suspend fun deltaSync(account: Account): SyncResult = sync(account, MailEngine.DEFAULT_WINDOW)
+    override suspend fun deltaSync(account: Account, window: Duration): SyncResult = sync(account, window)
 
     private suspend fun sync(account: Account, window: Duration): SyncResult = withClient(account) { c, _ ->
         val roles = c.roles()
@@ -281,6 +281,8 @@ class ImapEngine @Inject constructor(
      * connections after 30 minutes), reconnecting with back-off after network errors. Completes at once if the
      * server has no IDLE, and stops if the password stops working.
      */
+    override suspend fun signOut(account: Account) = tokenStore.remove(account.id.value)
+
     override fun inboxChanges(account: Account): Flow<Unit> = channelFlow {
         var backoff = MIN_BACKOFF_MS
         while (isActive) {

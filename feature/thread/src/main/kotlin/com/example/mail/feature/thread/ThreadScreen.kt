@@ -97,6 +97,7 @@ import com.example.mail.core.html.HtmlSanitizer
 import com.example.mail.core.model.Attachment
 import com.example.mail.core.model.MessageDetail
 import com.example.mail.core.model.MessageId
+import com.example.mail.core.model.ThreadId
 import java.io.File
 
 enum class ReplyKind { REPLY, REPLY_ALL, FORWARD }
@@ -107,6 +108,8 @@ fun ThreadRoute(
     onReply: (MessageId, ReplyKind) -> Unit,
     onOpenSettings: (() -> Unit)? = null,
     onSmartReply: (MessageId, String) -> Unit = { id, _ -> onReply(id, ReplyKind.REPLY) },
+    /** After archiving or deleting, when the "open the next conversation" setting is on. */
+    onOpenNext: (ThreadId) -> Unit = {},
     viewModel: ThreadViewModel = hiltViewModel(),
 ) {
     val messages by viewModel.messages.collectAsStateWithLifecycle()
@@ -116,6 +119,8 @@ fun ThreadRoute(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val security by viewModel.security.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<MessageSecurity?>(null) }
     var confirmLink by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
@@ -128,7 +133,7 @@ fun ThreadRoute(
                 is ThreadEvent.OpenFile -> openFile(context, event.file, event.mimeType)
                 ThreadEvent.AttachmentFailed ->
                     Toast.makeText(context, R.string.thread_attachment_failed, Toast.LENGTH_SHORT).show()
-                ThreadEvent.Close -> onBack()
+                is ThreadEvent.Close -> event.next?.let(onOpenNext) ?: onBack()
                 ThreadEvent.Unsubscribed -> Toast.makeText(context, R.string.thread_unsubscribed, Toast.LENGTH_LONG).show()
                 ThreadEvent.UnsubscribeFailed -> Toast.makeText(context, R.string.thread_unsubscribe_failed, Toast.LENGTH_LONG).show()
                 is ThreadEvent.OpenUnsubscribePage -> confirmPage = event.url
@@ -147,7 +152,7 @@ fun ThreadRoute(
             onRetry = viewModel::loadBodies,
             onOpenAttachment = { viewModel.openAttachment(it.id, it.mimeType) },
             onArchive = viewModel::archive,
-            onDelete = viewModel::delete,
+            onDelete = { if (settings.confirmDelete) confirmDelete = true else viewModel.delete() },
             onMarkUnread = viewModel::markUnread,
             onStar = viewModel::setStarred,
             onReply = onReply,
@@ -166,6 +171,8 @@ fun ThreadRoute(
         onReport = { _, sec -> report = sec },
         suggestions = suggestions,
         onSmartReply = onSmartReply,
+        loadsImagesFrom = settings::loadsImagesFrom,
+        onAlwaysLoadImages = viewModel::alwaysLoadImagesFrom,
         onOpenSettings = onOpenSettings,
         onLink = { uri, sec ->
             val host = uri.host.orEmpty()
@@ -180,6 +187,20 @@ fun ThreadRoute(
     )
 
     report?.let { SecurityReportSheet(it, onDismiss = { report = null }) }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.thread_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.thread_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; viewModel.delete() }) {
+                    Text(stringResource(R.string.thread_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.thread_cancel)) } },
+        )
+    }
 
     confirmLink?.let { (uri, reason) ->
         AlertDialog(
@@ -261,6 +282,9 @@ fun ThreadScreen(
     suggestions: List<String> = emptyList(),
     onSmartReply: (MessageId, String) -> Unit = { _, _ -> },
     onOpenSettings: (() -> Unit)? = null,
+    /** Whether a sender's remote images load without asking (setting, or "always for this sender"). */
+    loadsImagesFrom: (String) -> Boolean = { false },
+    onAlwaysLoadImages: (String) -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     var snoozing by remember { mutableStateOf(false) }
@@ -400,6 +424,8 @@ fun ThreadScreen(
                             security = security[message.summary.id.value],
                             onReport = { security[message.summary.id.value]?.let { onReport(message, it) } },
                             onLink = { uri -> onLink(uri, security[message.summary.id.value]) },
+                            autoLoadImages = loadsImagesFrom(message.summary.from.address),
+                            onAlwaysLoadImages = { onAlwaysLoadImages(message.summary.from.address) },
                         )
                     } else {
                         CollapsedMessage(message, onExpand = { expanded[id] = true })
@@ -450,9 +476,12 @@ private fun ExpandedMessage(
     security: MessageSecurity? = null,
     onReport: () -> Unit = {},
     onLink: (Uri) -> Unit = {},
+    autoLoadImages: Boolean = false,
+    onAlwaysLoadImages: () -> Unit = {},
 ) {
     val s = message.summary
-    var allowRemote by rememberSaveable(s.id.value) { mutableStateOf(false) }
+    var loadedByTap by rememberSaveable(s.id.value) { mutableStateOf(false) }
+    val allowRemote = loadedByTap || autoLoadImages
 
     Column(Modifier.fillMaxWidth().padding(bottom = Space.l)) {
         // Header
@@ -529,11 +558,17 @@ private fun ExpandedMessage(
             },
             protectedState = content == 0 || !allowRemote || trackers > 0,
             actionLabel = if (content > 0 && !allowRemote) stringResource(R.string.thread_load_images) else null,
-            onAction = { allowRemote = true },
+            onAction = { loadedByTap = true },
             onClick = onReport,
             clickLabel = stringResource(R.string.thread_report_title),
             modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
         )
+        // Loaded by hand: offer to stop asking for this sender (newsletters you trust).
+        if (content > 0 && loadedByTap && !autoLoadImages) {
+            TextButton(onClick = onAlwaysLoadImages, modifier = Modifier.padding(horizontal = Space.s)) {
+                Text(stringResource(R.string.thread_always_load_images, s.from.address))
+            }
+        }
 
         // The message itself sits on a white "sheet": emails are authored for white backgrounds.
         Box(

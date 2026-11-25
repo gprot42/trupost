@@ -57,8 +57,52 @@ interface AccountDao {
     @Query("UPDATE accounts SET signature = :signature WHERE id = :id")
     suspend fun setSignature(id: String, signature: String)
 
+    @Query("UPDATE accounts SET displayName = :name WHERE id = :id")
+    suspend fun setDisplayName(id: String, name: String?)
+
     @Query("DELETE FROM accounts WHERE id = :id")
     suspend fun delete(id: String)
+}
+
+/** Everything needed to remove an account and all its data. */
+@Dao
+interface AccountRemovalDao {
+    /** Downloaded attachment files and draft attachment copies for an account, to delete from disk. */
+    @Query(
+        """
+        SELECT a.localPath FROM attachments a JOIN messages m ON m.id = a.messageId
+        WHERE m.accountId = :id AND a.localPath IS NOT NULL
+        UNION ALL
+        SELECT da.path FROM draft_attachments da JOIN drafts d ON d.id = da.draftId WHERE d.accountId = :id
+        """,
+    )
+    suspend fun localFiles(id: String): List<String>
+
+    @Query("DELETE FROM pending_ops WHERE accountId = :id")
+    suspend fun deletePendingOps(id: String)
+
+    @Query("DELETE FROM snoozes WHERE accountId = :id")
+    suspend fun deleteSnoozes(id: String)
+
+    /** Thread IDs start with `<accountId>|`. Not LIKE: addresses can contain `_` and `%`. */
+    @Query("DELETE FROM muted_threads WHERE substr(threadId, 1, length(:prefix)) = :prefix")
+    suspend fun deleteMutedWithPrefix(prefix: String)
+
+    /**
+     * Deletes an account and everything stored for it. Messages, bodies, labels, attachments, drafts,
+     * folder state and assistant items go with the account row (foreign-key cascades); the rest is here.
+     * Sender decisions (VIP, blocked, allowed) are kept: they're about people, not accounts.
+     */
+    @Transaction
+    suspend fun deleteWithData(id: String) {
+        deletePendingOps(id)
+        deleteSnoozes(id)
+        deleteMutedWithPrefix("$id|")
+        deleteAccount(id)
+    }
+
+    @Query("DELETE FROM accounts WHERE id = :id")
+    suspend fun deleteAccount(id: String)
 }
 
 @Dao
@@ -155,6 +199,47 @@ interface MessageDao {
         """,
     )
     suspend fun missingBodies(accountId: String, labelId: String, limit: Int): List<MessageEntity>
+
+    /**
+     * Downloadable attachments of the newest inbox mail that aren't on the phone yet, smallest first within each
+     * message so a large file doesn't hold up the rest.
+     */
+    @Query(
+        """
+        SELECT a.* FROM attachments a
+        JOIN messages m ON m.id = a.messageId
+        JOIN message_labels l ON l.messageId = m.id AND l.labelId = 'INBOX'
+        WHERE m.accountId = :accountId AND a.localPath IS NULL AND a.isInline = 0 AND a.sizeBytes <= :maxBytes
+          AND m.receivedAtMillis >= :since
+        ORDER BY m.receivedAtMillis DESC, a.sizeBytes
+        LIMIT :limit
+        """,
+    )
+    suspend fun attachmentsToPrefetch(accountId: String, since: Long, maxBytes: Long, limit: Int): List<AttachmentEntity>
+
+    /**
+     * Drops mail older than the "download mail from the last" window, when it is made shorter. Keeps anything with a change still waiting to reach the
+     * server, and snoozed conversations, which are meant to come back.
+     */
+    @Query(
+        """
+        DELETE FROM messages WHERE accountId = :accountId AND receivedAtMillis < :before
+          AND id NOT IN (SELECT messageId FROM pending_op_messages)
+          AND threadId NOT IN (SELECT threadId FROM snoozes)
+        """,
+    )
+    suspend fun deleteOlderThan(accountId: String, before: Long): Int
+
+    /** Downloaded attachment files of the mail [deleteOlderThan] would remove, to delete from disk first. */
+    @Query(
+        """
+        SELECT a.localPath FROM attachments a JOIN messages m ON m.id = a.messageId
+        WHERE m.accountId = :accountId AND m.receivedAtMillis < :before AND a.localPath IS NOT NULL
+          AND m.id NOT IN (SELECT messageId FROM pending_op_messages)
+          AND m.threadId NOT IN (SELECT threadId FROM snoozes)
+        """,
+    )
+    suspend fun localFilesOlderThan(accountId: String, before: Long): List<String>
 
     @Query("SELECT EXISTS(SELECT 1 FROM message_bodies WHERE messageId = :messageId)")
     suspend fun hasBody(messageId: String): Boolean

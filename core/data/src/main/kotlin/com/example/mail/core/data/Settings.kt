@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.mail.core.database.dao.AccountDao
 import com.example.mail.core.model.AccountId
@@ -19,6 +20,17 @@ import javax.inject.Singleton
 enum class SwipeAction { ARCHIVE, DELETE, READ_TOGGLE, SNOOZE, NONE }
 
 enum class NotifyMode { ALL, VIP_ONLY, OFF }
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Remote images in messages: ask each time (the default, so senders can't see you opened it) or always load. */
+enum class RemoteImages { ASK, ALWAYS }
+
+/** Where to go after archiving, deleting or snoozing an open conversation. */
+enum class AfterThreadAction { LIST, NEWER, OLDER }
+
+/** When attachments of new mail are downloaded ahead of time, so they open instantly and offline. */
+enum class AttachmentDownload { ON_TAP, WIFI, ALWAYS }
 
 data class MailSettings(
     /** Swipe from right to left (the most common, easiest one-handed gesture). */
@@ -40,9 +52,36 @@ data class MailSettings(
      * library also checks in with Google, so it is off until you turn it on.
      */
     val smartReplies: Boolean = false,
+    /** Per-account notification choice; accounts not in the map use [notifyMode]. Keyed by account ID. */
+    val accountNotify: Map<String, NotifyMode> = emptyMap(),
+    /** Account that new messages are written from when there's more than one. Null: the first account. */
+    val defaultAccountId: String? = null,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val remoteImages: RemoteImages = RemoteImages.ASK,
+    /** Senders whose remote images always load. Lower-case addresses. Known trackers stay blocked regardless. */
+    val imageSenders: Set<String> = emptySet(),
+    /** Ask before deleting a conversation (toolbar or swipe). */
+    val confirmDelete: Boolean = false,
+    val afterThreadAction: AfterThreadAction = AfterThreadAction.LIST,
+    val attachmentDownload: AttachmentDownload = AttachmentDownload.ON_TAP,
+    /**
+     * How far back a full sync fetches (first sync, or after this changes). New mail always arrives whatever its
+     * date, and nothing ages out on its own; making this shorter removes older mail once. Search finds the rest.
+     */
+    val syncWindowDays: Int = 30,
+    /** Background check interval in minutes; 0 = only while the app is open (no new-mail notifications). */
+    val backgroundSyncMinutes: Int = 15,
 ) {
+    fun notifyModeFor(accountId: String): NotifyMode = accountNotify[accountId] ?: notifyMode
+
+    fun loadsImagesFrom(address: String): Boolean = remoteImages == RemoteImages.ALWAYS || address.lowercase() in imageSenders
+
     companion object {
         val UNDO_SEND_CHOICES = listOf(5, 10, 20, 30)
+        val SYNC_WINDOW_CHOICES = listOf(30, 90, 365)
+
+        /** Android won't run periodic work more often than every 15 minutes. */
+        val BACKGROUND_SYNC_CHOICES = listOf(15, 30, 60, 0)
     }
 }
 
@@ -63,6 +102,15 @@ class SettingsRepository @Inject constructor(
     private val screenerKey = booleanPreferencesKey("screener_enabled")
     private val appLockKey = booleanPreferencesKey("app_lock_enabled")
     private val smartRepliesKey = booleanPreferencesKey("smart_replies")
+    private val defaultAccountKey = stringPreferencesKey("default_account")
+    private val themeKey = stringPreferencesKey("theme")
+    private val remoteImagesKey = stringPreferencesKey("remote_images")
+    private val imageSendersKey = stringSetPreferencesKey("image_senders")
+    private val confirmDeleteKey = booleanPreferencesKey("confirm_delete")
+    private val afterActionKey = stringPreferencesKey("after_thread_action")
+    private val attachmentDownloadKey = stringPreferencesKey("attachment_download")
+    private val syncWindowKey = intPreferencesKey("sync_window_days")
+    private val backgroundSyncKey = intPreferencesKey("background_sync_minutes")
 
     val settings: Flow<MailSettings> = context.settingsStore.data.map { p ->
         val defaults = MailSettings()
@@ -77,6 +125,20 @@ class SettingsRepository @Inject constructor(
             screenerEnabled = p[screenerKey] ?: defaults.screenerEnabled,
             appLockEnabled = p[appLockKey] ?: defaults.appLockEnabled,
             smartReplies = p[smartRepliesKey] ?: defaults.smartReplies,
+            accountNotify = p.asMap().mapNotNull { (k, v) ->
+                val id = k.name.removePrefix(ACCOUNT_NOTIFY_PREFIX).takeIf { k.name.startsWith(ACCOUNT_NOTIFY_PREFIX) }
+                val mode = (v as? String)?.let { runCatching { NotifyMode.valueOf(it) }.getOrNull() }
+                if (id != null && mode != null) id to mode else null
+            }.toMap(),
+            defaultAccountId = p[defaultAccountKey],
+            theme = p[themeKey].toEnum<ThemeMode>() ?: defaults.theme,
+            remoteImages = p[remoteImagesKey].toEnum<RemoteImages>() ?: defaults.remoteImages,
+            imageSenders = p[imageSendersKey] ?: defaults.imageSenders,
+            confirmDelete = p[confirmDeleteKey] ?: defaults.confirmDelete,
+            afterThreadAction = p[afterActionKey].toEnum<AfterThreadAction>() ?: defaults.afterThreadAction,
+            attachmentDownload = p[attachmentDownloadKey].toEnum<AttachmentDownload>() ?: defaults.attachmentDownload,
+            syncWindowDays = p[syncWindowKey]?.takeIf { it in MailSettings.SYNC_WINDOW_CHOICES } ?: defaults.syncWindowDays,
+            backgroundSyncMinutes = p[backgroundSyncKey]?.takeIf { it in MailSettings.BACKGROUND_SYNC_CHOICES } ?: defaults.backgroundSyncMinutes,
         )
     }
 
@@ -127,5 +189,67 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSignature(accountId: AccountId, signature: String) = accountDao.setSignature(accountId.value, signature)
 
-    private fun String?.toSwipe() = this?.let { runCatching { SwipeAction.valueOf(it) }.getOrNull() }
+    /** Null goes back to the setting for all accounts. */
+    suspend fun setAccountNotifyMode(accountId: AccountId, mode: NotifyMode?) {
+        val key = stringPreferencesKey(ACCOUNT_NOTIFY_PREFIX + accountId.value)
+        context.settingsStore.edit { if (mode == null) it.remove(key) else it[key] = mode.name }
+    }
+
+    suspend fun setDefaultAccount(accountId: AccountId?) {
+        context.settingsStore.edit { if (accountId == null) it.remove(defaultAccountKey) else it[defaultAccountKey] = accountId.value }
+    }
+
+    suspend fun setTheme(mode: ThemeMode) {
+        context.settingsStore.edit { it[themeKey] = mode.name }
+    }
+
+    suspend fun setRemoteImages(mode: RemoteImages) {
+        context.settingsStore.edit { it[remoteImagesKey] = mode.name }
+    }
+
+    suspend fun setImagesFromSender(address: String, always: Boolean) {
+        val a = address.trim().lowercase()
+        context.settingsStore.edit {
+            val current = it[imageSendersKey].orEmpty()
+            it[imageSendersKey] = if (always) current + a else current - a
+        }
+    }
+
+    suspend fun setConfirmDelete(enabled: Boolean) {
+        context.settingsStore.edit { it[confirmDeleteKey] = enabled }
+    }
+
+    suspend fun setAfterThreadAction(action: AfterThreadAction) {
+        context.settingsStore.edit { it[afterActionKey] = action.name }
+    }
+
+    suspend fun setAttachmentDownload(mode: AttachmentDownload) {
+        context.settingsStore.edit { it[attachmentDownloadKey] = mode.name }
+    }
+
+    suspend fun setSyncWindowDays(days: Int) {
+        context.settingsStore.edit { it[syncWindowKey] = days }
+    }
+
+    suspend fun setBackgroundSyncMinutes(minutes: Int) {
+        context.settingsStore.edit { it[backgroundSyncKey] = minutes }
+    }
+
+    /** Drops everything stored for a removed account. */
+    suspend fun forgetAccount(accountId: AccountId) {
+        val id = accountId.value
+        context.settingsStore.edit {
+            it.remove(longPreferencesKey("notified_$id"))
+            it.remove(stringPreferencesKey(ACCOUNT_NOTIFY_PREFIX + id))
+            if (it[defaultAccountKey] == id) it.remove(defaultAccountKey)
+        }
+    }
+
+    private fun String?.toSwipe() = toEnum<SwipeAction>()
+
+    private inline fun <reified E : Enum<E>> String?.toEnum(): E? = this?.let { runCatching { enumValueOf<E>(it) }.getOrNull() }
+
+    private companion object {
+        const val ACCOUNT_NOTIFY_PREFIX = "notify_mode_account_"
+    }
 }

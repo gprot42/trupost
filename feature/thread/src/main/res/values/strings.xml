@@ -79,4 +79,7 @@
     <string name="report_first">History</string>
     <string name="report_local">All checks ran on this phone. Nothing was sent anywhere.</string>
     <string name="thread_suggestion_hint">Starts a reply with this text</string>
+    <string name="thread_always_load_images">Always load images from %1$s</string>
+    <string name="thread_delete_confirm_title">Delete this conversation?</string>
+    <string name="thread_delete_confirm_body">It moves to Trash, where your provider keeps it for a while before deleting it for good.</string>
 </resources>

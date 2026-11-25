@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.aboutlibraries.compose.m3)
 
     testImplementation(libs.kotlinx.coroutines.test)
 }
