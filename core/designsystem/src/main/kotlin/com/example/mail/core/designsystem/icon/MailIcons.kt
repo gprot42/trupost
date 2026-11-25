@@ -36,6 +36,13 @@ object MailIcons {
         fill("Star", "M12 3.2L14.6 8.6L20.5 9.4L16.2 13.5L17.3 19.4L12 16.6L6.7 19.4L7.8 13.5L3.5 9.4L9.4 8.6Z")
     }
     val Print: ImageVector by lazy { stroke("Print", "M7 8.5V3.5H17V8.5 M7 17H4.5V8.5H19.5V17H17 M7 14H17V20.5H7Z") }
+    val ChevronRight: ImageVector by lazy { stroke("ChevronRight", "M9.5 6L15.5 12L9.5 18") }
+    val Sun: ImageVector by lazy {
+        stroke("Sun", "M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z M12 3V5 M12 19V21 M3 12H5 M19 12H21 M5.6 5.6L7 7 M17 17L18.4 18.4 M5.6 18.4L7 17 M17 7L18.4 5.6")
+    }
+    val Sync: ImageVector by lazy { stroke("Sync", "M19.5 9A8 8 0 0 0 5 8.5 M4.5 4.5V8.5H8.5 M4.5 15A8 8 0 0 0 19 15.5 M19.5 19.5V15.5H15.5") }
+    val Info: ImageVector by lazy { stroke("Info", "M12 3.5A8.5 8.5 0 1 0 12 20.5A8.5 8.5 0 1 0 12 3.5Z M12 11V16.5 M12 7.5V8") }
+    val Lock: ImageVector by lazy { stroke("Lock", "M6 10.5H18V20H6Z M8.5 10.5V7.5A3.5 3.5 0 0 1 15.5 7.5V10.5") }
     val Folder: ImageVector by lazy { stroke("Folder", "M3.5 6.5V18.5H20.5V8.5H11.5L9.5 6.5Z") }
     val Label: ImageVector by lazy { stroke("Label", "M3.5 6.5H15.5L20.5 12L15.5 17.5H3.5Z") }
     val Spam: ImageVector by lazy { stroke("Spam", "M8.2 3.5H15.8L20.5 8.2V15.8L15.8 20.5H8.2L3.5 15.8V8.2Z M12 7.5V13 M12 16V16.5") }

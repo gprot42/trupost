@@ -1,5 +1,29 @@
 package com.example.mail.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.mail.core.designsystem.icon.MailIcons
+import com.example.mail.core.designsystem.theme.MailTheme
+import com.example.mail.core.designsystem.theme.Tint
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,19 +46,165 @@ import com.example.mail.core.data.NotifyMode
 import com.example.mail.core.data.RemoteImages
 import com.example.mail.core.data.SwipeAction
 import com.example.mail.core.data.ThemeMode
-import com.example.mail.core.designsystem.component.ListRow
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.model.Provider
 
+/** Collects the rows of a [SettingsGroup], so the group can draw dividers between them. */
+internal class GroupScope {
+    val rows = mutableListOf<@Composable () -> Unit>()
+
+    fun row(content: @Composable () -> Unit) {
+        rows += content
+    }
+}
+
+/**
+ * A titled card of related settings. Rows sit on one rounded surface with hairlines between them, so a page reads
+ * as a few groups instead of one long list.
+ */
 @Composable
-internal fun Section(text: String) {
+internal fun SettingsGroup(title: String? = null, footer: String? = null, build: GroupScope.() -> Unit) {
+    val rows = GroupScope().apply(build).rows
+    if (rows.isEmpty()) return
+    Column(Modifier.padding(horizontal = Space.l).padding(top = Space.l)) {
+        if (title != null) GroupLabel(title)
+        Column(Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = Space.l), color = MailTheme.colors.divider)
+                row()
+            }
+        }
+        if (footer != null) {
+            Text(
+                footer,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Space.m, end = Space.m, top = Space.s),
+            )
+        }
+    }
+}
+
+/** The small coloured heading above a group. */
+@Composable
+internal fun GroupLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = Space.gutter, end = Space.gutter, top = Space.xl, bottom = Space.xs),
+        modifier = modifier.padding(start = Space.m, bottom = Space.s).semantics { heading() },
     )
 }
+
+/** A line of explanation between or after groups. */
+@Composable
+internal fun GroupNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Space.l + Space.m).padding(top = Space.l),
+    )
+}
+
+/**
+ * One setting. [icon] gets a tinted tile (used on the home screen and for the main rows of a page);
+ * [chevron] marks rows that open another screen.
+ */
+@Composable
+internal fun SettingRow(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    tint: Tint? = null,
+    chevron: Boolean = false,
+    enabled: Boolean = true,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    /** Something other than an icon tile at the start, such as an account's initial. */
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = Space.l, vertical = Space.m)
+            .alpha(if (enabled) 1f else DisabledAlpha),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            val colors = tint ?: Tint(MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
+            Box(Modifier.size(36.dp).clip(TileShape).background(colors.container), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), tint = colors.content)
+            }
+            Spacer(Modifier.width(Space.l))
+        } else if (leading != null) {
+            leading()
+            Spacer(Modifier.width(Space.l))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
+            if (!subtitle.isNullOrEmpty()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(Space.m))
+            trailing()
+        }
+        if (chevron) {
+            Icon(MailIcons.ChevronRight, null, Modifier.padding(start = Space.s).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A row whose whole width toggles the switch. */
+@Composable
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    SettingRow(
+        title = title,
+        subtitle = subtitle,
+        enabled = enabled,
+        trailing = { Switch(checked = checked, onCheckedChange = null) },
+        onClick = { onChange(!checked) },
+    )
+}
+
+/** A removable entry in a list of people (VIPs, blocked senders, trusted image senders). */
+@Composable
+internal fun PersonRow(address: String, actionLabel: String, onAction: () -> Unit) {
+    SettingRow(title = address, trailing = { TextButton(onClick = onAction) { Text(actionLabel) } })
+}
+
+@Composable
+internal fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, clearLabel: String, modifier: Modifier = Modifier) {
+    TextField(
+        value = query,
+        onValueChange = onQuery,
+        placeholder = { Text(hint) },
+        leadingIcon = { Icon(MailIcons.Search, null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            { IconButton(onClick = { onQuery("") }) { Icon(MailIcons.Close, clearLabel) } }
+        } else {
+            null
+        },
+        singleLine = true,
+        shape = CircleShape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Space.l),
+    )
+}
+
+private val CardShape = RoundedCornerShape(20.dp)
+private val TileShape = RoundedCornerShape(10.dp)
+private const val DisabledAlpha = 0.55f
 
 @Composable
 internal fun <T> ChoiceDialog(
@@ -64,16 +234,6 @@ internal fun <T> ChoiceDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_done)) } },
-    )
-}
-
-@Composable
-internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListRow(
-        title = title,
-        subtitle = subtitle,
-        trailing = { Switch(checked = checked, onCheckedChange = null) },
-        onClick = { onChange(!checked) },
     )
 }
 

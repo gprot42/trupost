@@ -42,12 +42,13 @@ import com.example.mail.core.data.Notifier
 import com.example.mail.core.data.NotifyMode
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.designsystem.component.LargeTitle
-import com.example.mail.core.designsystem.component.ListRow
 import com.example.mail.core.designsystem.component.Notice
 import com.example.mail.core.designsystem.component.NoticeTone
 import com.example.mail.core.designsystem.icon.MailIcons
 import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
+import androidx.compose.ui.unit.dp
+import com.example.mail.core.designsystem.theme.Tint
 import com.example.mail.core.model.Account
 import com.example.mail.core.model.AccountId
 import com.example.mail.core.model.EmailAddress
@@ -171,22 +172,32 @@ fun AccountSettingsRoute(
             )
 
             if (account.provider == Provider.IMAP) {
-                Section(stringResource(R.string.account_connection))
-                ListRow(
-                    title = stringResource(R.string.account_server),
-                    subtitle = stringResource(R.string.account_server_detail),
-                    onClick = { onEditServer(account.id) },
-                )
+                SettingsGroup(stringResource(R.string.account_connection)) {
+                    row {
+                        SettingRow(
+                            title = stringResource(R.string.account_server),
+                            subtitle = stringResource(R.string.account_server_detail),
+                            chevron = true,
+                            onClick = { onEditServer(account.id) },
+                        )
+                    }
+                }
             }
 
-            Spacer(Modifier.height(Space.xl))
-            ListRow(
-                title = stringResource(if (state.removing) R.string.account_removing else R.string.account_remove),
-                subtitle = stringResource(R.string.account_remove_detail),
-                leading = { Icon(MailIcons.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                enabled = !state.removing,
-                onClick = { dialog = AccountDialog.REMOVE },
-            )
+            SettingsGroup {
+                row {
+                    SettingRow(
+                        title = stringResource(if (state.removing) R.string.account_removing else R.string.account_remove),
+                        subtitle = stringResource(R.string.account_remove_detail),
+                        icon = MailIcons.Trash,
+                        tint = Tint(MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer),
+                        titleColor = MaterialTheme.colorScheme.error,
+                        enabled = !state.removing,
+                        onClick = { dialog = AccountDialog.REMOVE },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Space.xxl))
         }
 
         AccountDialogs(dialog, state, account, viewModel, onDone = { dialog = null })
@@ -198,13 +209,15 @@ private fun IdentityFields(account: Account, viewModel: AccountSettingsViewModel
     // Local copies so typing isn't fighting the database round-trip.
     var name by rememberSaveable(account.id.value) { mutableStateOf(account.displayName.orEmpty()) }
     var signature by rememberSaveable(account.id.value) { mutableStateOf(account.signature) }
+    GroupLabel(stringResource(R.string.account_identity), Modifier.padding(start = Space.l, top = Space.l))
     OutlinedTextField(
         value = name,
         onValueChange = { name = it; viewModel.setSenderName(it) },
         label = { Text(stringResource(R.string.account_sender_name)) },
         supportingText = { Text(stringResource(R.string.account_sender_name_hint, account.email)) },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.s),
+        shape = FieldShape,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
     )
     OutlinedTextField(
         value = signature,
@@ -212,7 +225,8 @@ private fun IdentityFields(account: Account, viewModel: AccountSettingsViewModel
         label = { Text(stringResource(R.string.account_signature)) },
         placeholder = { Text(stringResource(R.string.settings_signature_hint)) },
         minLines = 2,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.s),
+        shape = FieldShape,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
     )
 }
 
@@ -248,40 +262,38 @@ private fun RemoveDialog(account: Account, onConfirm: () -> Unit, onDismiss: () 
 private fun AliasSection(account: Account, onAdd: () -> Unit, onRemove: (EmailAddress) -> Unit) {
     if (account.provider != Provider.IMAP && account.provider != Provider.GMAIL) return
     val editable = account.provider == Provider.IMAP
-    Section(stringResource(R.string.account_aliases))
-    if (account.aliases.isEmpty() && !editable) {
-        Text(
-            stringResource(R.string.account_aliases_gmail_none),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs),
-        )
+    val remove = stringResource(R.string.settings_remove)
+    val noteRes = if (account.aliases.isEmpty()) R.string.account_aliases_gmail_none else R.string.account_aliases_gmail
+    val gmailNote = stringResource(noteRes)
+    if (!editable && account.aliases.isEmpty()) {
+        GroupLabel(stringResource(R.string.account_aliases), Modifier.padding(start = Space.l, top = Space.l))
+        GroupNote(gmailNote)
+        return
     }
-    account.aliases.forEach { alias ->
-        ListRow(
-            title = alias.address,
-            subtitle = alias.name,
-            trailing = if (editable) {
-                { TextButton(onClick = { onRemove(alias) }) { Text(stringResource(R.string.settings_remove)) } }
-            } else {
-                null
-            },
-        )
-    }
-    if (editable) {
-        ListRow(
-            title = stringResource(R.string.account_alias_add),
-            subtitle = stringResource(R.string.account_alias_add_detail),
-            leading = { Icon(MailIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            onClick = onAdd,
-        )
-    } else if (account.aliases.isNotEmpty()) {
-        Text(
-            stringResource(R.string.account_aliases_gmail),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs),
-        )
+    SettingsGroup(stringResource(R.string.account_aliases), footer = if (editable) null else gmailNote) {
+        account.aliases.forEach { alias ->
+            row {
+                SettingRow(
+                    title = alias.address,
+                    subtitle = alias.name,
+                    trailing = if (editable) {
+                        { TextButton(onClick = { onRemove(alias) }) { Text(remove) } }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+        if (editable) {
+            row {
+                SettingRow(
+                    title = stringResource(R.string.account_alias_add),
+                    subtitle = stringResource(R.string.account_alias_add_detail),
+                    icon = MailIcons.Plus,
+                    onClick = onAdd,
+                )
+            }
+        }
     }
 }
 
@@ -325,12 +337,15 @@ private fun NotificationSection(
     onAutoReply: () -> Unit,
     onSound: () -> Unit,
 ) {
-    Section(stringResource(R.string.account_notifications))
-    ListRow(title = stringResource(R.string.settings_notify_for), subtitle = notifyLabel, onClick = onNotify)
-    if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.DEMO)) {
-        ListRow(title = stringResource(R.string.autoreply_row), subtitle = stringResource(R.string.autoreply_row_detail), onClick = onAutoReply)
+    SettingsGroup(stringResource(R.string.account_notifications)) {
+        row { SettingRow(stringResource(R.string.settings_notify_for), notifyLabel, onClick = onNotify) }
+        if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.DEMO)) {
+            row {
+                SettingRow(stringResource(R.string.autoreply_row), stringResource(R.string.autoreply_row_detail), chevron = true, onClick = onAutoReply)
+            }
+        }
+        row { SettingRow(stringResource(R.string.account_sound), stringResource(R.string.account_sound_detail), chevron = true, onClick = onSound) }
     }
-    ListRow(title = stringResource(R.string.account_sound), subtitle = stringResource(R.string.account_sound_detail), onClick = onSound)
 }
 
 /** This account's notifications: its own choice, or "Same as all accounts". */
@@ -357,3 +372,5 @@ private fun AccountDialogs(dialog: AccountDialog?, state: AccountSettingsState, 
         AccountDialog.REMOVE -> RemoveDialog(account, onConfirm = { onDone(); viewModel.remove() }, onDismiss = onDone)
     }
 }
+
+private val FieldShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)

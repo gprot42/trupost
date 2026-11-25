@@ -27,7 +27,6 @@
     <string name="settings_quiet_hours_detail">Silent notifications from %1$s to %2$s</string>
     <string name="settings_quiet_from">Quiet from</string>
     <string name="settings_quiet_to">Quiet until</string>
-    <string name="settings_screener">Screener</string>
     <string name="settings_screener_toggle">Screen first-time senders</string>
     <string name="settings_screener_detail">New senders wait in the Screener until you allow them. Anyone already in your inbox, or anyone you\'ve written to, is let in.</string>
     <string name="settings_vips">VIPs</string>
@@ -96,7 +95,6 @@
     <string name="settings_theme_dark">Dark</string>
 
     <!-- Reading -->
-    <string name="settings_reading">Reading</string>
     <string name="settings_remote_images">Remote images</string>
     <string name="settings_images_ask">Ask each time</string>
     <string name="settings_images_ask_detail">Blocked until you tap Load, so senders can\'t tell you opened their mail</string>
@@ -172,4 +170,47 @@
     <string name="autoreply_not_supported">IMAP accounts don\'t let apps set this. Turn it on on your provider\'s website.</string>
     <string name="autoreply_sign_in_again">This account needs you to sign in again to allow it. Remove and add it again, or use the "Sign in" notice in the inbox.</string>
     <string name="autoreply_failed">Couldn\'t reach your provider. Check your connection and try again.</string>
+
+    <!-- Settings home, pages and search -->
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_none">No setting matches "%1$s". Signatures, your name and out-of-office are under each account.</string>
+    <plurals name="settings_search_results">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <string name="settings_group_app">App</string>
+    <string name="settings_page_inbox">Inbox and reading</string>
+    <string name="settings_page_privacy">Privacy and security</string>
+    <string name="settings_group_conversations">Conversations</string>
+    <string name="settings_group_senders">Senders and tracking</string>
+    <string name="settings_group_writing">Writing</string>
+    <string name="settings_signature_where">Signatures and your name are set for each account, under Accounts.</string>
+    <string name="settings_people_hint">Add VIPs and block senders from a conversation\'s menu. They are listed here once you do.</string>
+    <string name="settings_summary_theme">Theme: %1$s</string>
+    <string name="settings_summary_swipes">Swipes: %1$s, %2$s</string>
+    <string name="settings_summary_quiet_on">Quiet hours on</string>
+    <string name="settings_summary_quiet_off">Quiet hours off</string>
+    <string name="settings_summary_lock_on">App lock on</string>
+    <string name="settings_summary_lock_off">App lock off</string>
+    <string name="settings_summary_screener_on">Screener on</string>
+    <string name="settings_summary_screener_off">Screener off</string>
+    <string name="settings_summary_undo">Undo send: %1$s</string>
+    <string name="settings_summary_version">Version %1$s, licences</string>
+    <!-- Extra words search matches, lower case. Not shown. -->
+    <string name="settings_keywords_theme" translatable="false">dark light night mode colour color</string>
+    <string name="settings_keywords_swipe" translatable="false">gesture archive delete snooze</string>
+    <string name="settings_keywords_confirm" translatable="false">confirm trash warning</string>
+    <string name="settings_keywords_notify" translatable="false">alerts new mail vip</string>
+    <string name="settings_keywords_quiet" translatable="false">do not disturb silent night sleep</string>
+    <string name="settings_keywords_sound" translatable="false">ringtone vibrate tone channel</string>
+    <string name="settings_keywords_lock" translatable="false">fingerprint face pin biometric password security</string>
+    <string name="settings_keywords_screener" translatable="false">unknown strangers spam first-time</string>
+    <string name="settings_keywords_images" translatable="false">tracking pixels trackers pictures privacy</string>
+    <string name="settings_keywords_default" translatable="false">default account from address</string>
+    <string name="settings_keywords_replies" translatable="false">smart suggestions quick reply</string>
+    <string name="settings_keywords_window" translatable="false">days history older sync range storage</string>
+    <string name="settings_keywords_check" translatable="false">background interval frequency battery push</string>
+    <string name="settings_keywords_attachments" translatable="false">wifi mobile data files offline</string>
+    <string name="account_identity">You</string>
 </resources>
