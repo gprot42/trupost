@@ -6,6 +6,9 @@
     <string name="accounts_available">Available</string>
     <string name="accounts_gmail">Google</string>
     <string name="accounts_gmail_subtitle">Gmail and Google Workspace</string>
+    <string name="accounts_gmail_password">Gmail (app password)</string>
+    <string name="accounts_gmail_password_subtitle">Works without Google sign-in</string>
+    <string name="imap_app_password_open">Open the app password page</string>
     <string name="accounts_coming_soon">Coming soon</string>
     <string name="accounts_soon_subtitle">Not available yet</string>
     <string name="accounts_outlook">Outlook / Microsoft 365</string>
@@ -18,8 +21,8 @@
     <string name="accounts_icloud">iCloud</string>
     <string name="accounts_imap">Other (IMAP)</string>
     <string name="accounts_privacy_body">This app connects directly to your provider. Your mail never passes through our servers. We don\'t have any.</string>
-    <string name="accounts_error_oauth">Google sign-in isn\'t set up for this build. Register an Android OAuth client for this package name and signing certificate (see docs/gmail-setup.md).</string>
-    <string name="accounts_error_api_disabled">Google refused access to Gmail. Check that the Gmail API is enabled in the Cloud project and that this account is listed as a test user.</string>
+    <string name="accounts_error_oauth">Google sign-in isn\'t set up for this build. Use “Gmail (app password)” below instead.</string>
+    <string name="accounts_error_api_disabled">Google refused access to Gmail. Check that the Gmail API is enabled in the Cloud project and that this account is listed as a test user, or use “Gmail (app password)” below.</string>
     <string name="accounts_error_network">Couldn\'t reach Google. Check your connection and try again.</string>
     <string name="accounts_error_unknown">Something went wrong while adding the account. Please try again.</string>
     <string name="imap_title_preset">Add %1$s</string>
@@ -47,7 +50,7 @@
     <string name="imap_keep_password">Leave blank to keep the saved password</string>
     <string name="imap_save">Check and save</string>
     <string name="imap_error_missing">Fill in your email address, password and server details.</string>
-    <string name="imap_error_password">The server rejected the email address or password. For Yahoo, AOL and iCloud, use an app password.</string>
+    <string name="imap_error_password">The server rejected the email address or password. For Gmail, Yahoo, AOL and iCloud, use an app password, not your normal password.</string>
     <string name="imap_error_reach">Couldn\'t reach the mail server. Check the server name, port and your connection.</string>
     <string name="imap_error_secure">Couldn\'t make a secure connection. Check the security setting and port.</string>
     <string name="imap_error_other">The server said: %1$s</string>

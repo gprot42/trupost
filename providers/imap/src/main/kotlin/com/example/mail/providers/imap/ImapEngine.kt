@@ -293,7 +293,8 @@ class ImapEngine @Inject constructor(
 
     override suspend fun listFolders(account: Account): List<RemoteFolder> = withClient(account) { c, _ ->
         val roles = c.roles()
-        val system = setOfNotNull(roles.inbox, roles.sent, roles.trash, roles.archive, roles.spam, "Drafts", "Outbox")
+        val system =
+            setOfNotNull(roles.inbox, roles.sent, roles.trash, roles.archive, roles.spam, roles.drafts, "Drafts", "Outbox")
         c.folders().filter { f -> system.none { it.equals(f, ignoreCase = true) } && !f.equals("INBOX", ignoreCase = true) }
             .map { RemoteFolder(SystemLabels.FOLDER_PREFIX + it, it, isLabel = false) }
     }

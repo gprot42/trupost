@@ -108,9 +108,12 @@ class ImapClient(
         )
     }
 
-    /** Every folder that can hold mail (not \\Noselect containers), by full name. */
+    /**
+     * Every folder that can hold mail, by full name. Leaves out \\Noselect containers and the views some servers
+     * (Gmail) list as folders: all mail, starred and important only repeat messages that live elsewhere.
+     */
     fun folders(): List<String> = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
-        .filter { f -> (f.type and Folder.HOLDS_MESSAGES) != 0 && f.attributes.none { it.equals("\\Noselect", ignoreCase = true) } }
+        .filter { f -> (f.type and Folder.HOLDS_MESSAGES) != 0 && f.attributes.none { a -> NOT_FOLDERS.any { it.equals(a, ignoreCase = true) } } }
         .map { it.fullName }
 
     fun ensureFolder(name: String): String {
@@ -415,6 +418,8 @@ class ImapClient(
             (Part.INLINE.equals(part.disposition, ignoreCase = true) && !part.fileName.isNullOrBlank())
 
     private companion object {
+        val NOT_FOLDERS = listOf("\\Noselect", "\\All", "\\Flagged", "\\Important")
+
         fun properties(c: ImapConfig) = Properties().apply {
             val imap = if (c.imapSecurity == Security.SSL_TLS) "imaps" else "imap"
             val smtp = if (c.smtpSecurity == Security.SSL_TLS) "smtps" else "smtp"

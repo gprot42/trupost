@@ -31,9 +31,21 @@ data class ImapPreset(
     val config: (email: String) -> ImapConfig,
     /** Where users create the app-specific password these providers require for third-party apps. */
     val appPasswordHelp: String,
+    /** The page where that password is made, when one address opens it directly. */
+    val appPasswordUrl: String? = null,
 )
 
 object ImapPresets {
+    /**
+     * Gmail without Google sign-in. Gmail files sent mail itself. It has no Archive folder ("All Mail" holds
+     * everything, the inbox included), so archiving uses an "Archive" label like any server without one.
+     */
+    val GMAIL = ImapPreset(
+        name = "Gmail",
+        config = { email -> ImapConfig("imap.gmail.com", 993, Security.SSL_TLS, "smtp.gmail.com", 465, Security.SSL_TLS, email, appendSentCopy = false) },
+        appPasswordHelp = "myaccount.google.com/apppasswords (turn on 2-Step Verification first)",
+        appPasswordUrl = "https://myaccount.google.com/apppasswords",
+    )
     val YAHOO = ImapPreset(
         name = "Yahoo",
         config = { email -> ImapConfig("imap.mail.yahoo.com", 993, Security.SSL_TLS, "smtp.mail.yahoo.com", 465, Security.SSL_TLS, email, appendSentCopy = false) },
@@ -54,6 +66,7 @@ object ImapPresets {
     fun forEmail(email: String): ImapPreset? {
         val domain = email.substringAfter('@', "").lowercase()
         return when {
+            domain == "gmail.com" || domain == "googlemail.com" -> GMAIL
             domain.startsWith("yahoo.") || domain in setOf("ymail.com", "rocketmail.com") -> YAHOO
             domain == "aol.com" || domain.startsWith("aol.") || domain == "aim.com" -> AOL
             domain in setOf("icloud.com", "me.com", "mac.com") -> ICLOUD

@@ -83,7 +83,10 @@ Requires the Android SDK and JDK 17–21. Android Studio's bundled JDK works:
 JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug test lintDebug
 ```
 
-To sign in with Gmail in a debug build, set up an OAuth client first: see [docs/gmail-setup.md](docs/gmail-setup.md).
+Gmail works two ways. **Gmail (app password)** in Add account needs no setup by the developer: the user turns on
+2-Step Verification, makes an app password at myaccount.google.com/apppasswords and types it in; mail then goes over
+IMAP and SMTP. **Google** (one-tap sign-in, Gmail API) needs an OAuth client registered once by whoever builds the app:
+see [docs/gmail-setup.md](docs/gmail-setup.md).
 
 Performance: `./gradlew :app:generateReleaseBaselineProfile` regenerates the baseline profile on a connected
 device or emulator, and `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` measures start-up

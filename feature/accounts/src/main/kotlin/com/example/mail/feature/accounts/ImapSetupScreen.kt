@@ -1,6 +1,7 @@
 package com.example.mail.feature.accounts
 
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import android.content.pm.ApplicationInfo
 import com.example.mail.core.designsystem.component.SettingsButton
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +97,7 @@ class ImapSetupViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val preset: ImapPreset? = when (savedStateHandle.get<String>(ARG_PRESET)) {
+        "gmail" -> ImapPresets.GMAIL
         "yahoo" -> ImapPresets.YAHOO
         "aol" -> ImapPresets.AOL
         "icloud" -> ImapPresets.ICLOUD
@@ -168,7 +170,9 @@ class ImapSetupViewModel @Inject constructor(
         }
         _state.update { it.copy(working = true, error = null) }
         viewModelScope.launch {
-            when (val result = setup.verifyAndAdd(s.email, s.password.ifBlank { "" }, config)) {
+            // Google shows its app passwords in groups of four with spaces between; they contain none.
+            val password = if (s.preset === ImapPresets.GMAIL) s.password.filterNot(Char::isWhitespace) else s.password
+            when (val result = setup.verifyAndAdd(s.email, password, config)) {
                 is ImapSetupResult.Added -> {
                     scheduler.syncNow()
                     _done.send(Unit)
@@ -218,6 +222,12 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                 subtitle = stringResource(R.string.imap_subtitle),
             )
             s.preset?.let { Notice(stringResource(R.string.imap_app_password_help, it.name, it.appPasswordHelp)) }
+            s.preset?.appPasswordUrl?.let { url ->
+                val links = LocalUriHandler.current
+                TextButton(onClick = { runCatching { links.openUri(url) } }, modifier = Modifier.padding(horizontal = Space.s)) {
+                    Text(stringResource(R.string.imap_app_password_open))
+                }
+            }
             s.error?.let { Notice(errorText(it, s.errorDetail), tone = NoticeTone.Warning) }
 
             Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.s)) {

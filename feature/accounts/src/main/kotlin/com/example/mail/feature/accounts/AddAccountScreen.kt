@@ -112,7 +112,13 @@ fun AddAccountScreen(
                 enabled = !state.working,
                 onClick = onGoogle,
             )
-
+            ListRow(
+                title = stringResource(R.string.accounts_gmail_password),
+                subtitle = stringResource(R.string.accounts_gmail_password_subtitle),
+                leading = { InitialBadge("G") },
+                enabled = !state.working,
+                onClick = { onImap("gmail") },
+            )
             ListRow(
                 title = stringResource(R.string.accounts_outlook),
                 subtitle = stringResource(R.string.accounts_outlook_subtitle),
