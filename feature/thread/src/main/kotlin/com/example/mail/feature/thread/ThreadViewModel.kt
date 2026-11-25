@@ -11,6 +11,7 @@ import com.example.mail.core.data.MessageSecurity
 import com.example.mail.core.data.SecurityRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.OpenedFromList
+import com.example.mail.core.data.MailSelection
 import com.example.mail.core.model.AccountId
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.model.MailFolder
@@ -98,8 +99,16 @@ class ThreadViewModel @Inject constructor(
 
     val settings: StateFlow<MailSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, MailSettings())
 
+    /** Set when opened from an ungrouped list: show and act on this one message, not the conversation. */
+    private val onlyMessage: MessageId? = savedStateHandle.get<String>(ARG_MESSAGE_ID)?.let(::MessageId)
+
+    /** What archive, delete, move and label apply to. */
+    private val target: MailSelection
+        get() = onlyMessage?.let { MailSelection(messages = listOf(it)) } ?: MailSelection(threads = listOf(threadId))
+
     /** Null while loading; empty if the thread was deleted on the server. */
     val messages: StateFlow<List<MessageDetail>?> = mail.observeThread(threadId)
+        .map { list -> if (onlyMessage == null) list else list.filter { it.summary.id == onlyMessage } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Privacy & security assessment per message ID, for messages whose body is loaded. */
@@ -130,10 +139,10 @@ class ThreadViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun moveTo(target: String) = closeAfter(moveOn = true) { actions.moveTo(listOf(threadId), target) }
+    fun moveTo(label: String) = closeAfter(moveOn = true) { actions.moveTo(target, label) }
 
     fun setLabel(labelId: String, on: Boolean) {
-        viewModelScope.launch { actions.setLabel(listOf(threadId), labelId, on) }
+        viewModelScope.launch { actions.setLabel(target, labelId, on) }
     }
 
     val muted: StateFlow<Boolean> = rules.observeMuted(threadId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -174,14 +183,16 @@ class ThreadViewModel @Inject constructor(
     init {
         loadBodies()
         // Opening a conversation reads it.
-        viewModelScope.launch { actions.setRead(listOf(threadId), read = true) }
+        viewModelScope.launch { actions.setRead(target, read = true) }
     }
 
-    fun archive() = closeAfter(moveOn = true) { actions.archive(listOf(threadId)) }
+    fun archive() = closeAfter(moveOn = true) { actions.archive(target) }
 
-    fun delete() = closeAfter(moveOn = true) { actions.trash(listOf(threadId)) }
+    fun delete() = closeAfter(moveOn = true) { actions.trash(target) }
 
-    fun markUnread() = closeAfter { actions.markThreadUnread(threadId) }
+    fun markUnread() = closeAfter {
+        if (onlyMessage != null) actions.setRead(target, read = false) else actions.markThreadUnread(threadId)
+    }
 
     fun snooze(atMillis: Long) = closeAfter(moveOn = true) { rules.snooze(threadId, atMillis) }
 
@@ -259,6 +270,7 @@ class ThreadViewModel @Inject constructor(
 
     companion object {
         const val ARG_THREAD_ID = "threadId"
+        const val ARG_MESSAGE_ID = "messageId"
         private const val TAG = "Thread"
     }
 }

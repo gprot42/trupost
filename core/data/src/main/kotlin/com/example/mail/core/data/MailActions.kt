@@ -34,6 +34,15 @@ import javax.inject.Singleton
 
 enum class UndoKind { ARCHIVED, DELETED, SNOOZED, MUTED, BLOCKED, MOVED, SPAM, NOT_SPAM }
 
+/**
+ * What an action applies to: whole conversations, single messages, or both. Single messages are used when
+ * "group into conversations" is off, where each message is its own row.
+ */
+data class MailSelection(val threads: List<ThreadId> = emptyList(), val messages: List<MessageId> = emptyList()) {
+    val size: Int get() = threads.size + messages.size
+    val isEmpty: Boolean get() = size == 0
+}
+
 /** The most recent reversible action, shown as an "Undo" snackbar on whatever screen is visible. */
 data class UndoableAction(val id: Long, val kind: UndoKind, val threadCount: Int, val undo: suspend () -> Unit)
 
@@ -63,18 +72,22 @@ class MailActions @Inject constructor(
     private val ops: OpsScheduler,
     private val undo: UndoCenter,
 ) {
-    suspend fun archive(threadIds: List<ThreadId>) {
-        val messages = messagesOf(threadIds)
+    suspend fun archive(threadIds: List<ThreadId>) = archive(MailSelection(threadIds))
+
+    suspend fun archive(selection: MailSelection) {
+        val messages = messagesOf(selection)
         val inInbox = messageDao.idsWithLabel(messages.map { it.id }, SystemLabels.INBOX).toSet()
         val affected = messages.filter { it.id in inInbox }
         change(affected, remove = setOf(SystemLabels.INBOX))
-        undo.post(UndoKind.ARCHIVED, threadIds.size) { change(affected, add = setOf(SystemLabels.INBOX)) }
+        undo.post(UndoKind.ARCHIVED, selection.size) { change(affected, add = setOf(SystemLabels.INBOX)) }
     }
 
-    suspend fun trash(threadIds: List<ThreadId>) {
-        val messages = messagesOf(threadIds)
+    suspend fun trash(threadIds: List<ThreadId>) = trash(MailSelection(threadIds))
+
+    suspend fun trash(selection: MailSelection) {
+        val messages = messagesOf(selection)
         trashMessages(messages)
-        undo.post(UndoKind.DELETED, threadIds.size) { untrashMessages(messages) }
+        undo.post(UndoKind.DELETED, selection.size) { untrashMessages(messages) }
     }
 
     /**
@@ -82,8 +95,10 @@ class MailActions @Inject constructor(
      * leaves the inbox, as Gmail's own "Move to" does). Each message loses where it was filed and gains [target];
      * messages only in Sent, and ones in Trash, stay put. Undoable.
      */
-    suspend fun moveTo(threadIds: List<ThreadId>, target: String) {
-        val messages = messagesOf(threadIds)
+    suspend fun moveTo(threadIds: List<ThreadId>, target: String) = moveTo(MailSelection(threadIds), target)
+
+    suspend fun moveTo(selection: MailSelection, target: String) {
+        val messages = messagesOf(selection)
         val labels = messages.map { it.id }.chunked(SQL_CHUNK).flatMap { messageDao.labelsOf(it) }
             .groupBy({ it.messageId }, { it.labelId })
         val moves = MovePlan.plan(messages.map { it.id to labels[it.id].orEmpty().toSet() }, target)
@@ -95,19 +110,23 @@ class MailActions @Inject constructor(
             SystemLabels.ARCHIVE -> UndoKind.ARCHIVED
             else -> UndoKind.MOVED
         }
-        undo.post(kind, threadIds.size) {
+        undo.post(kind, selection.size) {
             for (group in moves) change(group.messageIds.mapNotNull(byId::get), add = group.remove, remove = group.add)
         }
     }
 
     /** Gmail labels: add or remove one without moving anything. */
-    suspend fun setLabel(threadIds: List<ThreadId>, labelId: String, on: Boolean) {
-        val messages = messagesOf(threadIds).filter { on != (labelId in messageDao.labelsOf(listOf(it.id)).map { l -> l.labelId }) }
+    suspend fun setLabel(threadIds: List<ThreadId>, labelId: String, on: Boolean) = setLabel(MailSelection(threadIds), labelId, on)
+
+    suspend fun setLabel(selection: MailSelection, labelId: String, on: Boolean) {
+        val messages = messagesOf(selection).filter { on != (labelId in messageDao.labelsOf(listOf(it.id)).map { l -> l.labelId }) }
         if (on) change(messages, add = setOf(labelId)) else change(messages, remove = setOf(labelId))
     }
 
-    suspend fun setRead(threadIds: List<ThreadId>, read: Boolean) {
-        val messages = messagesOf(threadIds).filter { it.isRead != read }
+    suspend fun setRead(threadIds: List<ThreadId>, read: Boolean) = setRead(MailSelection(threadIds), read)
+
+    suspend fun setRead(selection: MailSelection, read: Boolean) {
+        val messages = messagesOf(selection).filter { it.isRead != read }
         if (read) change(messages, remove = setOf(SystemLabels.UNREAD)) else change(messages, add = setOf(SystemLabels.UNREAD))
     }
 
@@ -144,6 +163,9 @@ class MailActions @Inject constructor(
     suspend fun trashMessagesQuietly(messages: List<MessageEntity>) = trashMessages(messages)
 
     suspend fun untrashMessagesQuietly(messages: List<MessageEntity>) = untrashMessages(messages)
+
+    private suspend fun messagesOf(selection: MailSelection) = messagesOf(selection.threads) +
+        selection.messages.map { it.value }.chunked(SQL_CHUNK).flatMap { messageDao.getMany(it) }
 
     private suspend fun messagesOf(threadIds: List<ThreadId>) =
         threadIds.map { it.value }.chunked(SQL_CHUNK).flatMap { messageDao.messagesInThreads(it) }

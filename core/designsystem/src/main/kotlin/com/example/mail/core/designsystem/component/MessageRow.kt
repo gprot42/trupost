@@ -33,6 +33,16 @@ import com.example.mail.core.designsystem.theme.Space
  * One conversation in a list. No avatar: the sender name leads, unread state is shown three ways
  * (dot, weight, accent date) so it never relies on colour alone.
  */
+/** A tick when selected, the unread dot when unread, nothing otherwise. */
+@Composable
+private fun RowMarker(selected: Boolean, unread: Boolean) {
+    if (selected) {
+        Icon(MailIcons.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+    } else if (unread) {
+        Box(Modifier.size(8.dp).background(MailTheme.colors.unread, CircleShape))
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class) // combinedClickable, for long-press to select
 @Composable
 fun MessageRow(
@@ -54,6 +64,8 @@ fun MessageRow(
     selectLabel: String? = null,
     /** In selection mode: highlighted, with a tick where the unread dot goes. */
     selected: Boolean = false,
+    /** Compact density: no preview line and tighter spacing, so more rows fit. */
+    compact: Boolean = false,
 ) {
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -66,14 +78,11 @@ fun MessageRow(
                 if (unread) stateDescription = unreadLabel
                 if (onLongClick != null) this.selected = selected
             }
-            .padding(start = Space.s, end = Space.gutter, top = 14.dp, bottom = 14.dp),
+            .padding(start = Space.s, end = Space.gutter)
+            .padding(vertical = if (compact) 8.dp else 14.dp),
     ) {
         Box(Modifier.width(Space.m).padding(top = 7.dp), contentAlignment = Alignment.TopCenter) {
-            if (selected) {
-                Icon(MailIcons.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-            } else if (unread) {
-                Box(Modifier.size(8.dp).background(MailTheme.colors.unread, CircleShape))
-            }
+            RowMarker(selected, unread)
         }
         Column(Modifier.padding(start = Space.xs).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -117,13 +126,15 @@ fun MessageRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                snippet,
-                style = MaterialTheme.typography.bodyMedium,
-                color = muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!compact) {
+                Text(
+                    snippet,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

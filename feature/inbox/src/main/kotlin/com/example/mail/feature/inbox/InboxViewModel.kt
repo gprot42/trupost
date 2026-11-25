@@ -15,6 +15,8 @@ import com.example.mail.core.data.MailSettings
 import com.example.mail.core.data.Notifier
 import com.example.mail.core.data.NotifyMode
 import com.example.mail.core.data.OpenedFromList
+import kotlinx.coroutines.flow.Flow
+import com.example.mail.core.data.MailSelection
 import com.example.mail.core.model.MailFolder
 import com.example.mail.core.data.FolderRepository
 import com.example.mail.core.data.SettingsRepository
@@ -27,7 +29,6 @@ import com.example.mail.core.model.AccountId
 import com.example.mail.core.model.Draft
 import com.example.mail.core.model.DraftStatus
 import com.example.mail.core.model.SystemLabels
-import com.example.mail.core.model.ThreadId
 import com.example.mail.core.model.ThreadSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -163,23 +164,30 @@ class InboxViewModel @Inject constructor(
     private val core = combine(
         accounts.accounts,
         combine(selectedAccount, mailbox, ::Pair),
-        combine(selectedAccount, mailbox, settings.settings.map { it.screenerEnabled }.distinctUntilChanged(), folder) { a, b, s, f -> Quad(a, b, s, f) }
+        combine(
+            selectedAccount, mailbox,
+            settings.settings.map { it.screenerEnabled to it.groupConversations }.distinctUntilChanged(),
+            folder,
+        ) { a, b, s, f -> Quad(a, b, s, f) }
             .flatMapLatest { q ->
                 val account = q.a
                 val box = q.b
-                val screener = q.c
+                val (screener, grouped) = q.c
                 val chosen = q.d
+                // Grouped: one row per conversation. Ungrouped: one row per message.
+                val list: (AccountId?, String, MailRepository.Screen) -> Flow<List<ThreadSummary>> =
+                    if (grouped) mail::observeInbox else mail::observeMessages
                 when (box) {
                     Mailbox.SNOOZED -> mail.observeSnoozed(account)
                     Mailbox.PACKAGES, Mailbox.TRAVEL, Mailbox.RECEIPTS, Mailbox.DRAFTS -> flowOf(emptyList())
                     Mailbox.ARCHIVE -> mail.observeArchived(account)
-                    Mailbox.FOLDER -> chosen?.let { mail.observeInbox(null, it.labelId) } ?: flowOf(emptyList())
-                    Mailbox.SCREENER -> mail.observeInbox(account, SystemLabels.INBOX, MailRepository.Screen.WAITING)
-                    Mailbox.INBOX -> mail.observeInbox(
+                    Mailbox.FOLDER -> chosen?.let { list(null, it.labelId, MailRepository.Screen.ALL) } ?: flowOf(emptyList())
+                    Mailbox.SCREENER -> list(account, SystemLabels.INBOX, MailRepository.Screen.WAITING)
+                    Mailbox.INBOX -> list(
                         account, SystemLabels.INBOX,
                         if (screener) MailRepository.Screen.SCREENED_IN else MailRepository.Screen.ALL,
                     )
-                    else -> mail.observeInbox(account, box.label)
+                    else -> list(account, box.label, MailRepository.Screen.ALL)
                 }
             },
         combine(scheduler.isSyncing, fetching) { s, f -> s || f },
@@ -218,7 +226,10 @@ class InboxViewModel @Inject constructor(
                 notificationsBlocked = base.accounts.any { s.notifyModeFor(it.id.value) != NotifyMode.OFF } && !can,
                 today = a.first, cards = a.second, filter = a.third,
             )
-        }.onEach { state -> openedFrom.threads = state.visibleThreads.map { it.threadId } }
+        }.onEach { state ->
+            // "Open the next conversation" walks conversations; ungrouped rows just go back to the list.
+            openedFrom.threads = state.visibleThreads.filter { it.onlyMessage == null }.map { it.threadId }
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState(demoAvailable = demo.isPresent))
 
     fun refresh() {
@@ -249,10 +260,16 @@ class InboxViewModel @Inject constructor(
     }
 
     /** "Move to…" and Report spam / Not spam, for one or several conversations. */
-    fun moveTo(threads: List<ThreadId>, target: String) {
-        if (threads.isEmpty()) return
-        viewModelScope.launch { actions.moveTo(threads, target) }
+    fun moveTo(rows: List<ThreadSummary>, target: String) {
+        if (rows.isEmpty()) return
+        viewModelScope.launch { actions.moveTo(rows.selection(), target) }
     }
+
+    /** Rows that stand for one message act on that message; the rest act on their whole conversation. */
+    private fun List<ThreadSummary>.selection() = MailSelection(
+        threads = filter { it.onlyMessage == null }.map { it.threadId },
+        messages = mapNotNull { it.onlyMessage },
+    )
 
     fun setFilter(f: InboxFilter) {
         filter.value = f
@@ -312,22 +329,23 @@ class InboxViewModel @Inject constructor(
     fun onSwipe(thread: ThreadSummary, action: SwipeAction) {
         viewModelScope.launch {
             when (action) {
-                SwipeAction.ARCHIVE -> actions.archive(listOf(thread.threadId))
-                SwipeAction.DELETE -> actions.trash(listOf(thread.threadId))
-                SwipeAction.READ_TOGGLE -> actions.setRead(listOf(thread.threadId), read = thread.isUnread)
+                SwipeAction.ARCHIVE -> actions.archive(listOf(thread).selection())
+                SwipeAction.DELETE -> actions.trash(listOf(thread).selection())
+                SwipeAction.READ_TOGGLE -> actions.setRead(listOf(thread).selection(), read = thread.isUnread)
                 SwipeAction.SNOOZE, SwipeAction.NONE -> Unit // snooze needs a time; the screen asks first
             }
         }
     }
 
-    fun onBulk(threads: List<ThreadId>, action: BulkAction) {
-        if (threads.isEmpty()) return
+    fun onBulk(rows: List<ThreadSummary>, action: BulkAction) {
+        if (rows.isEmpty()) return
+        val selection = rows.selection()
         viewModelScope.launch {
             when (action) {
-                BulkAction.ARCHIVE -> actions.archive(threads)
-                BulkAction.DELETE -> actions.trash(threads)
-                BulkAction.READ -> actions.setRead(threads, read = true)
-                BulkAction.UNREAD -> actions.setRead(threads, read = false)
+                BulkAction.ARCHIVE -> actions.archive(selection)
+                BulkAction.DELETE -> actions.trash(selection)
+                BulkAction.READ -> actions.setRead(selection, read = true)
+                BulkAction.UNREAD -> actions.setRead(selection, read = false)
             }
         }
     }

@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.example.mail.core.designsystem.icon.MailIcons
 import com.example.mail.core.designsystem.theme.Space
-import com.example.mail.core.model.ThreadId
+import com.example.mail.core.model.ThreadSummary
 
 /** What can be done to several conversations at once. */
 enum class BulkAction { ARCHIVE, DELETE, READ, UNREAD }
@@ -44,11 +44,11 @@ enum class BulkAction { ARCHIVE, DELETE, READ, UNREAD }
 class InboxSelection internal constructor(
     private val saved: MutableState<List<String>>,
     private val state: InboxUiState,
-    private val onBulk: (List<ThreadId>, BulkAction) -> Unit,
+    private val onBulk: (List<ThreadSummary>, BulkAction) -> Unit,
     private val confirmDelete: MutableState<Boolean>,
-    private val onMove: (List<ThreadId>, String) -> Unit,
+    private val onMove: (List<ThreadSummary>, String) -> Unit,
 ) {
-    private val visibleIds: Set<String> get() = state.visibleThreads.map { it.threadId.value }.toSet()
+    private val visibleIds: Set<String> get() = state.visibleThreads.map { it.rowId }.toSet()
 
     val ids: Set<String> get() = saved.value.filter { it in visibleIds }.toSet()
     val active: Boolean get() = ids.isNotEmpty()
@@ -56,19 +56,19 @@ class InboxSelection internal constructor(
     val canSelectAll: Boolean get() = count < visibleIds.size
 
     /** Everything selected is already read, so the action offered is Mark unread. */
-    val allRead: Boolean get() = state.visibleThreads.filter { it.threadId.value in ids }.none { it.isUnread }
+    val allRead: Boolean get() = state.visibleThreads.filter { it.rowId in ids }.none { it.isUnread }
     val askingToDelete: Boolean get() = confirmDelete.value
 
     /** The selected conversations, for "Move to…" (which needs to know their accounts). */
-    val threads get() = state.visibleThreads.filter { it.threadId.value in ids }
+    val threads get() = state.visibleThreads.filter { it.rowId in ids }
 
     fun move(target: String) {
-        onMove(ids.map(::ThreadId), target)
+        onMove(threads, target)
         clear()
     }
 
-    fun toggle(id: ThreadId) {
-        saved.value = if (id.value in ids) (ids - id.value).toList() else (ids + id.value).toList()
+    fun toggle(row: ThreadSummary) {
+        saved.value = if (row.rowId in ids) (ids - row.rowId).toList() else (ids + row.rowId).toList()
     }
 
     fun selectAll() {
@@ -85,7 +85,7 @@ class InboxSelection internal constructor(
             confirmDelete.value = true
             return
         }
-        onBulk(ids.map(::ThreadId), action)
+        onBulk(threads, action)
         clear()
     }
 

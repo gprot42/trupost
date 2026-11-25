@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.example.mail.core.data.AfterThreadAction
 import com.example.mail.core.data.AttachmentDownload
+import com.example.mail.core.data.ListDensity
 import com.example.mail.core.data.NotifyMode
 import com.example.mail.core.data.RemoteImages
 import com.example.mail.core.data.SwipeAction
@@ -274,6 +275,11 @@ internal fun AfterThreadAction.labelRes() = when (this) {
     AfterThreadAction.LIST -> R.string.settings_after_list
     AfterThreadAction.NEWER -> R.string.settings_after_newer
     AfterThreadAction.OLDER -> R.string.settings_after_older
+}
+
+internal fun ListDensity.labelRes() = when (this) {
+    ListDensity.COMFORTABLE -> R.string.settings_density_comfortable
+    ListDensity.COMPACT -> R.string.settings_density_compact
 }
 
 internal fun AttachmentDownload.labelRes() = when (this) {

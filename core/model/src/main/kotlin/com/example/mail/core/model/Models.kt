@@ -84,8 +84,13 @@ data class ThreadSummary(
     val unreadCount: Int,
     /** Who started the thread; shown when the newest message is the user's own reply. */
     val firstSender: EmailAddress,
+    /** Set when this row is one message on its own ("group into conversations" is off), not the whole thread. */
+    val onlyMessage: MessageId? = null,
 ) {
     val isUnread: Boolean get() = unreadCount > 0
+
+    /** Unique per list row: several ungrouped messages can share a thread. */
+    val rowId: String get() = onlyMessage?.value ?: threadId.value
 
     companion object {
         /** No-reply, notifications, billing… : addresses no person reads. */

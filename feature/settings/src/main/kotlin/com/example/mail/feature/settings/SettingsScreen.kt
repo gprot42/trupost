@@ -40,6 +40,7 @@ import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.AfterThreadAction
 import com.example.mail.core.data.AppInfo
 import com.example.mail.core.data.AttachmentDownload
+import com.example.mail.core.data.ListDensity
 import com.example.mail.core.data.MailRules
 import com.example.mail.core.data.MailSettings
 import com.example.mail.core.data.NotifyMode
@@ -101,6 +102,8 @@ class SettingsViewModel @Inject constructor(
     fun forgetImageSender(address: String) = viewModelScope.launch { repo.setImagesFromSender(address, false) }
     fun setConfirmDelete(on: Boolean) = viewModelScope.launch { repo.setConfirmDelete(on) }
     fun setAfterAction(a: AfterThreadAction) = viewModelScope.launch { repo.setAfterThreadAction(a) }
+    fun setDensity(d: ListDensity) = viewModelScope.launch { repo.setListStyle(density = d) }
+    fun setGroupConversations(on: Boolean) = viewModelScope.launch { repo.setListStyle(groupConversations = on) }
     fun setWindowDays(days: Int) = viewModelScope.launch { sync.setWindowDays(days) }
     fun setBackgroundSync(minutes: Int) = viewModelScope.launch { sync.setBackgroundSyncMinutes(minutes) }
     fun setAttachmentDownload(mode: AttachmentDownload) = viewModelScope.launch { repo.setAttachmentDownload(mode) }

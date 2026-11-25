@@ -93,6 +93,8 @@ import com.example.mail.core.designsystem.rememberShortDate
 import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.model.AccountId
+import com.example.mail.core.data.ListDensity
+import com.example.mail.core.model.MessageId
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.designsystem.component.PickerOption
 import com.example.mail.core.designsystem.component.PickerDialog
@@ -106,6 +108,8 @@ import kotlinx.coroutines.launch
 fun InboxRoute(
     onAddAccount: () -> Unit,
     onOpenThread: (ThreadId) -> Unit,
+    /** A row that is one message on its own ("group into conversations" off). */
+    onOpenMessage: (ThreadId, MessageId) -> Unit = { thread, _ -> onOpenThread(thread) },
     onCompose: (AccountId?) -> Unit,
     onOpenDraft: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -141,6 +145,7 @@ fun InboxRoute(
             onAddAccount = onAddAccount,
             onFixImapAccount = onFixImapAccount,
             onOpenThread = onOpenThread,
+            onOpenMessage = onOpenMessage,
             onRefresh = viewModel::refresh,
             onSelectAccount = viewModel::selectAccount,
             onSelectMailbox = viewModel::selectMailbox,
@@ -176,18 +181,19 @@ data class InboxActions(
     val onAddAccount: () -> Unit = {},
     val onFixImapAccount: (AccountId) -> Unit = {},
     val onOpenThread: (ThreadId) -> Unit = {},
+    val onOpenMessage: (ThreadId, MessageId) -> Unit = { _, _ -> },
     val onRefresh: () -> Unit = {},
     val onSelectAccount: (AccountId?) -> Unit = {},
     val onSelectMailbox: (Mailbox) -> Unit = {},
     val onSelectFolder: (MailFolder) -> Unit = {},
-    val onMove: (List<ThreadId>, String) -> Unit = { _, _ -> },
+    val onMove: (List<ThreadSummary>, String) -> Unit = { _, _ -> },
     val onSearch: () -> Unit = {},
     val onLoadDemo: () -> Unit = {},
     val onCompose: () -> Unit = {},
     val onOpenDraft: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onSwipe: (ThreadSummary, SwipeAction) -> Unit = { _, _ -> },
-    val onBulk: (List<ThreadId>, BulkAction) -> Unit = { _, _ -> },
+    val onBulk: (List<ThreadSummary>, BulkAction) -> Unit = { _, _ -> },
     val onUndo: (UndoableAction) -> Unit = {},
     val onDismissUndo: (Long) -> Unit = {},
     /** Second argument is called if it's too late to undo. */
@@ -361,7 +367,7 @@ private fun InboxList(
     selectedThread: ThreadId? = null,
     /** Multi-select: while anything is selected, a tap selects instead of opening. */
     selection: Set<String> = emptySet(),
-    onSelect: (ThreadId) -> Unit = {},
+    onSelect: (ThreadSummary) -> Unit = {},
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "title") {
@@ -538,7 +544,8 @@ private fun InboxList(
                 )
             }
         }
-        items(state.visibleThreads, key = { it.threadId.value }) { thread ->
+        val compact = state.settings.density == ListDensity.COMPACT
+        items(state.visibleThreads, key = { it.rowId }) { thread ->
             // Swipe actions are inbox gestures; other mailboxes keep their rows still.
             val swipes = state.mailbox == Mailbox.INBOX && selection.isEmpty()
             SwipeRow(
@@ -552,9 +559,10 @@ private fun InboxList(
                     ThreadItem(
                         thread,
                         state.ownAddresses,
-                        onClick = { if (selection.isEmpty()) actions.onOpenThread(thread.threadId) else onSelect(thread.threadId) },
-                        onLongClick = { onSelect(thread.threadId) },
-                        selected = thread.threadId.value in selection,
+                        onClick = { if (selection.isEmpty()) actions.open(thread) else onSelect(thread) },
+                        onLongClick = { onSelect(thread) },
+                        selected = thread.rowId in selection,
+                        compact = compact,
                     )
                     if (state.mailbox == Mailbox.SCREENER) ScreenerButtons(thread, actions)
                     if (state.mailbox == Mailbox.SNOOZED) {
@@ -569,6 +577,9 @@ private fun InboxList(
         item(key = "bottom-space") { Box(Modifier.size(Space.l)) }
     }
 }
+
+/** A conversation opens whole; a row that is a single message opens just that message. */
+private fun InboxActions.open(row: ThreadSummary) = row.onlyMessage?.let { onOpenMessage(row.threadId, it) } ?: onOpenThread(row.threadId)
 
 /** Snooze needs a time, and delete may need a yes, before the swipe does anything. */
 private fun routeSwipe(
@@ -719,6 +730,7 @@ private fun ThreadItem(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     selected: Boolean = false,
+    compact: Boolean = false,
 ) {
     val msg = thread.latest
     MessageRow(
@@ -738,6 +750,7 @@ private fun ThreadItem(
         onLongClick = onLongClick,
         selectLabel = stringResource(R.string.inbox_select),
         selected = selected,
+        compact = compact,
     )
 }
 

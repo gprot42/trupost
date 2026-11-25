@@ -181,6 +181,34 @@ interface MessageDao {
     fun observeThreadsWithLabel(labelId: String, accountId: String? = null, screen: Int = 0, limit: Int = 500): Flow<List<ThreadRow>>
 
     /**
+     * One row per message with [labelId], newest first: the list when "group into conversations" is off.
+     * Same row shape and screener rule as [observeThreadsWithLabel], with a count of one.
+     */
+    @Query(
+        """
+        SELECT m.*, 1 AS messageCount,
+               CASE WHEN m.isRead = 0 THEN 1 ELSE 0 END AS unreadCount,
+               COALESCE(NULLIF(m.fromName, ''), m.fromAddress) AS firstSender,
+               m.fromAddress AS firstSenderAddress
+        FROM messages m JOIN message_labels l ON l.messageId = m.id
+        WHERE l.labelId = :labelId AND (:accountId IS NULL OR m.accountId = :accountId)
+          AND (:labelId IN ('TRASH', 'SPAM') OR NOT EXISTS (
+              SELECT 1 FROM message_labels x WHERE x.messageId = m.id AND x.labelId IN ('TRASH', 'SPAM')
+          ))
+          AND (:screen = 0 OR (:screen = 1) = EXISTS (
+              SELECT 1 FROM messages t
+              WHERE t.threadId = m.threadId AND (
+                  lower(t.fromAddress) IN (SELECT address FROM senders WHERE decision = 'ALLOWED')
+                  OR EXISTS (SELECT 1 FROM message_labels tl WHERE tl.messageId = t.id AND tl.labelId = 'SENT')
+              )
+          ))
+        ORDER BY m.receivedAtMillis DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeMessagesWithLabel(labelId: String, accountId: String? = null, screen: Int = 0, limit: Int = 500): Flow<List<ThreadRow>>
+
+    /**
      * Archived conversations: ones with a message that's filed somewhere other than the inbox, sent, spam or trash
      * (Gmail's archived mail, the IMAP/Outlook Archive folder, your own folders). Same row shape as above.
      */

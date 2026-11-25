@@ -13,6 +13,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.mail.core.data.AfterThreadAction
 import com.example.mail.core.data.AttachmentDownload
+import com.example.mail.core.data.ListDensity
 import com.example.mail.core.data.MailSettings
 import com.example.mail.core.data.NotifyMode
 import com.example.mail.core.data.RemoteImages
@@ -23,6 +24,7 @@ import com.example.mail.core.model.AccountId
 /** Every choice dialog a settings row can open. */
 internal enum class SettingsDialog {
     SWIPE_LEFT, SWIPE_RIGHT, NOTIFY, QUIET_START, QUIET_END, UNDO, DEFAULT_ACCOUNT, THEME, IMAGES, AFTER, KEEP, CHECK, DOWNLOAD,
+    DENSITY,
 }
 
 @Composable
@@ -147,6 +149,13 @@ private fun PreferenceDialogs(dialog: SettingsDialog, state: SettingsUiState, vi
             options = RemoteImages.entries.map { it to stringResource(it.labelRes()) + "\n" + stringResource(it.detailRes()) },
             selected = s.remoteImages,
             onSelect = pick(viewModel::setRemoteImages),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.DENSITY -> ChoiceDialog(
+            title = stringResource(R.string.settings_density),
+            options = ListDensity.entries.map { it to stringResource(it.labelRes()) },
+            selected = s.density,
+            onSelect = pick(viewModel::setDensity),
             onDismiss = onDismiss,
         )
         SettingsDialog.AFTER -> ChoiceDialog(

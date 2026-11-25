@@ -74,6 +74,8 @@ internal object SettingsIndex {
         Entry(R.string.settings_theme, SettingsPage.APPEARANCE, R.string.settings_keywords_theme),
         Entry(R.string.settings_swipe_left, SettingsPage.INBOX, R.string.settings_keywords_swipe),
         Entry(R.string.settings_swipe_right, SettingsPage.INBOX, R.string.settings_keywords_swipe),
+        Entry(R.string.settings_density, SettingsPage.INBOX, R.string.settings_keywords_density),
+        Entry(R.string.settings_grouping, SettingsPage.INBOX, R.string.settings_keywords_grouping),
         Entry(R.string.settings_after_action, SettingsPage.INBOX),
         Entry(R.string.settings_confirm_delete, SettingsPage.INBOX, R.string.settings_keywords_confirm),
         Entry(R.string.settings_notify_for, SettingsPage.NOTIFICATIONS, R.string.settings_keywords_notify),
@@ -136,6 +138,23 @@ private fun AppearancePage(state: SettingsUiState, onDialog: (SettingsDialog) ->
 @Composable
 private fun InboxPage(state: SettingsUiState, viewModel: SettingsViewModel, onDialog: (SettingsDialog) -> Unit) {
     val s = state.settings
+    SettingsGroup(stringResource(R.string.settings_group_list)) {
+        row {
+            SettingRow(
+                title = stringResource(R.string.settings_density),
+                subtitle = stringResource(s.density.labelRes()),
+                onClick = { onDialog(SettingsDialog.DENSITY) },
+            )
+        }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_grouping),
+                subtitle = stringResource(R.string.settings_grouping_detail),
+                checked = s.groupConversations,
+                onChange = viewModel::setGroupConversations,
+            )
+        }
+    }
     SettingsGroup(stringResource(R.string.settings_swipe)) {
         row {
             SettingRow(

@@ -29,6 +29,9 @@ enum class RemoteImages { ASK, ALWAYS }
 /** Where to go after archiving, deleting or snoozing an open conversation. */
 enum class AfterThreadAction { LIST, NEWER, OLDER }
 
+/** How much each inbox row shows. Compact drops the preview line and tightens the spacing. */
+enum class ListDensity { COMFORTABLE, COMPACT }
+
 /** When attachments of new mail are downloaded ahead of time, so they open instantly and offline. */
 enum class AttachmentDownload { ON_TAP, WIFI, ALWAYS }
 
@@ -71,6 +74,9 @@ data class MailSettings(
     val syncWindowDays: Int = 30,
     /** Background check interval in minutes; 0 = only while the app is open (no new-mail notifications). */
     val backgroundSyncMinutes: Int = 15,
+    val density: ListDensity = ListDensity.COMFORTABLE,
+    /** Off: every message is its own row and opens on its own, and actions apply to that message only. */
+    val groupConversations: Boolean = true,
 ) {
     fun notifyModeFor(accountId: String): NotifyMode = accountNotify[accountId] ?: notifyMode
 
@@ -111,6 +117,8 @@ class SettingsRepository @Inject constructor(
     private val attachmentDownloadKey = stringPreferencesKey("attachment_download")
     private val syncWindowKey = intPreferencesKey("sync_window_days")
     private val backgroundSyncKey = intPreferencesKey("background_sync_minutes")
+    private val densityKey = stringPreferencesKey("list_density")
+    private val groupKey = booleanPreferencesKey("group_conversations")
 
     val settings: Flow<MailSettings> = context.settingsStore.data.map { p ->
         val defaults = MailSettings()
@@ -139,6 +147,8 @@ class SettingsRepository @Inject constructor(
             attachmentDownload = p[attachmentDownloadKey].toEnum<AttachmentDownload>() ?: defaults.attachmentDownload,
             syncWindowDays = p[syncWindowKey]?.takeIf { it in MailSettings.SYNC_WINDOW_CHOICES } ?: defaults.syncWindowDays,
             backgroundSyncMinutes = p[backgroundSyncKey]?.takeIf { it in MailSettings.BACKGROUND_SYNC_CHOICES } ?: defaults.backgroundSyncMinutes,
+            density = p[densityKey].toEnum<ListDensity>() ?: defaults.density,
+            groupConversations = p[groupKey] ?: defaults.groupConversations,
         )
     }
 
@@ -233,6 +243,14 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setBackgroundSyncMinutes(minutes: Int) {
         context.settingsStore.edit { it[backgroundSyncKey] = minutes }
+    }
+
+    /** How the message list looks; pass only what changes. */
+    suspend fun setListStyle(density: ListDensity? = null, groupConversations: Boolean? = null) {
+        context.settingsStore.edit {
+            if (density != null) it[densityKey] = density.name
+            if (groupConversations != null) it[groupKey] = groupConversations
+        }
     }
 
     /** Drops everything stored for a removed account. */

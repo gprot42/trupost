@@ -251,4 +251,12 @@
     <string name="ai_testing">Testing…</string>
     <string name="ai_test_ok">Working</string>
     <string name="ai_what_is_sent">When you tap an AI action, the text of that conversation or draft is sent to %1$s and handled under their terms. Attachments and the rest of your mail are never sent, and nothing is sent in the background.</string>
+    <string name="settings_group_list">List</string>
+    <string name="settings_density">Density</string>
+    <string name="settings_density_comfortable">Comfortable, with a preview of each message</string>
+    <string name="settings_density_compact">Compact, sender and subject only</string>
+    <string name="settings_grouping">Group into conversations</string>
+    <string name="settings_grouping_detail">Replies are shown together. Off: every message is its own row, and archive, delete and move apply to that message only.</string>
+    <string name="settings_keywords_density" translatable="false">compact comfortable rows preview spacing</string>
+    <string name="settings_keywords_grouping" translatable="false">threads threading conversation view separate messages</string>
 </resources>

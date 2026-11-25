@@ -87,6 +87,11 @@ class MailRepository @Inject constructor(
     fun observeInbox(accountId: AccountId? = null, label: String = SystemLabels.INBOX, screen: Screen = Screen.ALL): Flow<List<ThreadSummary>> =
         messageDao.observeThreadsWithLabel(label, accountId?.value, screen.code).map { rows -> rows.map { it.toModel() } }
 
+    /** Like [observeInbox], but every message is its own row ("group into conversations" off). */
+    fun observeMessages(accountId: AccountId? = null, label: String = SystemLabels.INBOX, screen: Screen = Screen.ALL): Flow<List<ThreadSummary>> =
+        messageDao.observeMessagesWithLabel(label, accountId?.value, screen.code)
+            .map { rows -> rows.map { it.toModel().let { t -> t.copy(onlyMessage = t.latest.id) } } }
+
     /** Archived conversations: filed anywhere but the inbox, sent, spam or trash. */
     fun observeArchived(accountId: AccountId? = null): Flow<List<ThreadSummary>> =
         messageDao.observeArchived(accountId?.value).map { rows -> rows.map { it.toModel() } }

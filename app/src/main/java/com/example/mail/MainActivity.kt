@@ -170,6 +170,20 @@ class MainActivity : FragmentActivity() {
                         val detailNav = rememberNavController()
                         var twoPane by remember { mutableStateOf(false) }
                         var selected by rememberSaveable { mutableStateOf<String?>(null) }
+                        // In two panes the conversation opens beside the list; otherwise it takes the screen.
+                        // [message] is set for a row that is one message on its own (grouping off).
+                        val openThread: (com.example.mail.core.model.ThreadId, MessageId?) -> Unit = { thread, message ->
+                            val route = threadRoute(thread.value, message?.value)
+                            if (twoPane) {
+                                selected = thread.value
+                                detailNav.navigate(route) {
+                                    popUpTo(Routes.NO_SELECTION)
+                                    launchSingleTop = true
+                                }
+                            } else {
+                                nav.navigate(route)
+                            }
+                        }
                         ListDetailLayout(
                             onTwoPaneChanged = { twoPane = it },
                             detail = {
@@ -177,7 +191,7 @@ class MainActivity : FragmentActivity() {
                                     composable(Routes.NO_SELECTION) { NoConversationSelected() }
                                     composable(
                                         Routes.THREAD,
-                                        arguments = listOf(navArgument(ThreadViewModel.ARG_THREAD_ID) { type = NavType.StringType }),
+                                        arguments = threadArguments,
                                     ) {
                                         ThreadRoute(
                                             onBack = {
@@ -202,17 +216,8 @@ class MainActivity : FragmentActivity() {
                         InboxRoute(
                             selectedThread = selected?.let { com.example.mail.core.model.ThreadId(it) }.takeIf { twoPane },
                             onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
-                            onOpenThread = {
-                                if (twoPane) {
-                                    selected = it.value
-                                    detailNav.navigate("thread/${Uri.encode(it.value)}") {
-                                        popUpTo(Routes.NO_SELECTION)
-                                        launchSingleTop = true
-                                    }
-                                } else {
-                                    nav.navigate("thread/${Uri.encode(it.value)}")
-                                }
-                            },
+                            onOpenThread = { openThread(it, null) },
+                            onOpenMessage = { thread, message -> openThread(thread, message) },
                             onCompose = { accountId -> nav.compose(accountId = accountId?.value) },
                             onOpenDraft = { draftId -> nav.compose(draftId = draftId) },
                             onOpenSettings = { nav.openSettings() },
@@ -227,7 +232,7 @@ class MainActivity : FragmentActivity() {
                     }
                     composable(
                         Routes.THREAD,
-                        arguments = listOf(navArgument(ThreadViewModel.ARG_THREAD_ID) { type = NavType.StringType }),
+                        arguments = threadArguments,
                     ) {
                         ThreadRoute(
                             onBack = { nav.popBackStack() },
@@ -414,7 +419,7 @@ private const val FOREGROUND_SYNC_MS = 2 * 60 * 1000L
 
 private object Routes {
     const val INBOX = "inbox"
-    const val THREAD = "thread/{${ThreadViewModel.ARG_THREAD_ID}}"
+    const val THREAD = "thread/{${ThreadViewModel.ARG_THREAD_ID}}?messageId={${ThreadViewModel.ARG_MESSAGE_ID}}"
     const val COMPOSE = "compose?draftId={draftId}&mode={mode}&messageId={messageId}&accountId={accountId}&to={to}&body={body}"
     const val ADD_ACCOUNT = "accounts/add"
     const val SETTINGS = "settings"
@@ -429,6 +434,14 @@ private object Routes {
     const val IMAP_EDIT = "accounts/imap/edit/{${ImapSetupViewModel.ARG_ACCOUNT_ID}}"
     const val ACCOUNT_SETTINGS = "settings/account/{${AccountSettingsViewModel.ARG_ACCOUNT_ID}}"
 }
+
+private val threadArguments = listOf(
+    navArgument(ThreadViewModel.ARG_THREAD_ID) { type = NavType.StringType },
+    navArgument(ThreadViewModel.ARG_MESSAGE_ID) { type = NavType.StringType; nullable = true; defaultValue = null },
+)
+
+private fun threadRoute(threadId: String, messageId: String?) =
+    "thread/${Uri.encode(threadId)}" + (messageId?.let { "?messageId=${Uri.encode(it)}" } ?: "")
 
 /** Settings from anywhere; never stacks a second copy. */
 private fun NavHostController.openSettings() = navigate(Routes.SETTINGS) { launchSingleTop = true }
