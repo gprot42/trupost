@@ -7,6 +7,7 @@ import com.example.mail.core.database.dao.MessageDao
 import com.example.mail.core.database.entity.toModel
 import com.example.mail.core.model.Account
 import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.MessageDetail
 import com.example.mail.core.model.MessageId
 import com.example.mail.core.model.SystemLabels
@@ -39,6 +40,10 @@ class AccountRepository @Inject constructor(
 
     /** IMAP/SMTP connection settings as stored (JSON, no secrets), for editing them. */
     suspend fun serverConfig(id: AccountId): String? = accountDao.get(id.value)?.serverConfig
+
+    /** Addresses you send from besides the account's own (IMAP, where the server can't tell us). One per line. */
+    suspend fun setAliases(id: AccountId, aliases: List<EmailAddress>) =
+        accountDao.setAliases(id.value, aliases.joinToString("\n") { a -> a.name?.takeIf { it.isNotBlank() }?.let { "$it <${a.address}>" } ?: a.address })
 
     /** The name people see next to your address. Blank goes back to just the address. */
     suspend fun setSenderName(id: AccountId, name: String) = accountDao.setDisplayName(id.value, name.trim().ifBlank { null })

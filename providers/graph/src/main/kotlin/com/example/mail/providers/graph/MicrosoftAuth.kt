@@ -110,6 +110,9 @@ class MicrosoftAuth @Inject constructor(
             "https://graph.microsoft.com/User.Read",
             "https://graph.microsoft.com/Mail.ReadWrite",
             "https://graph.microsoft.com/Mail.Send",
+            // Out-of-office reply. Asked for at sign-in: Microsoft sign-in can't add a permission later without
+            // repeating the whole sign-in, which would be worse than asking once.
+            "https://graph.microsoft.com/MailboxSettings.ReadWrite",
         )
     }
 }

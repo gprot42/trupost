@@ -25,6 +25,13 @@ interface GraphApi {
     @GET("me")
     suspend fun me(@Header("Authorization") auth: String): GraphUser
 
+    /** Out-of-office reply. Needs MailboxSettings.ReadWrite. */
+    @GET("me/mailboxSettings/automaticRepliesSetting")
+    suspend fun autoReplies(@Header("Authorization") auth: String): GraphAutoReplies
+
+    @PATCH("me/mailboxSettings")
+    suspend fun setMailboxSettings(@Header("Authorization") auth: String, @Body body: GraphMailboxSettings)
+
     /** Top-level folders. */
     @GET("me/mailFolders")
     suspend fun folders(@Header("Authorization") auth: String, @Query("\$top") top: Int = 200): FolderPage
@@ -98,6 +105,24 @@ data class GraphUser(val mail: String? = null, val userPrincipalName: String? = 
 
 @Serializable
 data class GraphFolder(val id: String, val displayName: String? = null, val isHidden: Boolean? = null)
+
+@Serializable
+// No default for timeZone: the JSON encoder drops fields equal to their default, and Graph needs it.
+data class GraphDateTime(val dateTime: String, val timeZone: String)
+
+/** status: disabled, alwaysEnabled or scheduled. externalAudience: none, contactsOnly or all. */
+@Serializable
+data class GraphAutoReplies(
+    val status: String,
+    val externalAudience: String? = null,
+    val internalReplyMessage: String? = null,
+    val externalReplyMessage: String? = null,
+    val scheduledStartDateTime: GraphDateTime? = null,
+    val scheduledEndDateTime: GraphDateTime? = null,
+)
+
+@Serializable
+data class GraphMailboxSettings(val automaticRepliesSetting: GraphAutoReplies)
 
 @Serializable
 data class FolderPage(val value: List<GraphFolder> = emptyList())

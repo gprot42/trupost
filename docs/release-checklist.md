@@ -26,6 +26,8 @@ Requirements change; check each linked page for the current rules before you sta
       home page, privacy policy URL (step 6) and authorised domain.
 - [ ] Android OAuth client for the **release** package ID and the **Play App Signing** SHA-1 (from the Play
       Console, not your upload key). See `docs/gmail-setup.md`.
+- [ ] Add `gmail.settings.basic` (a *sensitive*, not restricted, scope) to the consent screen: the app asks for it
+      only when someone sets an out-of-office reply.
 - [ ] Submit for verification: explain why `gmail.modify` is needed (read, archive, label, send; not
       `mail.google.com`, so the app can't permanently delete mail), plus a demo video of sign-in and each use.
 - [ ] **CASA assessment** with a Google-authorised lab. Budget time and money for it. The privacy policy's
@@ -34,6 +36,8 @@ Requirements change; check each linked page for the current rules before you sta
       "unverified app" warning.
 
 ## 4. Microsoft: Outlook / Microsoft 365 access
+- [ ] API permissions: `Mail.ReadWrite`, `Mail.Send`, `MailboxSettings.ReadWrite`, `User.Read`, `offline_access`
+      (delegated). `MailboxSettings.ReadWrite` is for the out-of-office reply.
 - [ ] Azure app registration with the **release** redirect URI `<package-id>://oauth2redirect`
       (see `docs/microsoft-setup.md`); put its client ID in `local.properties` as `microsoft.clientId`.
 - [ ] **Publisher verification**: link the registration to a verified Microsoft Cloud Partner Program

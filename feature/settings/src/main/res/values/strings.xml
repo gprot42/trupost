@@ -143,4 +143,33 @@
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_licences_detail">The libraries this app is built with</string>
     <string name="settings_about_detail">No ads, no analytics, no account with us. Your mail goes only between this phone and your email provider.</string>
+
+    <!-- Aliases -->
+    <string name="account_aliases">Send from other addresses</string>
+    <string name="account_aliases_gmail">From Gmail\'s "Send mail as" settings. Add or remove them on the Gmail website.</string>
+    <string name="account_aliases_gmail_none">None yet. Add one in Gmail\'s "Send mail as" settings on the Gmail website and it shows up here.</string>
+    <string name="account_alias_add">Add an address</string>
+    <string name="account_alias_add_detail">Your provider has to accept mail sent from it, or it may bounce or show your main address</string>
+    <string name="account_alias_address">Email address</string>
+    <string name="account_alias_name">Your name for it (optional)</string>
+    <string name="account_alias_save">Add</string>
+
+    <!-- Out of office -->
+    <string name="autoreply_row">Out-of-office reply</string>
+    <string name="autoreply_row_detail">An automatic answer while you\'re away, sent by your provider</string>
+    <string name="autoreply_title">Out of office</string>
+    <string name="autoreply_subtitle">Your provider sends it, so it works while your phone is off.</string>
+    <string name="autoreply_toggle">Send an automatic reply</string>
+    <string name="autoreply_subject">Subject</string>
+    <string name="autoreply_message">Message</string>
+    <string name="autoreply_until">Until</string>
+    <string name="autoreply_until_off">Until I turn it off</string>
+    <string name="autoreply_clear">Clear</string>
+    <string name="autoreply_save">Save</string>
+    <string name="autoreply_saving">Saving…</string>
+    <string name="autoreply_saved_on">Saved. People who write to you get this reply.</string>
+    <string name="autoreply_saved_off">Saved. Automatic replies are off.</string>
+    <string name="autoreply_not_supported">IMAP accounts don\'t let apps set this. Turn it on on your provider\'s website.</string>
+    <string name="autoreply_sign_in_again">This account needs you to sign in again to allow it. Remove and add it again, or use the "Sign in" notice in the inbox.</string>
+    <string name="autoreply_failed">Couldn\'t reach your provider. Check your connection and try again.</string>
 </resources>

@@ -3,6 +3,7 @@ package com.example.mail.providers.gmail
 import android.content.Context
 import android.content.Intent
 import com.example.mail.core.model.Account
+import com.example.mail.core.sync.MorePermissionNeededException
 import com.example.mail.core.sync.ReauthRequiredException
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
@@ -35,19 +36,25 @@ class GmailAuthorizer @Inject constructor(
     private val client = Identity.getAuthorizationClient(context)
 
     /** Interactive or silent. If [AuthorizationResult.hasResolution] the caller must launch the PendingIntent. */
-    suspend fun authorize(email: String? = null): AuthorizationResult = client.authorize(request(email)).await()
+    suspend fun authorize(email: String? = null, scopes: List<Scope> = SCOPES): AuthorizationResult =
+        client.authorize(request(email, scopes)).await()
+
+    /**
+     * A token that also carries [extra] scopes (asked for only when a feature needs them). Throws
+     * [MorePermissionNeededException] with the consent screen to launch if the user hasn't granted them yet.
+     */
+    suspend fun accessTokenWith(account: Account, extra: List<Scope>): String {
+        val result = authorizeQuietly(account, SCOPES + extra)
+        val pending = result.pendingIntent
+        if (result.hasResolution() && pending != null) throw MorePermissionNeededException(pending.intentSender)
+        return result.accessToken ?: throw ReauthRequiredException(account.id)
+    }
 
     fun resultFromIntent(data: Intent?): AuthorizationResult = client.getAuthorizationResultFromIntent(data)
 
     /** Background-safe: throws [ReauthRequiredException] instead of showing UI. */
     suspend fun accessToken(account: Account): String {
-        val result = try {
-            authorize(account.email)
-        } catch (e: ApiException) {
-            // Transient failures must not force the user to sign in again.
-            if (e.statusCode in TRANSIENT_CODES) throw IOException("Play services unavailable: ${e.statusCode}", e)
-            throw ReauthRequiredException(account.id, e)
-        }
+        val result = authorizeQuietly(account, SCOPES)
         if (result.hasResolution()) throw ReauthRequiredException(account.id)
         return result.accessToken ?: throw ReauthRequiredException(account.id)
     }
@@ -76,8 +83,16 @@ class GmailAuthorizer @Inject constructor(
         }.getOrDefault(false)
     }
 
-    private fun request(email: String?): AuthorizationRequest = AuthorizationRequest.builder()
-        .setRequestedScopes(SCOPES)
+    /** Asks without showing anything. Transient Play services failures must not force the user to sign in again. */
+    private suspend fun authorizeQuietly(account: Account, scopes: List<Scope>): AuthorizationResult = try {
+        authorize(account.email, scopes)
+    } catch (e: ApiException) {
+        if (e.statusCode in TRANSIENT_CODES) throw IOException("Play services unavailable: ${e.statusCode}", e)
+        throw ReauthRequiredException(account.id, e)
+    }
+
+    private fun request(email: String?, scopes: List<Scope>): AuthorizationRequest = AuthorizationRequest.builder()
+        .setRequestedScopes(scopes)
         .apply { if (email != null) setAccount(android.accounts.Account(email, "com.google")) }
         .build()
 
@@ -89,6 +104,9 @@ class GmailAuthorizer @Inject constructor(
          */
         const val SCOPE_MODIFY = "https://www.googleapis.com/auth/gmail.modify"
         val SCOPES = listOf(Scope(SCOPE_MODIFY))
+
+        /** Changing settings such as the out-of-office reply. Asked for only when you first change it. */
+        val SCOPE_SETTINGS = Scope("https://www.googleapis.com/auth/gmail.settings.basic")
         private const val REVOKE_URL = "https://oauth2.googleapis.com/revoke"
         private const val TIMEOUT_MS = 10_000
         private val TRANSIENT_CODES = setOf(

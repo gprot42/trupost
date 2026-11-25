@@ -93,6 +93,10 @@ class DraftRepository @Inject constructor(
         val from = EmailAddress(original.fromAddress, original.fromName)
         val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(original.receivedAtMillis))
         val signature = signatureBlock(account.signature)
+        val aliases = account.toModel().aliases
+        // Mail sent to one of your aliases is answered from that alias, as Gmail does.
+        val receivedAs = (EmailAddress.parseList(original.toLine) + EmailAddress.parseList(original.ccLine))
+            .firstNotNullOfOrNull { to -> aliases.firstOrNull { it.address.equals(to.address, ignoreCase = true) } }
 
         val draft = when (mode) {
             ReplyMode.FORWARD -> DraftEntity(
@@ -101,6 +105,7 @@ class DraftRepository @Inject constructor(
                 subject = ReplyBuilder.forwardSubject(original.subject),
                 body = signature + ReplyBuilder.forwardBlock(originalText, from, date, original.subject, original.toLine),
                 updatedAtMillis = System.currentTimeMillis(),
+                fromAlias = receivedAs?.format(),
             )
             else -> {
                 val recipients = ReplyBuilder.recipients(
@@ -110,7 +115,7 @@ class DraftRepository @Inject constructor(
                         to = EmailAddress.parseList(original.toLine),
                         cc = EmailAddress.parseList(original.ccLine),
                     ),
-                    myAddresses = setOf(account.email.lowercase()),
+                    myAddresses = setOf(account.email.lowercase()) + aliases.map { it.address.lowercase() },
                     replyAll = mode == ReplyMode.REPLY_ALL,
                 )
                 DraftEntity(
@@ -124,6 +129,7 @@ class DraftRepository @Inject constructor(
                     referencesHeader = ReplyBuilder.references(original.referencesHeader, original.messageIdHeader).joinToString(" ").ifEmpty { null },
                     threadRemoteId = original.threadId.removePrefix("${original.accountId}|"),
                     updatedAtMillis = System.currentTimeMillis(),
+                    fromAlias = receivedAs?.format(),
                 )
             }
         }
@@ -139,12 +145,23 @@ class DraftRepository @Inject constructor(
         return checkNotNull(get(draft.id))
     }
 
-    suspend fun save(id: String, accountId: AccountId, to: String, cc: String, bcc: String, subject: String, body: String) {
+    /** What's in a draft as you write it. */
+    data class Fields(
+        val to: String = "",
+        val cc: String = "",
+        val bcc: String = "",
+        val subject: String = "",
+        val body: String = "",
+        val fromAlias: EmailAddress? = null,
+    )
+
+    suspend fun save(id: String, accountId: AccountId, fields: Fields) {
         val existing = draftDao.get(id)?.draft ?: return
         if (existing.status != DraftEntity.STATUS_DRAFT && existing.status != DraftEntity.STATUS_FAILED) return
         draftDao.upsert(
             existing.copy(
-                accountId = accountId.value, toLine = to, ccLine = cc, bccLine = bcc, subject = subject, body = body,
+                accountId = accountId.value, toLine = fields.to, ccLine = fields.cc, bccLine = fields.bcc,
+                subject = fields.subject, body = fields.body, fromAlias = fields.fromAlias?.format(),
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
@@ -261,7 +278,9 @@ class SendWorker @AssistedInject constructor(
 
         val d = row.draft
         val message = OutgoingMessage(
-            from = EmailAddress(account.email, account.displayName),
+            // An alias without its own name goes out under the account's name.
+            from = d.fromAlias?.let(EmailAddress::parseOne)?.let { it.copy(name = it.name ?: account.displayName) }
+                ?: EmailAddress(account.email, account.displayName),
             to = EmailAddress.parseList(d.toLine),
             cc = EmailAddress.parseList(d.ccLine),
             bcc = EmailAddress.parseList(d.bccLine),

@@ -34,8 +34,10 @@ removing it also withdraws the app's access at Google. Mail on your provider's s
 The app only connects to other parties for the following, and only when needed:
 
 1. **Your email provider**, to fetch, send and organise your mail, using the access you grant when you
-   sign in. Gmail: `gmail.modify` (read, organise, send; it cannot permanently delete mail).
-   Microsoft: `Mail.ReadWrite`, `Mail.Send`, `offline_access`, plus basic profile to show your address.
+   sign in. Gmail: `gmail.modify` (read, organise, send; it cannot permanently delete mail), and
+   `gmail.settings.basic` only if you set an out-of-office reply (asked for at that moment).
+   Microsoft: `Mail.ReadWrite`, `Mail.Send`, `MailboxSettings.ReadWrite` (for the out-of-office reply),
+   `offline_access`, plus basic profile to show your address.
    IMAP/SMTP accounts: the server you enter. What your provider does with your mail is covered by its own
    privacy policy.
 2. **Google sign-in** (Google Play services) and **Microsoft sign-in**, when you add an account.

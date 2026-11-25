@@ -49,6 +49,8 @@ data class ComposeUiState(
     val mode: ComposeMode = ComposeMode.NEW,
     val accounts: List<Account> = emptyList(),
     val from: AccountId? = null,
+    /** Sending from one of [from]'s aliases instead of its own address. */
+    val fromAlias: EmailAddress? = null,
     val to: String = "",
     val cc: String = "",
     val bcc: String = "",
@@ -131,6 +133,7 @@ class ComposeViewModel @Inject constructor(
                 mode = if (draftId != null && mode == ComposeMode.DRAFT && draft.isReply) ComposeMode.REPLY else mode,
                 accounts = all,
                 from = draft.accountId,
+                fromAlias = draft.fromAlias,
                 to = draft.to,
                 cc = draft.cc,
                 bcc = draft.bcc,
@@ -194,7 +197,7 @@ class ComposeViewModel @Inject constructor(
     }
     fun onSubject(v: String) = edit { copy(subject = v) }
     fun onBody(v: String) = edit { copy(body = v) }
-    fun onFrom(id: AccountId) = edit { copy(from = id) }
+    fun onFrom(id: AccountId, alias: EmailAddress? = null) = edit { copy(from = id, fromAlias = alias) }
     fun showCcBcc() = _state.update { it.copy(showCcBcc = true) }
     fun dismissError() = _state.update { it.copy(error = null) }
 
@@ -277,7 +280,7 @@ class ComposeViewModel @Inject constructor(
         val id = draftId ?: return
         val s = _state.value
         val from = s.from ?: return
-        drafts.save(id, from, s.to, s.cc, s.bcc, s.subject, s.body)
+        drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, s.body, s.fromAlias))
     }
 
     private suspend fun refreshAttachments() {

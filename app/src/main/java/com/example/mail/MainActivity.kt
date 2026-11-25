@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import com.example.mail.core.data.ThemeMode
 import com.example.mail.feature.settings.AccountSettingsRoute
 import com.example.mail.feature.settings.LicencesRoute
+import com.example.mail.feature.settings.AutoReplyRoute
 import com.example.mail.feature.settings.AccountSettingsViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -314,7 +315,14 @@ class MainActivity : FragmentActivity() {
                             onBack = { nav.popBackStack() },
                             onEditServer = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
                             onSignInAgain = { nav.navigate(Routes.ADD_ACCOUNT) },
+                            onAutoReply = { nav.navigate("settings/account/${Uri.encode(it.value)}/autoreply") },
                         )
+                    }
+                    composable(
+                        Routes.AUTO_REPLY,
+                        arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
+                    ) {
+                        AutoReplyRoute(onBack = { nav.popBackStack() })
                     }
                     composable(
                         Routes.IMAP_EDIT,
@@ -417,6 +425,7 @@ private object Routes {
     const val SUBSCRIPTIONS = "subscriptions"
     const val IMAP_SETUP = "accounts/imap/{${ImapSetupViewModel.ARG_PRESET}}"
     const val LICENCES = "settings/licences"
+    const val AUTO_REPLY = "settings/account/{${AccountSettingsViewModel.ARG_ACCOUNT_ID}}/autoreply"
     const val IMAP_EDIT = "accounts/imap/edit/{${ImapSetupViewModel.ARG_ACCOUNT_ID}}"
     const val ACCOUNT_SETTINGS = "settings/account/{${AccountSettingsViewModel.ARG_ACCOUNT_ID}}"
 }

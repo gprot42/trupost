@@ -10,6 +10,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.core.sync)
     implementation(projects.core.security)
     implementation(projects.core.common)
     implementation(projects.core.designsystem)

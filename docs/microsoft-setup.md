@@ -6,7 +6,7 @@ Sign-in uses AppAuth with the authorization code flow and PKCE in a browser tab.
 1. Go to <https://entra.microsoft.com> → **App registrations → New registration**.
 2. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
 3. Redirect URI: platform **Public client/native (mobile & desktop)**, value `com.example.mail.debug://oauth2redirect`. For release builds, add `com.example.mail://oauth2redirect`.
-4. Under **API permissions**, add the Microsoft Graph delegated permissions `User.Read`, `Mail.ReadWrite`, `Mail.Send` and `offline_access`.
+4. Under **API permissions**, add the Microsoft Graph delegated permissions `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `MailboxSettings.ReadWrite` (out-of-office reply) and `offline_access`.
 
 ## 2. Give the build your client ID
 Add the Application (client) ID to `local.properties`. That file isn't committed:

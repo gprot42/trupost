@@ -19,6 +19,7 @@ import com.example.mail.core.model.OutgoingMessage
 import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.AutoReply
 import com.example.mail.core.sync.RemoteFolder
 import com.example.mail.core.sync.PendingOp
 import com.example.mail.core.sync.PermanentFailureException
@@ -87,6 +88,58 @@ class GraphEngine @Inject constructor(
         syncFolder(account, bearer, folder, labelId, window, folderIds)
         Unit
     }
+
+    override suspend fun autoReply(account: Account): AutoReply = withAuth(account) { bearer ->
+        val r = needsNewConsent(account) { api.autoReplies(bearer) }
+        val ends = r.scheduledEndDateTime?.let(::parseUtc)
+        AutoReply(
+            enabled = r.status == "alwaysEnabled" || (r.status == "scheduled" && (ends == null || ends > System.currentTimeMillis())),
+            subject = "",
+            message = r.externalReplyMessage?.let(::htmlToText) ?: r.internalReplyMessage?.let(::htmlToText).orEmpty(),
+            endsAtMillis = if (r.status == "scheduled") ends else null,
+        )
+    }
+
+    override suspend fun setAutoReply(account: Account, reply: AutoReply) = withAuth(account) { bearer ->
+        // Outlook stores HTML; keep line breaks.
+        val html = reply.message.split("\n").joinToString("<br>", transform = ::escapeHtml)
+        val now = java.time.Instant.now()
+        val ends = reply.endsAtMillis
+        val setting = when {
+            !reply.enabled -> GraphAutoReplies(status = "disabled")
+            ends != null -> GraphAutoReplies(
+                status = "scheduled", externalAudience = "all", internalReplyMessage = html, externalReplyMessage = html,
+                scheduledStartDateTime = GraphDateTime(utc(now.toEpochMilli()), "UTC"),
+                scheduledEndDateTime = GraphDateTime(utc(ends), "UTC"),
+            )
+            else -> GraphAutoReplies(status = "alwaysEnabled", externalAudience = "all", internalReplyMessage = html, externalReplyMessage = html)
+        }
+        needsNewConsent(account) { api.setMailboxSettings(bearer, GraphMailboxSettings(setting)) }
+    }
+
+    /** Accounts added before this permission existed get 403: they need to sign in again once. */
+    private suspend fun <T> needsNewConsent(account: Account, call: suspend () -> T): T = try {
+        call()
+    } catch (e: HttpException) {
+        if (e.code() == 403) throw ReauthRequiredException(account.id, e)
+        throw e
+    }
+
+    private fun utc(millis: Long) = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME
+        .format(java.time.LocalDateTime.ofEpochSecond(millis / 1000, 0, java.time.ZoneOffset.UTC))
+
+    private fun parseUtc(t: GraphDateTime): Long? = runCatching {
+        java.time.LocalDateTime.parse(t.dateTime.substringBefore('.')).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+    }.getOrNull()
+
+    /** Outlook keeps the reply as HTML; we edit it as plain text with line breaks. */
+    private fun htmlToText(html: String) = html
+        .replace(Regex("(?i)<br\\s*/?>|</p>|</div>"), "\n")
+        .replace(Regex("<[^>]*>"), "")
+        .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+        .lines().joinToString("\n") { it.trimEnd() }.trim()
+
+    private fun escapeHtml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     /** Where a label change moves a message, if anywhere. Leaving the inbox with nowhere else named means Archive. */
     private fun moveTarget(op: PendingOp.Modify): String? {

@@ -50,6 +50,7 @@ import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.model.Account
 import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.Provider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -92,6 +93,14 @@ class AccountSettingsViewModel @Inject constructor(
     fun setNotifyMode(mode: NotifyMode?) = viewModelScope.launch { settingsRepo.setAccountNotifyMode(accountId, mode) }
     fun soundSettings(account: Account): Intent = notifier.channelSettingsIntent(account)
 
+    fun addAlias(account: Account, alias: EmailAddress) = viewModelScope.launch {
+        accounts.setAliases(accountId, (account.aliases.filterNot { it.address.equals(alias.address, true) } + alias))
+    }
+
+    fun removeAlias(account: Account, alias: EmailAddress) = viewModelScope.launch {
+        accounts.setAliases(accountId, account.aliases - alias)
+    }
+
     fun remove() {
         if (removing.value) return
         removing.value = true
@@ -112,11 +121,11 @@ fun AccountSettingsRoute(
     onBack: () -> Unit,
     onEditServer: (AccountId) -> Unit,
     onSignInAgain: () -> Unit,
+    onAutoReply: (AccountId) -> Unit = {},
     viewModel: AccountSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var notifyDialog by remember { mutableStateOf(false) }
-    var removeDialog by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<AccountDialog?>(null) }
     val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.removed.collect { onBack() } }
@@ -150,17 +159,15 @@ fun AccountSettingsRoute(
 
             IdentityFields(account, viewModel)
 
-            Section(stringResource(R.string.account_notifications))
-            ListRow(
-                title = stringResource(R.string.settings_notify_for),
-                subtitle = state.ownNotifyMode?.let { stringResource(it.labelRes()) }
+            AliasSection(account, onAdd = { dialog = AccountDialog.ALIAS }, onRemove = { viewModel.removeAlias(account, it) })
+
+            NotificationSection(
+                account = account,
+                notifyLabel = state.ownNotifyMode?.let { stringResource(it.labelRes()) }
                     ?: stringResource(R.string.account_notify_same, stringResource(state.settings.notifyMode.labelRes())),
-                onClick = { notifyDialog = true },
-            )
-            ListRow(
-                title = stringResource(R.string.account_sound),
-                subtitle = stringResource(R.string.account_sound_detail),
-                onClick = { runCatching { context.startActivity(viewModel.soundSettings(account)) } },
+                onNotify = { dialog = AccountDialog.NOTIFY },
+                onAutoReply = { onAutoReply(account.id) },
+                onSound = { runCatching { context.startActivity(viewModel.soundSettings(account)) } },
             )
 
             if (account.provider == Provider.IMAP) {
@@ -178,22 +185,11 @@ fun AccountSettingsRoute(
                 subtitle = stringResource(R.string.account_remove_detail),
                 leading = { Icon(MailIcons.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                 enabled = !state.removing,
-                onClick = { removeDialog = true },
+                onClick = { dialog = AccountDialog.REMOVE },
             )
         }
 
-        if (notifyDialog) {
-            val allAccounts = stringResource(state.settings.notifyMode.labelRes())
-            val same = stringResource(R.string.account_notify_same, allAccounts)
-            ChoiceDialog(
-                title = stringResource(R.string.settings_notify_for),
-                options = listOf<Pair<NotifyMode?, String>>(null to same) + NotifyMode.entries.map { it to stringResource(it.labelRes()) },
-                selected = state.ownNotifyMode,
-                onSelect = { viewModel.setNotifyMode(it); notifyDialog = false },
-                onDismiss = { notifyDialog = false },
-            )
-        }
-        if (removeDialog) RemoveDialog(account, onConfirm = { removeDialog = false; viewModel.remove() }, onDismiss = { removeDialog = false })
+        AccountDialogs(dialog, state, account, viewModel, onDone = { dialog = null })
     }
 }
 
@@ -241,4 +237,123 @@ private fun RemoveDialog(account: Account, onConfirm: () -> Unit, onDismiss: () 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_cancel)) } },
     )
+}
+
+/**
+ * Other addresses this account sends from. Gmail's come from its "Send mail as" settings (verified there); for IMAP
+ * you add them here, and your provider must accept them. Outlook needs "Send as" rights set by an administrator,
+ * which apps can't see, so it isn't offered.
+ */
+@Composable
+private fun AliasSection(account: Account, onAdd: () -> Unit, onRemove: (EmailAddress) -> Unit) {
+    if (account.provider != Provider.IMAP && account.provider != Provider.GMAIL) return
+    val editable = account.provider == Provider.IMAP
+    Section(stringResource(R.string.account_aliases))
+    if (account.aliases.isEmpty() && !editable) {
+        Text(
+            stringResource(R.string.account_aliases_gmail_none),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs),
+        )
+    }
+    account.aliases.forEach { alias ->
+        ListRow(
+            title = alias.address,
+            subtitle = alias.name,
+            trailing = if (editable) {
+                { TextButton(onClick = { onRemove(alias) }) { Text(stringResource(R.string.settings_remove)) } }
+            } else {
+                null
+            },
+        )
+    }
+    if (editable) {
+        ListRow(
+            title = stringResource(R.string.account_alias_add),
+            subtitle = stringResource(R.string.account_alias_add_detail),
+            leading = { Icon(MailIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            onClick = onAdd,
+        )
+    } else if (account.aliases.isNotEmpty()) {
+        Text(
+            stringResource(R.string.account_aliases_gmail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs),
+        )
+    }
+}
+
+@Composable
+private fun AddAliasDialog(onAdd: (EmailAddress) -> Unit, onDismiss: () -> Unit) {
+    var address by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    val valid = Regex("""[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+""").matches(address.trim())
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.account_alias_add)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = address, onValueChange = { address = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.account_alias_address)) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
+                )
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.account_alias_name)) },
+                    modifier = Modifier.padding(top = Space.s),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { onAdd(EmailAddress(address.trim(), name.trim().takeIf { it.isNotEmpty() })) }) {
+                Text(stringResource(R.string.account_alias_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_cancel)) } },
+    )
+}
+
+/** Notifications for this account, its out-of-office reply (Gmail, Outlook) and Android's sound settings. */
+@Composable
+private fun NotificationSection(
+    account: Account,
+    notifyLabel: String,
+    onNotify: () -> Unit,
+    onAutoReply: () -> Unit,
+    onSound: () -> Unit,
+) {
+    Section(stringResource(R.string.account_notifications))
+    ListRow(title = stringResource(R.string.settings_notify_for), subtitle = notifyLabel, onClick = onNotify)
+    if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.DEMO)) {
+        ListRow(title = stringResource(R.string.autoreply_row), subtitle = stringResource(R.string.autoreply_row_detail), onClick = onAutoReply)
+    }
+    ListRow(title = stringResource(R.string.account_sound), subtitle = stringResource(R.string.account_sound_detail), onClick = onSound)
+}
+
+/** This account's notifications: its own choice, or "Same as all accounts". */
+@Composable
+private fun NotifyModeDialog(state: AccountSettingsState, onSelect: (NotifyMode?) -> Unit, onDismiss: () -> Unit) {
+    val same = stringResource(R.string.account_notify_same, stringResource(state.settings.notifyMode.labelRes()))
+    ChoiceDialog(
+        title = stringResource(R.string.settings_notify_for),
+        options = listOf<Pair<NotifyMode?, String>>(null to same) + NotifyMode.entries.map { it to stringResource(it.labelRes()) },
+        selected = state.ownNotifyMode,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+    )
+}
+
+private enum class AccountDialog { NOTIFY, ALIAS, REMOVE }
+
+@Composable
+private fun AccountDialogs(dialog: AccountDialog?, state: AccountSettingsState, account: Account, viewModel: AccountSettingsViewModel, onDone: () -> Unit) {
+    when (dialog) {
+        null -> Unit
+        AccountDialog.NOTIFY -> NotifyModeDialog(state, onSelect = { viewModel.setNotifyMode(it); onDone() }, onDismiss = onDone)
+        AccountDialog.ALIAS -> AddAliasDialog(onAdd = { viewModel.addAlias(account, it); onDone() }, onDismiss = onDone)
+        AccountDialog.REMOVE -> RemoveDialog(account, onConfirm = { onDone(); viewModel.remove() }, onDismiss = onDone)
+    }
 }

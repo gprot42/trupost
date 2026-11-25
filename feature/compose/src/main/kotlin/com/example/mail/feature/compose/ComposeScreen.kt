@@ -83,6 +83,7 @@ import com.example.mail.core.designsystem.icon.MailIcons
 import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.model.AccountId
+import com.example.mail.core.model.EmailAddress
 import com.example.mail.core.model.DraftAttachment
 
 @Composable
@@ -134,7 +135,7 @@ data class ComposeActions(
     val onPickSuggestion: (Contact) -> Unit = {},
     val onSubject: (String) -> Unit = {},
     val onBody: (String) -> Unit = {},
-    val onFrom: (AccountId) -> Unit = {},
+    val onFrom: (AccountId, EmailAddress?) -> Unit = { _, _ -> },
     val onShowCcBcc: () -> Unit = {},
     val onRemoveAttachment: (DraftAttachment) -> Unit = {},
     val onDiscard: () -> Unit = {},
@@ -216,7 +217,7 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
                     onAction = actions.onDismissError,
                 )
             }
-            if (state.accounts.size > 1) {
+            if (state.accounts.size > 1 || state.accounts.any { it.aliases.isNotEmpty() }) {
                 FromRow(state, actions.onFrom)
                 ListDivider()
             }
@@ -400,9 +401,9 @@ private fun Suggestions(state: ComposeUiState, field: RecipientField, onPick: (C
 }
 
 @Composable
-private fun FromRow(state: ComposeUiState, onFrom: (AccountId) -> Unit) {
+private fun FromRow(state: ComposeUiState, onFrom: (AccountId, EmailAddress?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val current = state.accounts.firstOrNull { it.id == state.from }
+    val current = state.fromAlias?.address ?: state.accounts.firstOrNull { it.id == state.from }?.email
     Row(Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(R.string.compose_from),
@@ -411,16 +412,18 @@ private fun FromRow(state: ComposeUiState, onFrom: (AccountId) -> Unit) {
             modifier = Modifier.width(64.dp),
         )
         Box(Modifier.weight(1f)) {
-            TextButton(onClick = { open = true }) { Text(current?.email.orEmpty(), style = MaterialTheme.typography.bodyLarge) }
+            TextButton(onClick = { open = true }) { Text(current.orEmpty(), style = MaterialTheme.typography.bodyLarge) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                // Each account, then the other addresses it can send from.
                 state.accounts.forEach { account ->
-                    DropdownMenuItem(
-                        text = { Text(account.email) },
-                        onClick = {
-                            onFrom(account.id)
-                            open = false
-                        },
-                    )
+                    DropdownMenuItem(text = { Text(account.email) }, onClick = { onFrom(account.id, null); open = false })
+                    account.aliases.forEach { alias ->
+                        DropdownMenuItem(
+                            text = { Text(alias.name?.let { "$it <${alias.address}>" } ?: alias.address) },
+                            onClick = { onFrom(account.id, alias); open = false },
+                            modifier = Modifier.padding(start = Space.m),
+                        )
+                    }
                 }
             }
         }

@@ -72,10 +72,25 @@ interface MailEngine {
     /** Addresses this account may send from besides its own (Gmail's verified "Send mail as"). */
     suspend fun sendAsAliases(account: Account): List<com.example.mail.core.model.EmailAddress>? = null
 
+    /** The out-of-office reply, or null if the provider has none that apps can reach (IMAP). */
+    suspend fun autoReply(account: Account): AutoReply? = null
+
+    /** May throw [MorePermissionNeededException] the first time (Gmail asks for one more permission). */
+    suspend fun setAutoReply(account: Account, reply: AutoReply): Unit = throw UnsupportedOperationException("no out-of-office for this provider")
+
     companion object {
         val DEFAULT_WINDOW: Duration = Duration.ofDays(30)
     }
 }
+
+/** An out-of-office reply. [subject] is ignored by Outlook, which replies with the original subject. */
+data class AutoReply(val enabled: Boolean, val subject: String, val message: String, val endsAtMillis: Long?)
+
+/**
+ * The provider wants the user to grant more access first. [resolution] is what the screen launches to ask
+ * (on Android, Gmail's IntentSender); after they agree, the same call succeeds.
+ */
+class MorePermissionNeededException(val resolution: Any) : Exception("more permission needed")
 
 /** A folder or label as the server lists it. */
 data class RemoteFolder(val labelId: String, val name: String, val isLabel: Boolean)

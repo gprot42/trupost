@@ -41,8 +41,10 @@ class IncomingMail @Inject constructor(
         val body = listOf(request.body.trim(), draft.body).filter { it.isNotEmpty() }.joinToString("\n")
         drafts.save(
             draft.id, draft.accountId,
-            to = request.to.joinToString(", "), cc = request.cc.joinToString(", "), bcc = request.bcc.joinToString(", "),
-            subject = request.subject, body = body,
+            DraftRepository.Fields(
+                to = request.to.joinToString(", "), cc = request.cc.joinToString(", "), bcc = request.bcc.joinToString(", "),
+                subject = request.subject, body = body,
+            ),
         )
         var skipped = 0
         for (uri in request.files) {

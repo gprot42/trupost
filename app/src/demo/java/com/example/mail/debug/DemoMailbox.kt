@@ -184,6 +184,15 @@ class DemoEngine @Inject constructor(private val messageDao: MessageDao) : MailE
         "Sample attachment: ${attachment.filename}\n\nThis file comes from the debug demo mailbox.\n".toByteArray()
     override suspend fun apply(account: Account, op: PendingOp) = Unit
 
+    /** Kept in memory, so the out-of-office screen can be tried without a Gmail or Outlook account. */
+    private var demoReply = com.example.mail.core.sync.AutoReply(enabled = false, subject = "", message = "", endsAtMillis = null)
+
+    override suspend fun autoReply(account: Account) = demoReply
+
+    override suspend fun setAutoReply(account: Account, reply: com.example.mail.core.sync.AutoReply) {
+        demoReply = reply
+    }
+
     override suspend fun listFolders(account: Account) = listOf(
         com.example.mail.core.sync.RemoteFolder("folder:Receipts", "Receipts", isLabel = false),
         com.example.mail.core.sync.RemoteFolder("folder:Travel", "Travel", isLabel = false),

@@ -15,6 +15,7 @@ import com.example.mail.core.model.MessageId
 import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.AutoReply
 import com.example.mail.core.sync.RemoteFolder
 import com.example.mail.core.mime.MimeBuilder
 import com.example.mail.core.model.OutgoingMessage
@@ -123,6 +124,39 @@ class GmailEngine @Inject constructor(
             .filter { it.isPrimary != true && it.verificationStatus.let { s -> s == null || s == "accepted" } }
             .filter { !it.sendAsEmail.equals(account.email, ignoreCase = true) }
             .map { EmailAddress(it.sendAsEmail, it.displayName?.takeIf { n -> n.isNotBlank() }) }
+    }
+
+    override suspend fun autoReply(account: Account): AutoReply = withAuth(account) { auth ->
+        val v = api.vacation(auth)
+        val ends = v.endTime?.toLongOrNull()
+        AutoReply(
+            // Gmail keeps "enabled" after the end date; it simply stops replying. Show it as off then.
+            enabled = v.enableAutoReply && (ends == null || ends > System.currentTimeMillis()),
+            subject = v.responseSubject.orEmpty(),
+            message = v.responseBodyPlainText.orEmpty(),
+            endsAtMillis = ends,
+        )
+    }
+
+    override suspend fun setAutoReply(account: Account, reply: AutoReply) {
+        val token = authorizer.accessTokenWith(account, listOf(GmailAuthorizer.SCOPE_SETTINGS))
+        try {
+            api.setVacation(
+                "Bearer $token",
+                GmailVacation(
+                    enableAutoReply = reply.enabled,
+                    responseSubject = reply.subject.ifBlank { null },
+                    responseBodyPlainText = reply.message,
+                    restrictToContacts = false,
+                    restrictToDomain = false,
+                    startTime = if (reply.enabled) System.currentTimeMillis().toString() else null,
+                    endTime = reply.endsAtMillis?.toString(),
+                ),
+            )
+        } catch (e: HttpException) {
+            if (e.code() == 401) throw ReauthRequiredException(account.id, e)
+            throw e
+        }
     }
 
     private fun isGmailLabel(label: String) = label != SystemLabels.ARCHIVE && !label.startsWith(SystemLabels.FOLDER_PREFIX)

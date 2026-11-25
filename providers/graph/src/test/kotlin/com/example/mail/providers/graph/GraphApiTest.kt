@@ -95,4 +95,25 @@ class GraphApiTest {
         assertEquals(listOf("Receipts", "Hidden"), page.value.map { it.displayName })
         assertEquals(true, page.value[1].isHidden)
     }
+
+    @Test
+    fun `out-of-office read and scheduled update`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"status":"alwaysEnabled","externalReplyMessage":"<p>Away</p>"}"""))
+        server.enqueue(MockResponse().setResponseCode(200))
+        assertEquals("alwaysEnabled", api.autoReplies("Bearer t").status)
+        assertEquals("/v1.0/me/mailboxSettings/automaticRepliesSetting", server.takeRequest().path)
+
+        api.setMailboxSettings(
+            "Bearer t",
+            GraphMailboxSettings(
+                GraphAutoReplies(status = "scheduled", scheduledEndDateTime = GraphDateTime("2026-12-01T23:59:59", "UTC")),
+            ),
+        )
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals(
+            """{"automaticRepliesSetting":{"status":"scheduled","scheduledEndDateTime":{"dateTime":"2026-12-01T23:59:59","timeZone":"UTC"}}}""",
+            patch.body.readUtf8(),
+        )
+    }
 }
