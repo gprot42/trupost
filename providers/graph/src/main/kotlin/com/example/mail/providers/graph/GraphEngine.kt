@@ -20,7 +20,9 @@ import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
 import com.example.mail.core.sync.AutoReply
+import com.example.mail.core.sync.RemoteDraft
 import com.example.mail.core.sync.RemoteFolder
+import com.example.mail.core.sync.ServerDrafts
 import com.example.mail.core.sync.PendingOp
 import com.example.mail.core.sync.PermanentFailureException
 import com.example.mail.core.sync.ReauthRequiredException
@@ -58,7 +60,7 @@ class GraphEngine @Inject constructor(
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
-) : MailEngine {
+) : MailEngine, ServerDrafts {
 
     override val provider = Provider.MICROSOFT
 
@@ -304,6 +306,37 @@ class GraphEngine @Inject constructor(
         permanentOn4xx { api.sendMime(bearer, mime.toRequestBody("text/plain".toMediaType())) }
     }
 
+    override suspend fun saveDraft(account: Account, message: OutgoingMessage, replaces: String?): RemoteDraft = withAuth(account) { bearer ->
+        val mime = Base64.getEncoder().encodeToString(MimeBuilder.build(message))
+        val draft = api.createDraftMime(bearer, mime.toRequestBody("text/plain".toMediaType()))
+        // A draft can't be replaced in place from MIME: the new one is saved first, then the old one removed.
+        replaces?.let { old -> runCatching { deleteIfThere(bearer, old) } }
+        RemoteDraft(draft.id, draft.changeKey.orEmpty())
+    }
+
+    override suspend fun deleteDraft(account: Account, remoteId: String) = withAuth(account) { bearer -> deleteIfThere(bearer, remoteId) }
+
+    override suspend fun listDrafts(account: Account): List<RemoteDraft> = withAuth(account) { bearer ->
+        api.drafts(bearer).value.map { RemoteDraft(it.id, it.changeKey.orEmpty()) }
+    }
+
+    override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withAuth(account) { bearer ->
+        try {
+            api.mime(bearer, remoteId).use { it.bytes() }
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+            null
+        }
+    }
+
+    private suspend fun deleteIfThere(bearer: String, id: String) {
+        try {
+            api.delete(bearer, id)
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+        }
+    }
+
     override suspend fun search(account: Account, query: String): List<MessageId> = withAuth(account) { bearer ->
         val quoted = "\"" + query.replace("\"", "") + "\""
         val page = api.search(bearer, quoted, GraphApi.SELECT, SEARCH_LIMIT)
@@ -364,6 +397,7 @@ class GraphEngine @Inject constructor(
 
     companion object {
         private const val SEARCH_LIMIT = 25
+        private const val HTTP_NOT_FOUND = 404
         /** Well-known Graph folder names and the labels they become. */
         val FOLDERS = listOf(
             "inbox" to SystemLabels.INBOX,

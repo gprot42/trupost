@@ -18,6 +18,7 @@ import jakarta.mail.internet.MimePart
 import jakarta.mail.internet.MimeUtility
 import jakarta.mail.search.BodyTerm
 import jakarta.mail.search.ComparisonTerm
+import jakarta.mail.search.FlagTerm
 import jakarta.mail.search.FromStringTerm
 import jakarta.mail.search.HeaderTerm
 import jakarta.mail.search.OrTerm
@@ -63,7 +64,7 @@ data class FolderStatus(val uidValidity: Long, val uidNext: Long, val highestMod
  */
 data class FolderChanges(val flags: Map<Long, Pair<Boolean, Boolean>>, val vanished: Set<Long>)
 
-data class FolderRoles(val inbox: String, val sent: String?, val trash: String?, val archive: String?, val spam: String?)
+data class FolderRoles(val inbox: String, val sent: String?, val trash: String?, val archive: String?, val spam: String?, val drafts: String? = null)
 
 data class ImapAttachment(val partPath: String, val filename: String, val mimeType: String, val size: Long, val contentId: String?, val isInline: Boolean)
 
@@ -103,6 +104,7 @@ class ImapClient(
             trash = byAttr("\\Trash") ?: byName("Trash", "Deleted Messages", "Deleted Items", "Bin", "INBOX.Trash"),
             archive = byAttr("\\Archive") ?: byName("Archive", "Archives", "INBOX.Archive"),
             spam = byAttr("\\Junk") ?: byName("Junk", "Spam", "Bulk Mail", "INBOX.Junk"),
+            drafts = byAttr("\\Drafts") ?: byName("Drafts", "Draft", "INBOX.Drafts"),
         )
     }
 
@@ -293,11 +295,39 @@ class ImapClient(
         f.search(term).map { f.getUID(it) }.sortedDescending().take(limit)
     }
 
-    fun append(folder: String, raw: ByteArray, seen: Boolean) {
+    /**
+     * Saves a message into [folder], optionally marked read (a sent copy) or as a draft. Returns its UID, or null if
+     * the server won't say where it put it.
+     */
+    fun append(folder: String, raw: ByteArray, seen: Boolean, draft: Boolean = false): Long? {
         val f = store.getFolder(folder) as IMAPFolder
         val message = MimeMessage(session, raw.inputStream())
         if (seen) message.setFlag(Flags.Flag.SEEN, true)
-        f.appendUIDMessages(arrayOf(message))
+        if (draft) message.setFlag(Flags.Flag.DRAFT, true)
+        // UIDPLUS servers answer with the UID; for the rest, look the message up by its Message-ID.
+        return f.appendUIDMessages(arrayOf(message))?.firstOrNull()?.uid
+            ?: message.messageID?.let { findByMessageId(folder, it) }
+    }
+
+    /** UIDs of everything in [folder] that isn't marked deleted. */
+    fun liveUids(folder: String): List<Long> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val messages = f.search(FlagTerm(Flags(Flags.Flag.DELETED), false))
+        f.fetch(messages, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+        messages.map { f.getUID(it) }
+    }
+
+    /** One whole message as raw RFC 822 bytes, or null if it's gone. */
+    fun raw(folder: String, uid: Long): ByteArray? = withFolder(folder, Folder.READ_ONLY) { f ->
+        f.getMessageByUID(uid)?.let { m -> java.io.ByteArrayOutputStream().also { m.writeTo(it) }.toByteArray() }
+    }
+
+    /** Deletes for good (drafts don't go through Trash). */
+    fun delete(folder: String, uids: List<Long>) = withFolder(folder, Folder.READ_WRITE) { f ->
+        val messages = f.getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
+        if (messages.isNotEmpty()) {
+            f.setFlags(messages, Flags(Flags.Flag.DELETED), true)
+            f.expunge(messages)
+        }
     }
 
     /** Sends via SMTP. Recipients come from To/Cc/Bcc; the Bcc header is stripped on the wire. */

@@ -26,10 +26,12 @@ class SyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val syncer: Syncer,
+    private val draftSync: DraftSync,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val shouldRetry = syncer.syncAll()
+        draftSync.pullAll()
         return if (shouldRetry && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }
 

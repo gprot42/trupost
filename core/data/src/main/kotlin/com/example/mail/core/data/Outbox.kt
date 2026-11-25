@@ -17,6 +17,8 @@ import com.example.mail.core.database.dao.DraftDao
 import com.example.mail.core.database.dao.MessageDao
 import com.example.mail.core.database.entity.DraftAttachmentEntity
 import com.example.mail.core.database.entity.DraftEntity
+import com.example.mail.core.database.entity.DraftWithAttachments
+import com.example.mail.core.model.Account
 import com.example.mail.core.database.entity.toModel
 import com.example.mail.core.html.ComposeHtml
 import com.example.mail.core.html.HtmlSanitizer
@@ -76,6 +78,33 @@ class DraftRepository @Inject constructor(
      * The HTML part for [draft], or null if plain text says it all. A reply whose quote was left alone shows the
      * original as it looked; an edited quote goes out exactly as edited.
      */
+    /** The draft as a message ready to send, or to keep on the server as a draft. */
+    internal suspend fun outgoing(row: DraftWithAttachments, account: Account): OutgoingMessage {
+        val d = row.draft
+        return OutgoingMessage(
+            // An alias without its own name goes out under the account's name.
+            from = d.fromAlias?.let(EmailAddress::parseOne)?.let { it.copy(name = it.name ?: account.displayName) }
+                ?: EmailAddress(account.email, account.displayName),
+            to = EmailAddress.parseList(d.toLine),
+            cc = EmailAddress.parseList(d.ccLine),
+            bcc = EmailAddress.parseList(d.bccLine),
+            subject = d.subject,
+            body = d.body,
+            html = htmlFor(d),
+            inReplyTo = d.inReplyToHeader,
+            references = d.referencesHeader?.split(' ')?.filter { it.isNotBlank() }.orEmpty(),
+            threadRemoteId = d.threadRemoteId,
+            attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path) },
+        )
+    }
+
+    /** Drafts open on the compose screen right now. Sync leaves them alone: the screen holds the newest text. */
+    private val editing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    fun opened(id: String) { editing += id }
+    fun closed(id: String) { editing -= id }
+    internal fun isOpen(id: String) = id in editing
+
     internal suspend fun htmlFor(draft: DraftEntity): String? {
         val answered = draft.inReplyToHeader?.let { messageDao.bodyByHeader(draft.accountId, it) }
         val original = answered?.let { body ->
@@ -182,6 +211,17 @@ class DraftRepository @Inject constructor(
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
+        scheduleUpload(id)
+    }
+
+    /** Copies the draft to the server shortly after the last edit, so it can be finished on another device. */
+    internal fun scheduleUpload(id: String) {
+        val request = OneTimeWorkRequestBuilder<DraftUploadWorker>()
+            .setInitialDelay(UPLOAD_DELAY_SECONDS, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setInputData(workDataOf(DraftUploadWorker.KEY_DRAFT_ID to id))
+            .build()
+        workManager.enqueueUniqueWork("draft-upload-$id", ExistingWorkPolicy.REPLACE, request)
     }
 
     suspend fun addAttachment(draftId: String, uri: Uri) = withContext(Dispatchers.IO) {
@@ -201,9 +241,28 @@ class DraftRepository @Inject constructor(
         withContext(Dispatchers.IO) { File(path).delete() }
     }
 
+    /** Sent or discarded: the draft goes, and so does its copy on the server. */
     suspend fun delete(id: String) {
+        val draft = draftDao.get(id)?.draft
+        deleteLocal(id)
+        val remoteId = draft?.remoteId ?: return
+        val request = OneTimeWorkRequestBuilder<DraftRemoteDeleteWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setInputData(workDataOf(DraftRemoteDeleteWorker.KEY_ACCOUNT_ID to draft.accountId, DraftRemoteDeleteWorker.KEY_REMOTE_ID to remoteId))
+            .build()
+        workManager.enqueue(request)
+    }
+
+    internal suspend fun deleteLocal(id: String) {
         draftDao.delete(id)
         withContext(Dispatchers.IO) { draftDir(id).deleteRecursively() }
+    }
+
+    /** Replaces a draft's attachments with ones read from its server copy. */
+    internal suspend fun replaceAttachments(draftId: String, attachments: List<com.example.mail.core.mime.ParsedAttachment>) {
+        draftDao.deleteAttachments(draftId)
+        withContext(Dispatchers.IO) { draftDir(draftId).deleteRecursively() }
+        attachments.forEach { a -> copyIntoDraft(draftId, a.filename, a.mimeType) { it.write(a.bytes) } }
     }
 
     fun check(to: String, cc: String, bcc: String): SendCheck {
@@ -272,6 +331,7 @@ class DraftRepository @Inject constructor(
         private const val TAG = "Drafts"
         private val EMAIL = Regex("""^[^@\s<>(),;:"]+@[^@\s<>(),;:"]+\.[^@\s<>(),;:"]+$""")
         fun workName(id: String) = "send-$id"
+        private const val UPLOAD_DELAY_SECONDS = 8L
     }
 }
 
@@ -293,22 +353,7 @@ class SendWorker @AssistedInject constructor(
         val account = accountDao.get(row.draft.accountId)?.toModel()
             ?: return fail(id, ERROR_ACCOUNT)
 
-        val d = row.draft
-        val message = OutgoingMessage(
-            // An alias without its own name goes out under the account's name.
-            from = d.fromAlias?.let(EmailAddress::parseOne)?.let { it.copy(name = it.name ?: account.displayName) }
-                ?: EmailAddress(account.email, account.displayName),
-            to = EmailAddress.parseList(d.toLine),
-            cc = EmailAddress.parseList(d.ccLine),
-            bcc = EmailAddress.parseList(d.bccLine),
-            subject = d.subject,
-            body = d.body,
-            html = drafts.htmlFor(d),
-            inReplyTo = d.inReplyToHeader,
-            references = d.referencesHeader?.split(' ')?.filter { it.isNotBlank() }.orEmpty(),
-            threadRemoteId = d.threadRemoteId,
-            attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path) },
-        )
+        val message = drafts.outgoing(row, account)
         return try {
             engines.forAccount(account).send(account, message)
             drafts.delete(id)

@@ -31,7 +31,9 @@ import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.security.TokenStore
 import com.example.mail.core.sync.MailEngine
+import com.example.mail.core.sync.RemoteDraft
 import com.example.mail.core.sync.RemoteFolder
+import com.example.mail.core.sync.ServerDrafts
 import com.example.mail.core.sync.PendingOp
 import com.example.mail.core.sync.PermanentFailureException
 import com.example.mail.core.sync.ReauthRequiredException
@@ -65,7 +67,7 @@ class ImapEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine {
+) : MailEngine, ServerDrafts {
 
     override val provider = Provider.IMAP
 
@@ -307,6 +309,36 @@ class ImapEngine @Inject constructor(
         syncFolder(account, c, folder, labelId, Date(System.currentTimeMillis() - window.toMillis()))
         Unit
     }
+
+    override suspend fun saveDraft(account: Account, message: OutgoingMessage, replaces: String?): RemoteDraft? = withClient(account) { c, _ ->
+        val folder = c.roles().drafts ?: c.ensureFolder("Drafts")
+        val uid = c.append(folder, MimeBuilder.build(message), seen = true, draft = true) ?: return@withClient null
+        val validity = c.status(folder).uidValidity
+        // IMAP can't edit a message: the new copy is saved first, then the old one removed.
+        replaces?.let { draftUid(it, validity) }?.let { old -> runCatching { c.delete(folder, listOf(old)) } }
+        RemoteDraft("$validity:$uid", uid.toString())
+    }
+
+    override suspend fun deleteDraft(account: Account, remoteId: String) = withClient(account) { c, _ ->
+        val folder = c.roles().drafts ?: return@withClient
+        draftUid(remoteId, c.status(folder).uidValidity)?.let { c.delete(folder, listOf(it)) }
+        Unit
+    }
+
+    override suspend fun listDrafts(account: Account): List<RemoteDraft>? = withClient(account) { c, _ ->
+        val folder = c.roles().drafts ?: return@withClient null
+        val validity = c.status(folder).uidValidity
+        c.liveUids(folder).map { RemoteDraft("$validity:$it", it.toString()) }
+    }
+
+    override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withClient(account) { c, _ ->
+        val folder = c.roles().drafts ?: return@withClient null
+        draftUid(remoteId, c.status(folder).uidValidity)?.let { c.raw(folder, it) }
+    }
+
+    /** The UID in a draft's remote ID ("uidValidity:uid"), or null if the folder was rebuilt since (UIDs reassigned). */
+    private fun draftUid(remoteId: String, validity: Long): Long? =
+        remoteId.substringAfter(':').toLongOrNull()?.takeIf { remoteId.substringBefore(':') == validity.toString() }
 
     override fun inboxChanges(account: Account): Flow<Unit> = channelFlow {
         var backoff = MIN_BACKOFF_MS

@@ -29,7 +29,7 @@ object DevMailServer {
         greenMail.setUser("friend@local.test", "friend@local.test", DEV_PASSWORD)
         greenMail.setUser("unsub@local.test", "unsub@local.test", DEV_PASSWORD)
         val config = ImapConfig("127.0.0.1", 3143, Security.NONE, "127.0.0.1", 3025, Security.NONE, USER)
-        ImapClient(config, DEV_PASSWORD).use { c -> listOf("Sent", "Trash", "Archive").forEach(c::ensureFolder) }
+        ImapClient(config, DEV_PASSWORD).use { c -> listOf("Sent", "Trash", "Archive", "Drafts").forEach(c::ensureFolder) }
 
         val session = Session.getInstance(Properties())
         fun deliver(m: OutgoingMessage) = greenMail.userManager.getUser(USER).deliver(MimeMessage(session, MimeBuilder.build(m).inputStream()))
@@ -84,7 +84,7 @@ object DevMailServer {
         while (true) {
             val snapshot = runCatching {
                 ImapClient(config, DEV_PASSWORD).use { c ->
-                    listOf("INBOX", "Archive", "Trash", "Sent").joinToString("\n") { f ->
+                    listOf("INBOX", "Archive", "Trash", "Sent", "Drafts").joinToString("\n") { f ->
                         val items = c.headers(f, c.uidsSince(f, java.util.Date(0)))
                             .joinToString("; ") { "${if (it.seen) "read" else "UNREAD"}${if (it.flagged) "+star" else ""} '${it.subject}'" }
                         "  $f: [$items]"

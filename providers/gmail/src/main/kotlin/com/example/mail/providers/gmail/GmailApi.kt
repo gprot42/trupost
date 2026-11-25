@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -75,6 +76,22 @@ interface GmailApi {
 
     @POST("gmail/v1/users/me/messages/{id}/untrash")
     suspend fun untrash(@Header("Authorization") auth: String, @Path("id") id: String): MessageRef
+
+    /** Drafts carry only IDs here: the draft's own, and its message's (which changes with every edit). */
+    @GET("gmail/v1/users/me/drafts")
+    suspend fun listDrafts(@Header("Authorization") auth: String, @Query("maxResults") maxResults: Int = 100): DraftsResponse
+
+    @GET("gmail/v1/users/me/drafts/{id}")
+    suspend fun getDraft(@Header("Authorization") auth: String, @Path("id") id: String, @Query("format") format: String = "raw"): GmailDraft
+
+    @POST("gmail/v1/users/me/drafts")
+    suspend fun createDraft(@Header("Authorization") auth: String, @Body body: DraftRequest): GmailDraft
+
+    @PUT("gmail/v1/users/me/drafts/{id}")
+    suspend fun updateDraft(@Header("Authorization") auth: String, @Path("id") id: String, @Body body: DraftRequest): GmailDraft
+
+    @DELETE("gmail/v1/users/me/drafts/{id}")
+    suspend fun deleteDraft(@Header("Authorization") auth: String, @Path("id") id: String)
 
     @POST("gmail/v1/users/me/messages/send")
     suspend fun send(@Header("Authorization") auth: String, @Body body: SendRequest): MessageRef
@@ -203,3 +220,16 @@ data class BatchModifyRequest(
 /** [raw] is the full RFC 5322 message, base64url-encoded. */
 @Serializable
 data class SendRequest(val raw: String, val threadId: String? = null)
+
+@Serializable
+data class DraftRequest(val message: SendRequest)
+
+@Serializable
+data class DraftsResponse(val drafts: List<GmailDraft>? = null)
+
+@Serializable
+data class GmailDraft(val id: String, val message: DraftMessage? = null)
+
+/** [raw] is the whole message, base64url, when asked for with `format=raw`. */
+@Serializable
+data class DraftMessage(val id: String, val threadId: String? = null, val raw: String? = null)

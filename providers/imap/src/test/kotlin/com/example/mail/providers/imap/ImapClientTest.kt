@@ -159,6 +159,23 @@ class ImapClientTest {
     }
 
     @Test
+    fun `a draft is saved, read back whole, replaced and removed`() = client().use { c ->
+        val folder = c.ensureFolder("Drafts")
+        fun draft(subject: String) = MimeBuilder.build(
+            OutgoingMessage(from = EmailAddress(me), to = listOf(EmailAddress("bob@local.test")), subject = subject, body = "Not done yet"),
+        )
+        val first = c.append(folder, draft("Plan"), seen = true, draft = true)!!
+        assertEquals(listOf(first), c.liveUids(folder))
+        assertEquals("Plan", com.example.mail.core.mime.DraftMime.parse(c.raw(folder, first)!!).subject)
+
+        val second = c.append(folder, draft("Plan v2"), seen = true, draft = true)!!
+        c.delete(folder, listOf(first))
+        assertEquals(listOf(second), c.liveUids(folder))
+        assertNull(c.raw(folder, first))
+        assertEquals("bob@local.test", com.example.mail.core.mime.DraftMime.parse(c.raw(folder, second)!!).to)
+    }
+
+    @Test
     fun `reading a body does not mark the message read`() = client().use { c ->
         deliver(msg("peek", body = "unopened"))
         val uid = c.uidsSince("INBOX", Date(0)).single()

@@ -761,6 +761,16 @@ interface DraftDao {
     @Query("DELETE FROM drafts WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("SELECT * FROM drafts WHERE accountId = :accountId")
+    suspend fun forAccount(accountId: String): List<DraftEntity>
+
+    /** Records the server copy. Returns 0 if the draft was deleted meanwhile (the caller then removes the copy). */
+    @Query("UPDATE drafts SET remoteId = :remoteId, remoteVersion = :version, uploadedAtMillis = :uploadedAt WHERE id = :id")
+    suspend fun setRemote(id: String, remoteId: String?, version: String?, uploadedAt: Long): Int
+
+    @Query("DELETE FROM draft_attachments WHERE draftId = :draftId")
+    suspend fun deleteAttachments(draftId: String)
+
     /** Atomic state transitions: each returns 1 if it happened, 0 if the draft was in another state. */
     @Query("UPDATE drafts SET status = 'QUEUED', sendAtMillis = :sendAt, error = NULL, updatedAtMillis = :now WHERE id = :id AND status IN ('DRAFT', 'FAILED')")
     suspend fun markQueued(id: String, sendAt: Long, now: Long): Int

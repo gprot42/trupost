@@ -92,6 +92,30 @@ data class AutoReply(val enabled: Boolean, val subject: String, val message: Str
  */
 class MorePermissionNeededException(val resolution: Any) : Exception("more permission needed")
 
+/**
+ * For engines whose provider keeps drafts on the server, so a message started on one device can be finished on
+ * another. Same error contract as [MailEngine.apply].
+ */
+interface ServerDrafts {
+    /**
+     * Saves a message being written to the server's Drafts. [replaces] is the copy saved before, which this one
+     * takes the place of. Null if it couldn't be saved in a way that can be found again.
+     */
+    suspend fun saveDraft(account: Account, message: OutgoingMessage, replaces: String?): RemoteDraft?
+
+    /** Removes a draft's server copy (it was sent or discarded). Already gone is fine. */
+    suspend fun deleteDraft(account: Account, remoteId: String)
+
+    /** Every draft on the server, or null if this account has no Drafts folder. Cheap: no content is fetched. */
+    suspend fun listDrafts(account: Account): List<RemoteDraft>?
+
+    /** One server draft as a raw RFC 822 message, or null if it's gone. */
+    suspend fun fetchDraft(account: Account, remoteId: String): ByteArray?
+}
+
+/** A draft's copy on the server. [version] changes whenever its content does. */
+data class RemoteDraft(val remoteId: String, val version: String)
+
 /** A folder or label as the server lists it. */
 data class RemoteFolder(val labelId: String, val name: String, val isLabel: Boolean)
 

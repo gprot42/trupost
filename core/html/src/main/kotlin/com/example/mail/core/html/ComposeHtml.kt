@@ -50,6 +50,19 @@ object ComposeHtml {
 
     private fun Element.isInline() = !isBlock && normalName() != "br"
 
+    /**
+     * The formatting of a draft written in another mail app, as HTML the editor can load; null if it has none worth
+     * keeping, or has a quoted message (which the editor would flatten: the plain text keeps it as "> " lines).
+     */
+    fun fromForeign(html: String): String? {
+        val doc = Jsoup.parseBodyFragment(html)
+        if (doc.select("blockquote").isNotEmpty()) return null
+        doc.select("div").forEach { it.tagName("p") }
+        val clean = Cleaner(allowed).clean(doc)
+        clean.outputSettings().prettyPrint(false)
+        return clean.body().html().takeIf(::hasFormatting)
+    }
+
     /** True if [html] has bold, links, lists… anything a plain-text message can't carry. */
     fun hasFormatting(html: String?): Boolean =
         html != null && Jsoup.parseBodyFragment(html).body().allElements.any { it.normalName() !in PLAIN_TAGS }

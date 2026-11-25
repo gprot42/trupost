@@ -29,7 +29,7 @@ class MigrationTest {
             execSQL("INSERT INTO drafts (id, accountId, toLine, ccLine, bccLine, subject, body, status, updatedAtMillis) VALUES ('d', 'a', '', '', '', 'Hi', '', 'DRAFT', 1)")
             close()
         }
-        helper.runMigrationsAndValidate(DB, 10, true)
+        helper.runMigrationsAndValidate(DB, 11, true)
 
         val db = Room.databaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, MailDatabase::class.java, DB).build()
         try {
@@ -40,6 +40,7 @@ class MigrationTest {
                 assertEquals("Hello", db.messageDao().get("a|1")?.subject)
                 assertEquals(null, db.draftDao().get("d")?.draft?.fromAlias)
                 assertEquals(null, db.draftDao().get("d")?.draft?.bodyHtml)
+                assertEquals(0L, db.draftDao().get("d")?.draft?.uploadedAtMillis)
                 assertTrue(db.folderDao().forAccount("a").isEmpty())
             }
         } finally {

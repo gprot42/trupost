@@ -67,6 +67,13 @@ class ComposeHtmlTest {
     }
 
     @Test
+    fun `a draft from another app keeps its formatting unless it quotes a message`() {
+        assertEquals("<p><b>Hi</b></p><p>there</p>", ComposeHtml.fromForeign("<div><b>Hi</b></div><div>there</div><script>x()</script>"))
+        assertNull(ComposeHtml.fromForeign("<div>Hi</div><div>there</div>"))
+        assertNull(ComposeHtml.fromForeign("<div><b>Hi</b></div><blockquote>old</blockquote>"))
+    }
+
+    @Test
     fun `anything the editor can't produce is dropped`() {
         val html = ComposeHtml.forSending("<p><b>Hi</b><img src=x onerror=y()><script>z()</script></p>", "", null)!!
         assertFalse(html.contains("img"))

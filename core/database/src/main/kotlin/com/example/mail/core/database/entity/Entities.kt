@@ -201,7 +201,14 @@ data class DraftEntity(
     val bodyHtml: String? = null,
     /** The copy of this draft on the server (Gmail draft ID, IMAP location, Outlook message ID), once uploaded. */
     val remoteId: String? = null,
+    /** Which version of the server copy this draft matches; a different one on the server means it changed elsewhere. */
+    val remoteVersion: String? = null,
+    /** [updatedAtMillis] of the content last uploaded. Later edits make the draft newer than its server copy. */
+    @ColumnInfo(defaultValue = "0") val uploadedAtMillis: Long = 0,
 ) {
+    /** Changed on this device since it was last uploaded. */
+    val isAheadOfServer: Boolean get() = updatedAtMillis > uploadedAtMillis
+
     companion object {
         const val STATUS_DRAFT = "DRAFT"
         const val STATUS_QUEUED = "QUEUED"

@@ -11,6 +11,7 @@ import okhttp3.ResponseBody
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
@@ -64,6 +65,20 @@ interface GraphApi {
     suspend fun move(@Header("Authorization") auth: String, @Path("id") id: String, @Body body: MoveRequest): GraphMessage
 
     /** Body is the base64-encoded RFC 5322 message with Content-Type text/plain (Graph's MIME send). */
+    /** A new draft from a whole MIME message (base64, sent as text/plain). Graph can't update one this way. */
+    @POST("me/messages")
+    suspend fun createDraftMime(@Header("Authorization") auth: String, @Body mime: RequestBody): GraphMessage
+
+    @GET("me/mailFolders/drafts/messages")
+    suspend fun drafts(@Header("Authorization") auth: String, @Query("\$select") select: String = "id,changeKey", @Query("\$top") top: Int = 100): MessagePage
+
+    @Streaming
+    @GET("me/messages/{id}/\$value")
+    suspend fun mime(@Header("Authorization") auth: String, @Path("id") id: String): ResponseBody
+
+    @DELETE("me/messages/{id}")
+    suspend fun delete(@Header("Authorization") auth: String, @Path("id") id: String)
+
     @POST("me/sendMail")
     suspend fun sendMime(@Header("Authorization") auth: String, @Body mime: RequestBody)
 
@@ -144,6 +159,8 @@ data class GraphMessage(
     val isRead: Boolean? = null,
     val hasAttachments: Boolean? = null,
     val internetMessageId: String? = null,
+    /** Changes whenever the message does; tells an edited draft from an unchanged one. */
+    val changeKey: String? = null,
     val from: Recipient? = null,
     val toRecipients: List<Recipient>? = null,
     val ccRecipients: List<Recipient>? = null,

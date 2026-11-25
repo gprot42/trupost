@@ -133,6 +133,7 @@ class ComposeViewModel @Inject constructor(
                 }
             }
             draftId = draft.id
+            drafts.opened(draft.id)
             savedStateHandle[ARG_DRAFT_ID] = draft.id // survive process death without creating a second draft
             _state.value = ComposeUiState(
                 loading = false,
@@ -155,6 +156,10 @@ class ComposeViewModel @Inject constructor(
             MailLog.w(TAG, "could not open draft", e)
             _state.update { it.copy(loading = false, error = ComposeError.LoadFailed) }
         }
+    }
+
+    override fun onCleared() {
+        draftId?.let(drafts::closed)
     }
 
     fun onTo(v: String) = editRecipients(RecipientField.TO, v)

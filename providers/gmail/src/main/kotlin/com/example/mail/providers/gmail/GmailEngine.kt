@@ -16,7 +16,9 @@ import com.example.mail.core.model.Provider
 import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.sync.MailEngine
 import com.example.mail.core.sync.AutoReply
+import com.example.mail.core.sync.RemoteDraft
 import com.example.mail.core.sync.RemoteFolder
+import com.example.mail.core.sync.ServerDrafts
 import com.example.mail.core.mime.MimeBuilder
 import com.example.mail.core.model.OutgoingMessage
 import com.example.mail.core.sync.PermanentFailureException
@@ -42,7 +44,7 @@ class GmailEngine @Inject constructor(
     private val accountDao: AccountDao,
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
-) : MailEngine {
+) : MailEngine, ServerDrafts {
 
     override val provider = Provider.GMAIL
 
@@ -227,6 +229,39 @@ class GmailEngine @Inject constructor(
         Unit
     }
 
+    override suspend fun saveDraft(account: Account, message: OutgoingMessage, replaces: String?): RemoteDraft = withAuth(account) { auth ->
+        val raw = Base64.getUrlEncoder().withoutPadding().encodeToString(MimeBuilder.build(message))
+        val body = DraftRequest(SendRequest(raw, message.threadRemoteId))
+        val updated = replaces?.let { id ->
+            try {
+                api.updateDraft(auth, id, body)
+            } catch (e: HttpException) {
+                // Sent or discarded elsewhere meanwhile: save it as a new draft instead.
+                if (e.code() != HTTP_NOT_FOUND) throw e
+                null
+            }
+        }
+        val draft = updated ?: api.createDraft(auth, body)
+        RemoteDraft(draft.id, draft.message?.id.orEmpty())
+    }
+
+    override suspend fun deleteDraft(account: Account, remoteId: String) = withAuth(account) { auth ->
+        ignore404 { api.deleteDraft(auth, remoteId) }
+    }
+
+    override suspend fun listDrafts(account: Account): List<RemoteDraft> = withAuth(account) { auth ->
+        api.listDrafts(auth).drafts.orEmpty().map { RemoteDraft(it.id, it.message?.id.orEmpty()) }
+    }
+
+    override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withAuth(account) { auth ->
+        try {
+            api.getDraft(auth, remoteId).message?.raw?.let { Base64.getUrlDecoder().decode(it) }
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+            null
+        }
+    }
+
     override suspend fun search(account: Account, query: String): List<MessageId> = withAuth(account) { auth ->
         val ids = api.listMessages(auth, query = query, maxResults = SEARCH_LIMIT).messages.orEmpty().map { it.id }
         fetchAndStore(account, auth, ids)
@@ -268,6 +303,8 @@ class GmailEngine @Inject constructor(
                         }
                     }
                 }.awaitAll().filterNotNull()
+                    // Drafts live in the Drafts list (see listDrafts), never among a conversation's messages.
+                    .filterNot { DRAFT_LABEL in it.labelIds.orEmpty() }
             }
             val gone = chunk.toSet() - messages.map { it.id }.toSet()
             if (gone.isNotEmpty()) messageDao.delete(gone.map { localId(account, it) })
@@ -340,6 +377,8 @@ class GmailEngine @Inject constructor(
         )
         const val BATCH_MODIFY_LIMIT = 1000
         const val SEARCH_LIMIT = 50
+        const val HTTP_NOT_FOUND = 404
+        const val DRAFT_LABEL = "DRAFT"
 
         fun localId(account: Account, remoteId: String) = "${account.id.value}|$remoteId"
     }
