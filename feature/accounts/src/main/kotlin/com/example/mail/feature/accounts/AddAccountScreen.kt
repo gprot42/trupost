@@ -107,7 +107,9 @@ fun AddAccountScreen(
             SectionLabel(stringResource(R.string.accounts_available))
             ListRow(
                 title = stringResource(R.string.accounts_gmail),
-                subtitle = stringResource(R.string.accounts_gmail_subtitle),
+                subtitle = stringResource(
+                    if (state.googleAvailable) R.string.accounts_gmail_subtitle else R.string.accounts_gmail_no_play_subtitle,
+                ),
                 leading = { InitialBadge("G") },
                 trailing = if (state.working) {
                     { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) }
@@ -166,6 +168,7 @@ private fun SectionLabel(text: String) {
 }
 
 private fun AddAccountError.messageRes(): Int = when (this) {
+    AddAccountError.NO_PLAY_SERVICES -> R.string.accounts_error_no_play
     AddAccountError.OAUTH_NOT_CONFIGURED -> R.string.accounts_error_oauth
     AddAccountError.MICROSOFT_NOT_CONFIGURED -> R.string.accounts_error_microsoft
     AddAccountError.GMAIL_API_DISABLED -> R.string.accounts_error_api_disabled

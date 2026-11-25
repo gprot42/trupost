@@ -88,6 +88,10 @@ Gmail works two ways. **Gmail (app password)** in Add account needs no setup by 
 IMAP and SMTP. **Google** (one-tap sign-in, Gmail API) needs an OAuth client registered once by whoever builds the app:
 see [docs/gmail-setup.md](docs/gmail-setup.md).
 
+The app runs on stock Android and on GrapheneOS and other phones without Google Play services. Only the **Google**
+one-tap sign-in needs Play services (sandboxed Play on GrapheneOS is enough); without them that row says so and points
+to **Gmail (app password)**. Sync, notifications, IMAP, Outlook and the assistant don't use Play services.
+
 Performance: `./gradlew :app:generateReleaseBaselineProfile` regenerates the baseline profile on a connected
 device or emulator, and `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` measures start-up
 and scrolling with and without it.

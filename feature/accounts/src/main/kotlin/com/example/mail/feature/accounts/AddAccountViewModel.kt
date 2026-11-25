@@ -12,6 +12,7 @@ import com.example.mail.providers.gmail.GmailAccountSetup
 import com.example.mail.providers.graph.GraphAccountSetup
 import com.example.mail.providers.graph.MicrosoftAuth
 import com.example.mail.providers.gmail.GmailAuthorizer
+import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,10 +27,16 @@ import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
 
-enum class AddAccountError { OAUTH_NOT_CONFIGURED, MICROSOFT_NOT_CONFIGURED, GMAIL_API_DISABLED, NETWORK, UNKNOWN }
+enum class AddAccountError { NO_PLAY_SERVICES, OAUTH_NOT_CONFIGURED, MICROSOFT_NOT_CONFIGURED, GMAIL_API_DISABLED, NETWORK, UNKNOWN }
 
 /** [detail] is the technical reason behind [error] (status code, server reply), shown so it can be reported. */
-data class AddAccountUiState(val working: Boolean = false, val error: AddAccountError? = null, val detail: String? = null)
+data class AddAccountUiState(
+    val working: Boolean = false,
+    val error: AddAccountError? = null,
+    val detail: String? = null,
+    /** False on phones without Google Play services, where one-tap Google sign-in can't work. */
+    val googleAvailable: Boolean = true,
+)
 
 sealed interface AddAccountEvent {
     data class LaunchConsent(val intentSender: IntentSender) : AddAccountEvent
@@ -46,13 +53,24 @@ class AddAccountViewModel @Inject constructor(
     private val graphSetup: GraphAccountSetup,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AddAccountUiState())
+    private val _state = MutableStateFlow(AddAccountUiState(googleAvailable = authorizer.isAvailable))
     val state: StateFlow<AddAccountUiState> = _state.asStateFlow()
 
     private val _events = Channel<AddAccountEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    fun addGmail() = launchWorking("google") {
+    private fun fresh() = AddAccountUiState(googleAvailable = authorizer.isAvailable)
+
+    fun addGmail() {
+        if (!authorizer.isAvailable) {
+            MailLog.i(TAG, "google: no Google Play services on this phone")
+            _state.value = fresh().copy(error = AddAccountError.NO_PLAY_SERVICES)
+            return
+        }
+        signInWithGoogle()
+    }
+
+    private fun signInWithGoogle() = launchWorking("google") {
         MailLog.i(TAG, "google: asking Play services for Gmail access")
         val result = authorizer.authorize()
         val pending = result.pendingIntent
@@ -72,7 +90,7 @@ class AddAccountViewModel @Inject constructor(
             val refusal = runCatching { authorizer.resultFromIntent(data) }.exceptionOrNull() as? Exception
             if (refusal == null || (refusal is ApiException && refusal.statusCode == CommonStatusCodes.CANCELED)) {
                 MailLog.i(TAG, "google: cancelled by the user (${refusal?.let(::describe) ?: "no reason given"})")
-                _state.value = AddAccountUiState()
+                _state.value = fresh()
             } else {
                 failed("google consent", refusal)
             }
@@ -87,7 +105,7 @@ class AddAccountViewModel @Inject constructor(
 
     fun addMicrosoft() {
         if (!microsoft.isConfigured) {
-            _state.value = AddAccountUiState(error = AddAccountError.MICROSOFT_NOT_CONFIGURED)
+            _state.value = fresh().copy(error = AddAccountError.MICROSOFT_NOT_CONFIGURED)
             return
         }
         launchWorking("microsoft") { _events.send(AddAccountEvent.LaunchMicrosoft(microsoft.signInIntent())) }
@@ -96,13 +114,13 @@ class AddAccountViewModel @Inject constructor(
     fun onMicrosoftResult(resultCode: Int, data: Intent?) {
         MailLog.i(TAG, "microsoft: sign-in closed; resultCode=$resultCode hasData=${data != null}")
         if (resultCode != Activity.RESULT_OK || data == null) {
-            _state.value = AddAccountUiState()
+            _state.value = fresh()
             return
         }
         launchWorking("microsoft") {
             graphSetup.complete(microsoft.completeSignIn(data))
             scheduler.syncNow()
-            _state.value = AddAccountUiState()
+            _state.value = fresh()
             _events.send(AddAccountEvent.Done)
         }
     }
@@ -112,12 +130,12 @@ class AddAccountViewModel @Inject constructor(
         setup.complete(accessToken)
         MailLog.i(TAG, "google: account saved; starting first sync")
         scheduler.syncNow()
-        _state.value = AddAccountUiState()
+        _state.value = fresh()
         _events.send(AddAccountEvent.Done)
     }
 
     private fun launchWorking(what: String, block: suspend () -> Unit) {
-        _state.value = AddAccountUiState(working = true)
+        _state.value = fresh().copy(working = true)
         viewModelScope.launch {
             try {
                 block()
@@ -132,7 +150,7 @@ class AddAccountViewModel @Inject constructor(
     private fun failed(what: String, e: Exception) {
         val detail = describe(e)
         MailLog.w(TAG, "$what failed: ${classify(e)}: $detail", e)
-        _state.value = AddAccountUiState(error = classify(e), detail = detail)
+        _state.value = fresh().copy(error = classify(e), detail = detail)
     }
 
     /** The technical reason in one line: Play services status, or the HTTP status and what the server replied. */
@@ -150,6 +168,7 @@ class AddAccountViewModel @Inject constructor(
     ).take(DETAIL_LENGTH)
 
     private fun classify(e: Exception): AddAccountError = when {
+        e is ApiException && e.statusCode in NO_PLAY_SERVICES -> AddAccountError.NO_PLAY_SERVICES
         // DEVELOPER_ERROR: no Android OAuth client matches this package name + signing SHA-1.
         e is ApiException && e.statusCode == CommonStatusCodes.DEVELOPER_ERROR -> AddAccountError.OAUTH_NOT_CONFIGURED
         // The same thing as reported after the account is picked: status 8 with this marker in the message.
@@ -163,6 +182,12 @@ class AddAccountViewModel @Inject constructor(
     private companion object {
         const val TAG = "AddAccount"
         const val DETAIL_LENGTH = 400
+        val NO_PLAY_SERVICES = setOf(
+            CommonStatusCodes.API_NOT_CONNECTED,
+            ConnectionResult.SERVICE_MISSING,
+            ConnectionResult.SERVICE_DISABLED,
+            ConnectionResult.SERVICE_INVALID,
+        )
         const val UNREGISTERED = "UNREGISTERED_ON_API_CONSOLE"
     }
 }

@@ -8,6 +8,8 @@ import com.example.mail.core.sync.ReauthRequiredException
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
@@ -34,6 +36,14 @@ class GmailAuthorizer @Inject constructor(
     @ApplicationContext context: Context,
 ) {
     private val client = Identity.getAuthorizationClient(context)
+
+    /**
+     * False on phones without Google Play services (GrapheneOS without the sandboxed Play apps, other de-Googled
+     * Android). One-tap Google sign-in can't work there; Gmail is still reachable with an app password.
+     */
+    val isAvailable: Boolean = runCatching {
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+    }.getOrDefault(false)
 
     /** Interactive or silent. If [AuthorizationResult.hasResolution] the caller must launch the PendingIntent. */
     suspend fun authorize(email: String? = null, scopes: List<Scope> = SCOPES): AuthorizationResult =
