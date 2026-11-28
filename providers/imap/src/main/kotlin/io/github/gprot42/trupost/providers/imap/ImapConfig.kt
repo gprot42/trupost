@@ -5,6 +5,9 @@ import kotlinx.serialization.json.Json
 
 enum class Security { SSL_TLS, STARTTLS, NONE }
 
+/** How mail is collected: IMAP (folders and flags kept on the server) or POP3 (inbox only, the rest on the phone). */
+enum class Incoming { IMAP, POP3 }
+
 /** Connection settings for one IMAP/SMTP account. Stored as JSON; the password lives in the TokenStore. */
 @Serializable
 data class ImapConfig(
@@ -17,6 +20,8 @@ data class ImapConfig(
     val username: String,
     /** Some servers (Yahoo, AOL) file sent mail themselves; for the rest we append a copy to Sent. */
     val appendSentCopy: Boolean = true,
+    /** With POP3, [imapHost], [imapPort] and [imapSecurity] describe the POP3 server. */
+    val incoming: Incoming = Incoming.IMAP,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 

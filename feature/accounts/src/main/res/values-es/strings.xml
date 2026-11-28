@@ -59,4 +59,9 @@
     <string name="imap_error_reach">No se pudo conectar con el servidor de correo. Revisa el nombre del servidor, el puerto y tu conexión.</string>
     <string name="imap_error_secure">No se pudo establecer una conexión segura. Revisa el ajuste de seguridad y el puerto.</string>
     <string name="imap_error_other">El servidor respondió: %1$s</string>
+    <string name="accounts_pop3">Otro (POP3)</string>
+    <string name="accounts_pop3_subtitle">Solo la bandeja de entrada, para proveedores sin IMAP</string>
+    <string name="pop3_title">Añadir una cuenta POP3</string>
+    <string name="pop3_incoming">Entrante (POP3)</string>
+    <string name="pop3_note">POP3 solo da a la aplicación tu bandeja de entrada. Leído, destacado, archivado y eliminado se guardan en este teléfono, y los mensajes se quedan en el servidor para que tus otros dispositivos los sigan recibiendo. Usa IMAP si tu proveedor lo ofrece.</string>
 </resources>

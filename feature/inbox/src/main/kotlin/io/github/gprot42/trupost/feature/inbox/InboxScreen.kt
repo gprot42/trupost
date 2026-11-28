@@ -460,8 +460,8 @@ private fun InboxList(
                 text = stringResource(R.string.inbox_reauth, account.email),
                 tone = NoticeTone.Warning,
                 actionLabel = stringResource(R.string.inbox_sign_in),
-                // IMAP: re-enter the password in the account's settings. OAuth: sign in again through the provider.
-                onAction = { if (account.provider == Provider.IMAP) actions.onFixImapAccount(account.id) else actions.onAddAccount() },
+                // IMAP and POP3: re-enter the password in the account's settings. OAuth: sign in again through the provider.
+                onAction = { if (account.provider in PASSWORD_ACCOUNTS) actions.onFixImapAccount(account.id) else actions.onAddAccount() },
             )
         }
         items(state.outgoing, key = { "out-${it.id}" }) { draft ->
@@ -965,3 +965,6 @@ private fun AccountSheet(
 private fun WelcomePreview() {
     MailTheme { InboxScreen(InboxUiState(loading = false, demoAvailable = true), InboxActions()) }
 }
+
+/** Accounts that sign in with a password the user typed, which they fix in the server settings. */
+private val PASSWORD_ACCOUNTS = setOf(Provider.IMAP, Provider.POP3)

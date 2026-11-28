@@ -179,6 +179,13 @@ fun AddAccountScreen(
                 enabled = !state.working,
                 onClick = { onImap("other") },
             )
+            ListRow(
+                title = stringResource(R.string.accounts_pop3),
+                subtitle = stringResource(R.string.accounts_pop3_subtitle),
+                leading = { InitialBadge("@", color = MaterialTheme.colorScheme.surfaceVariant) },
+                enabled = !state.working,
+                onClick = { onImap("pop3") },
+            )
         }
     }
 }

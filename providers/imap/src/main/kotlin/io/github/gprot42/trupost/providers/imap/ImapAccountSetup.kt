@@ -17,6 +17,12 @@ import javax.net.ssl.SSLException
 
 fun imapAccountId(email: String) = "imap:${email.trim().lowercase()}"
 
+fun pop3AccountId(email: String) = "pop3:${email.trim().lowercase()}"
+
+/** The account ID for [email] with these settings: IMAP and POP3 accounts are kept apart. */
+fun serverAccountId(email: String, config: ImapConfig) =
+    if (config.incoming == Incoming.POP3) pop3AccountId(email) else imapAccountId(email)
+
 sealed interface ImapSetupResult {
     data class Added(val accountId: AccountId) : ImapSetupResult
 
@@ -38,17 +44,27 @@ class ImapAccountSetup @Inject constructor(
      * so server settings can be changed without typing the password again.
      */
     suspend fun verifyAndAdd(email: String, password: String, config: ImapConfig): ImapSetupResult = withContext(Dispatchers.IO) {
-        val id = imapAccountId(email)
+        val id = serverAccountId(email, config)
+        val pop3 = config.incoming == Incoming.POP3
         val password = password.ifEmpty { tokenStore.get(id) ?: return@withContext ImapSetupResult.WrongPassword() }
         MailLog.i(TAG, "checking ${config.imapHost}:${config.imapPort} (${config.imapSecurity}) and " +
             "${config.smtpHost}:${config.smtpPort} (${config.smtpSecurity})")
-        var step = "IMAP sign-in"
+        var step = if (pop3) "POP3 sign-in" else "IMAP sign-in"
         try {
+            if (pop3) {
+                Pop3Client(config, password).use { client ->
+                    client.connect()
+                    step = "POP3 message list"
+                    MailLog.i(TAG, "POP3 ok; ${client.uids().size} messages on the server")
+                }
+            }
             ImapClient(config, password).use { client ->
-                client.connect()
-                step = "IMAP folder list"
-                val roles = client.roles()
-                MailLog.i(TAG, "IMAP ok; sent=${roles.sent} trash=${roles.trash} archive=${roles.archive} drafts=${roles.drafts}")
+                if (!pop3) {
+                    client.connect()
+                    step = "IMAP folder list"
+                    val roles = client.roles()
+                    MailLog.i(TAG, "IMAP ok; sent=${roles.sent} trash=${roles.trash} archive=${roles.archive} drafts=${roles.drafts}")
+                }
                 step = "SMTP sign-in"
                 client.verifySmtp()
                 MailLog.i(TAG, "SMTP ok")
@@ -62,7 +78,8 @@ class ImapAccountSetup @Inject constructor(
         }
         // Password first: anything watching the accounts table may connect the moment the row appears.
         tokenStore.put(id, password)
-        accountDao.insertIfAbsent(AccountEntity(id, Provider.IMAP, email.trim().lowercase(), null, serverConfig = config.toJson()))
+        val provider = if (pop3) Provider.POP3 else Provider.IMAP
+        accountDao.insertIfAbsent(AccountEntity(id, provider, email.trim().lowercase(), null, serverConfig = config.toJson()))
         accountDao.setServerConfig(id, config.toJson())
         accountDao.setNeedsReauth(id, false)
         ImapSetupResult.Added(AccountId(id))

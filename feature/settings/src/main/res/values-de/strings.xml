@@ -60,6 +60,7 @@
     <string name="settings_provider_gmail">Google</string>
     <string name="settings_provider_microsoft">Outlook / Microsoft 365</string>
     <string name="settings_provider_imap">IMAP</string>
+    <string name="settings_provider_pop3">POP3</string>
     <string name="settings_provider_demo">Demo-Postfach</string>
     <string name="settings_notify_all_accounts_hint">Für alle Konten. Jedes Konto kann unter Konten eigene Einstellungen haben.</string>
 

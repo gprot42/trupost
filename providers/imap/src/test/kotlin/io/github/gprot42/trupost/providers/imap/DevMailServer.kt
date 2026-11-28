@@ -23,7 +23,9 @@ object DevMailServer {
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val greenMail = GreenMail(arrayOf(ServerSetup(3143, "0.0.0.0", "imap"), ServerSetup(3025, "0.0.0.0", "smtp")))
+        val greenMail = GreenMail(
+            arrayOf(ServerSetup(3143, "0.0.0.0", "imap"), ServerSetup(3025, "0.0.0.0", "smtp"), ServerSetup(3110, "0.0.0.0", "pop3")),
+        )
         greenMail.start()
         greenMail.setUser(USER, USER, DEV_PASSWORD)
         greenMail.setUser("friend@local.test", "friend@local.test", DEV_PASSWORD)

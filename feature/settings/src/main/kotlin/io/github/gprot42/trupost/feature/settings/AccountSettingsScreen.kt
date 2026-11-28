@@ -154,7 +154,7 @@ fun AccountSettingsRoute(
             LargeTitle(account.email, subtitle = stringResource(account.provider.labelRes()))
 
             if (account.needsReauth) {
-                val imap = account.provider == Provider.IMAP
+                val imap = account.provider in SERVER_ACCOUNTS
                 Notice(
                     text = stringResource(if (imap) R.string.account_server_reauth else R.string.account_reauth_oauth),
                     tone = NoticeTone.Warning,
@@ -187,7 +187,7 @@ fun AccountSettingsRoute(
             SmimeSection(account)
             ExportSection(account)
 
-            if (account.provider == Provider.IMAP) {
+            if (account.provider in SERVER_ACCOUNTS) {
                 SettingsGroup(stringResource(R.string.account_connection)) {
                     row {
                         SettingRow(
@@ -293,8 +293,8 @@ private fun AliasSection(
     }
     val ownSignature = stringResource(R.string.account_alias_signature_own)
     val sameSignature = stringResource(R.string.account_alias_signature_same)
-    if (account.provider != Provider.IMAP && account.provider != Provider.GMAIL) return
-    val editable = account.provider == Provider.IMAP
+    if (account.provider !in SERVER_ACCOUNTS && account.provider != Provider.GMAIL) return
+    val editable = account.provider in SERVER_ACCOUNTS
     val remove = stringResource(R.string.settings_remove)
     val noteRes = if (account.aliases.isEmpty()) R.string.account_aliases_gmail_none else R.string.account_aliases_gmail
     val gmailNote = stringResource(noteRes)
@@ -433,3 +433,6 @@ private fun AccountDialogs(dialog: AccountDialog?, state: AccountSettingsState, 
 }
 
 private val FieldShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+
+/** Accounts set up with a server address and a password (IMAP or POP3), whose settings can be edited here. */
+private val SERVER_ACCOUNTS = setOf(Provider.IMAP, Provider.POP3)

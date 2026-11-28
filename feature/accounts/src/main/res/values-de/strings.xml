@@ -59,4 +59,9 @@
     <string name="imap_error_reach">Der Mailserver ist nicht erreichbar. Prüfe Servernamen, Port und deine Verbindung.</string>
     <string name="imap_error_secure">Es konnte keine sichere Verbindung aufgebaut werden. Prüfe die Sicherheitseinstellung und den Port.</string>
     <string name="imap_error_other">Der Server meldet: %1$s</string>
+    <string name="accounts_pop3">Andere (POP3)</string>
+    <string name="accounts_pop3_subtitle">Nur der Posteingang, für Anbieter ohne IMAP</string>
+    <string name="pop3_title">POP3-Konto hinzufügen</string>
+    <string name="pop3_incoming">Eingang (POP3)</string>
+    <string name="pop3_note">Über POP3 bekommt die App nur deinen Posteingang. Gelesen, markiert, archiviert und gelöscht werden auf diesem Telefon gespeichert, und die Nachrichten bleiben auf dem Server, damit deine anderen Geräte sie weiter bekommen. Nimm IMAP, wenn dein Anbieter es anbietet.</string>
 </resources>

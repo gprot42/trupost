@@ -59,4 +59,9 @@
     <string name="imap_error_reach">Não foi possível falar com o servidor de e-mail. Confira o nome do servidor, a porta e sua conexão.</string>
     <string name="imap_error_secure">Não foi possível fazer uma conexão segura. Confira a configuração de segurança e a porta.</string>
     <string name="imap_error_other">O servidor respondeu: %1$s</string>
+    <string name="accounts_pop3">Outro (POP3)</string>
+    <string name="accounts_pop3_subtitle">Só a caixa de entrada, para provedores sem IMAP</string>
+    <string name="pop3_title">Adicionar uma conta POP3</string>
+    <string name="pop3_incoming">Recebimento (POP3)</string>
+    <string name="pop3_note">O POP3 só dá ao app sua caixa de entrada. Lido, com estrela, arquivado e excluído ficam guardados neste telefone, e as mensagens continuam no servidor para seus outros dispositivos as receberem. Use IMAP se o seu provedor oferecer.</string>
 </resources>

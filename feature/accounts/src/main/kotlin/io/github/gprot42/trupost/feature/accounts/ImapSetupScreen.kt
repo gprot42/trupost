@@ -58,6 +58,7 @@ import io.github.gprot42.trupost.providers.imap.ImapConfig
 import io.github.gprot42.trupost.providers.imap.ImapPreset
 import io.github.gprot42.trupost.providers.imap.ImapPresets
 import io.github.gprot42.trupost.providers.imap.ImapSetupResult
+import io.github.gprot42.trupost.providers.imap.Incoming
 import io.github.gprot42.trupost.providers.imap.Security
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -87,6 +88,8 @@ data class ImapSetupState(
     val errorDetail: String? = null,
     /** Changing an existing account's settings: the address is fixed and a blank password keeps the saved one. */
     val editing: Boolean = false,
+    /** POP3 instead of IMAP for incoming mail. */
+    val pop3: Boolean = false,
 )
 
 @HiltViewModel
@@ -104,9 +107,13 @@ class ImapSetupViewModel @Inject constructor(
         else -> null
     }
     private val editAccountId: String? = savedStateHandle.get<String>(ARG_ACCOUNT_ID)
+    private val pop3 = savedStateHandle.get<String>(ARG_PRESET) == "pop3" || editAccountId?.startsWith("pop3:") == true
     private var saved: ImapConfig? = null
     private val _state = MutableStateFlow(
-        ImapSetupState(preset = preset, showAdvanced = preset == null, editing = editAccountId != null),
+        ImapSetupState(
+            preset = preset, showAdvanced = preset == null, editing = editAccountId != null, pop3 = pop3,
+            imapPort = if (pop3) POP3_SSL_PORT else "993",
+        ),
     )
     val state = _state.asStateFlow()
 
@@ -117,8 +124,8 @@ class ImapSetupViewModel @Inject constructor(
                 saved = config
                 _state.update {
                     it.copy(
-                        email = id.removePrefix("imap:"),
-                        preset = ImapPresets.forEmail(id.removePrefix("imap:")),
+                        email = id.substringAfter(':'),
+                        preset = if (pop3) null else ImapPresets.forEmail(id.substringAfter(':')),
                         showAdvanced = true,
                         imapHost = config.imapHost, imapPort = config.imapPort.toString(), imapSecurity = config.imapSecurity,
                         smtpHost = config.smtpHost, smtpPort = config.smtpPort.toString(), smtpSecurity = config.smtpSecurity,
@@ -137,7 +144,11 @@ class ImapSetupViewModel @Inject constructor(
         val suggest = preset == null && domain.contains('.')
         s.copy(
             email = v,
-            imapHost = if (suggest && (s.imapHost.isBlank() || s.imapHost == "imap.${s.email.substringAfter('@', "")}")) "imap.$domain" else s.imapHost,
+            imapHost = if (suggest && (s.imapHost.isBlank() || s.imapHost == "$incomingPrefix.${s.email.substringAfter('@', "")}")) {
+                "$incomingPrefix.$domain"
+            } else {
+                s.imapHost
+            },
             smtpHost = if (suggest && (s.smtpHost.isBlank() || s.smtpHost == "smtp.${s.email.substringAfter('@', "")}")) "smtp.$domain" else s.smtpHost,
             username = if (s.username.isBlank() || s.username == s.email) v else s.username,
             error = null,
@@ -166,6 +177,7 @@ class ImapSetupViewModel @Inject constructor(
             ImapConfig(
                 s.imapHost.trim(), imapPort, s.imapSecurity, s.smtpHost.trim(), smtpPort, s.smtpSecurity,
                 s.username.trim().ifBlank { s.email.trim() }, appendSentCopy = saved?.appendSentCopy ?: true,
+                incoming = if (s.pop3) Incoming.POP3 else Incoming.IMAP,
             )
         }
         _state.update { it.copy(working = true, error = null) }
@@ -188,7 +200,11 @@ class ImapSetupViewModel @Inject constructor(
     private fun fail(error: ImapError, detail: String? = null) =
         _state.update { it.copy(working = false, error = error, errorDetail = detail) }
 
+    /** The usual name of the incoming server: imap.example.com or pop.example.com. */
+    private val incomingPrefix = if (pop3) "pop" else "imap"
+
     companion object {
+        private const val POP3_SSL_PORT = "995"
         const val ARG_PRESET = "preset"
         const val ARG_ACCOUNT_ID = "accountId"
     }
@@ -217,7 +233,8 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                 title = if (s.editing) {
                     stringResource(R.string.imap_title_edit)
                 } else {
-                    s.preset?.let { stringResource(R.string.imap_title_preset, it.name) } ?: stringResource(R.string.imap_title_other)
+                    s.preset?.let { stringResource(R.string.imap_title_preset, it.name) }
+                        ?: stringResource(if (s.pop3) R.string.pop3_title else R.string.imap_title_other)
                 },
                 subtitle = stringResource(R.string.imap_subtitle),
             )
@@ -229,6 +246,7 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                 }
             }
             s.error?.let { Notice(errorText(it, s.errorDetail), tone = NoticeTone.Warning) }
+            if (s.pop3 && !s.editing) Notice(stringResource(R.string.pop3_note))
 
             Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
@@ -257,11 +275,11 @@ fun ImapSetupRoute(onBack: () -> Unit, onDone: () -> Unit, onOpenSettings: (() -
                 }
                 if (s.showAdvanced) {
                     ServerFields(
-                        title = stringResource(R.string.imap_incoming),
+                        title = stringResource(if (s.pop3) R.string.pop3_incoming else R.string.imap_incoming),
                         host = s.imapHost, port = s.imapPort, security = s.imapSecurity,
                         onHost = { v -> viewModel.update { copy(imapHost = v) } },
                         onPort = { v -> viewModel.update { copy(imapPort = v.filter(Char::isDigit).take(5)) } },
-                        onSecurity = { v -> viewModel.update { copy(imapSecurity = v, imapPort = if (v == Security.SSL_TLS) "993" else "143") } },
+                        onSecurity = { v -> viewModel.update { copy(imapSecurity = v, imapPort = incomingPort(v, pop3)) } },
                     )
                     ServerFields(
                         title = stringResource(R.string.imap_outgoing),
@@ -330,4 +348,12 @@ private fun errorText(error: ImapError, detail: String?): String = when (error) 
     ImapError.CANNOT_REACH -> stringResource(R.string.imap_error_reach)
     ImapError.SECURE_FAILED -> stringResource(R.string.imap_error_secure)
     ImapError.OTHER -> stringResource(R.string.imap_error_other, detail.orEmpty())
+}
+
+/** The standard port for incoming mail: IMAP 993 (TLS) or 143, POP3 995 (TLS) or 110. */
+private fun incomingPort(security: Security, pop3: Boolean): String = when {
+    pop3 && security == Security.SSL_TLS -> "995"
+    pop3 -> "110"
+    security == Security.SSL_TLS -> "993"
+    else -> "143"
 }

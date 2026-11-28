@@ -52,3 +52,5 @@ SMTP). `adb logcat -s ImapEngine` shows which sync path each folder took (`Full`
 `ChangedSince`, `CompareAll`) and when IDLE reports a change.
 
 Remove it afterwards with `podman rm -f mail-dovecot`.
+
+POP3 is on port `3110` (no encryption), for trying **Other (POP3)**: forward it with `adb reverse tcp:3110 tcp:3110`.

@@ -59,4 +59,9 @@
     <string name="imap_error_reach">Couldn\'t reach the mail server. Check the server name, port and your connection.</string>
     <string name="imap_error_secure">Couldn\'t make a secure connection. Check the security setting and port.</string>
     <string name="imap_error_other">The server said: %1$s</string>
+    <string name="accounts_pop3">Other (POP3)</string>
+    <string name="accounts_pop3_subtitle">Inbox only, for providers without IMAP</string>
+    <string name="pop3_title">Add a POP3 account</string>
+    <string name="pop3_incoming">Incoming (POP3)</string>
+    <string name="pop3_note">POP3 only gives the app your inbox. Read, starred, archived and deleted are kept on this phone, and messages stay on the server so your other devices still get them. Use IMAP instead if your provider offers it.</string>
 </resources>

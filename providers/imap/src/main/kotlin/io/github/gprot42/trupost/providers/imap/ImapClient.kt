@@ -2,21 +2,15 @@ package io.github.gprot42.trupost.providers.imap
 
 import io.github.gprot42.trupost.core.model.EmailAddress
 import io.github.gprot42.trupost.core.model.SearchFilters
-import jakarta.mail.Address
 import jakarta.mail.FetchProfile
 import jakarta.mail.Flags
 import jakarta.mail.Folder
 import jakarta.mail.Message
-import jakarta.mail.Multipart
-import jakarta.mail.Part
 import jakarta.mail.Session
 import jakarta.mail.Transport
 import jakarta.mail.UIDFolder
 import jakarta.mail.event.MailEvent
-import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
-import jakarta.mail.internet.MimePart
-import jakarta.mail.internet.MimeUtility
 import jakarta.mail.search.AndTerm
 import jakarta.mail.search.BodyTerm
 import jakarta.mail.search.ComparisonTerm
@@ -226,48 +220,11 @@ class ImapClient(
     }
 
     fun body(folder: String, uid: Long): ImapBody? = withFolder(folder, Folder.READ_ONLY) { f ->
-        val message = f.getMessageByUID(uid) ?: return@withFolder null
-        var html: String? = null
-        var plain: String? = null
-        val attachments = mutableListOf<ImapAttachment>()
-        var calendar: String? = null
-        fun walk(part: Part, path: String) {
-            // A meeting invitation: an unnamed text/calendar part, an .ics file, or both. Small, so read it now.
-            if (calendar == null && (part.isMimeType("text/calendar") || part.fileName?.endsWith(".ics", ignoreCase = true) == true)) {
-                calendar = runCatching { part.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
-            }
-            when {
-                part.isMimeType("multipart/*") -> {
-                    val mp = part.content as Multipart
-                    for (i in 0 until mp.count) walk(mp.getBodyPart(i), if (path.isEmpty()) "${i + 1}" else "$path.${i + 1}")
-                }
-                part.isMimeType("message/rfc822") -> walk(part.content as Part, path)
-                isAttachment(part) -> {
-                    val contentId = (part as? MimePart)?.contentID?.trim()?.removePrefix("<")?.removeSuffix(">")
-                    attachments += ImapAttachment(
-                        partPath = path.ifEmpty { "1" },
-                        filename = part.fileName?.let { runCatching { MimeUtility.decodeText(it) }.getOrDefault(it) } ?: "attachment",
-                        mimeType = part.contentType.substringBefore(';').trim().lowercase(),
-                        size = part.size.toLong().coerceAtLeast(0),
-                        contentId = contentId,
-                        isInline = contentId != null && !Part.ATTACHMENT.equals(part.disposition, ignoreCase = true),
-                    )
-                }
-                part.isMimeType("text/html") && html == null -> html = part.content as? String
-                part.isMimeType("text/plain") && plain == null -> plain = part.content as? String
-            }
-        }
-        walk(message, "")
-        ImapBody(html, plain, attachments, calendar)
+        f.getMessageByUID(uid)?.let(MimeReading::body)
     }
 
     fun downloadPart(folder: String, uid: Long, partPath: String): ByteArray = withFolder(folder, Folder.READ_ONLY) { f ->
-        var part: Part = checkNotNull(f.getMessageByUID(uid)) { "message gone" }
-        for (segment in partPath.split('.').map { it.toInt() }) {
-            while (part.isMimeType("message/rfc822")) part = part.content as Part
-            part = if (part.isMimeType("multipart/*")) (part.content as Multipart).getBodyPart(segment - 1) else part
-        }
-        part.inputStream.use { it.readBytes() }
+        MimeReading.part(checkNotNull(f.getMessageByUID(uid)) { "message gone" }, partPath)
     }
 
     fun setFlag(folder: String, uids: List<Long>, flag: Flags.Flag, value: Boolean) = withFolder(folder, Folder.READ_WRITE) { f ->
@@ -402,38 +359,8 @@ class ImapClient(
         )
     }
 
-    private fun toImapMessage(f: IMAPFolder, m: MimeMessage): ImapMessage {
-        val from = (m.from?.firstOrNull() as? InternetAddress)?.let { EmailAddress(it.address, it.personal) }
-        return ImapMessage(
-            uid = f.getUID(m),
-            messageId = m.messageID,
-            inReplyTo = m.getHeader("In-Reply-To", null),
-            references = m.getHeader("References", " "),
-            from = from,
-            to = m.getRecipients(Message.RecipientType.TO).format(),
-            cc = m.getRecipients(Message.RecipientType.CC).format(),
-            replyTo = m.getHeader("Reply-To", ",")?.let { runCatching { MimeUtility.decodeText(it) }.getOrDefault(it) }.orEmpty(),
-            subject = m.subject.orEmpty(),
-            receivedAt = (m.receivedDate ?: m.sentDate ?: Date()).time,
-            seen = m.isSet(Flags.Flag.SEEN),
-            flagged = m.isSet(Flags.Flag.FLAGGED),
-            hasAttachments = m.isMimeType("multipart/mixed"),
-            listUnsubscribe = m.getHeader("List-Unsubscribe", ",")?.let(MimeUtility::unfold),
-            listUnsubscribePost = m.getHeader("List-Unsubscribe-Post", null),
-            // Topmost header = added by your own provider; one per line, first line wins in core:safety.
-            authResults = m.getHeader("Authentication-Results")?.joinToString("\n") { MimeUtility.unfold(it) },
-            // More than one Autocrypt header means "ignore them all" by the standard.
-            autocrypt = m.getHeader("Autocrypt")?.singleOrNull()?.let(MimeUtility::unfold),
-            readReceiptRequested = m.getHeader("Disposition-Notification-To") != null || m.getHeader("Return-Receipt-To") != null,
-        )
-    }
-
-    private fun Array<Address>?.format(): String = this.orEmpty().joinToString(", ") { (it as? InternetAddress)?.toUnicodeString() ?: it.toString() }
-
-    private fun isAttachment(part: Part): Boolean =
-        Part.ATTACHMENT.equals(part.disposition, ignoreCase = true) ||
-            (!part.fileName.isNullOrBlank() && !part.isMimeType("text/plain") && !part.isMimeType("text/html")) ||
-            (Part.INLINE.equals(part.disposition, ignoreCase = true) && !part.fileName.isNullOrBlank())
+    private fun toImapMessage(f: IMAPFolder, m: MimeMessage): ImapMessage =
+        MimeReading.headers(m, f.getUID(m), seen = m.isSet(Flags.Flag.SEEN), flagged = m.isSet(Flags.Flag.FLAGGED))
 
     private companion object {
         val NOT_FOLDERS = listOf("\\Noselect", "\\All", "\\Flagged", "\\Important")
