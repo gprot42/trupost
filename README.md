@@ -95,13 +95,14 @@ See [PLAN.md](PLAN.md) for the roadmap and architecture.
 
 The screenshots show the made-up mailbox of the local test server ([docs/dev-mail-server.md](docs/dev-mail-server.md)), not anyone's real mail.
 
-## Inspired by Edison, not a clone
+## What makes it different
 
-Edison Mail showed that a free email app can sort your mail for you, with packages, travel and receipts surfaced automatically and one-tap unsubscribe. We liked that idea and asked what it would look like **without anyone else reading your mail**.
+Trupost was started as a private alternative to Edison Mail, which turns the commercial email in its users' inboxes
+into data products sold to business subscribers. [docs/edison.md](docs/edison.md) sets out what Edison's own
+privacy policy and press coverage say, with sources, and compares the two apps. Trupost is not a copy of Edison: its
+name, design and code are its own.
 
-This project is not a copy of Edison:
-- **Its own name, branding, design and code.** It uses none of Edison's code, artwork, icons, layouts or wording.
-- **Its own feature set.** Some features overlap, because any modern email app has a unified inbox, snooze and undo send. The features below are what make this app different. Items marked *planned* are on the roadmap and not built yet.
+Items marked *planned* are on the roadmap and not built yet.
 
 | Feature | What it does |
 |---|---|
@@ -136,42 +137,6 @@ The goal is a calmer, clearer interface than other email apps, not a reskin of o
 6. **A distinct identity.** It has its own palette, type scale, icon and motion. It never borrows Edison's colours, logo or screen layouts.
 
 The current screens are functional Material 3 placeholders. A dedicated design pass replaces them before the inbox-management features land (see the plan).
-
-## Why build another email app? What Edison does with your data
-
-Edison Mail is a popular free email app with features similar to the ones this project has. Its business model works differently, though. The summary below comes from Edison's own [privacy policy](https://www.edisonmail.com/privacy) (last revised 23 September 2026), mostly paraphrased. Policies change, so read the current version yourself before relying on this. This is not legal advice.
-
-### Edison processes your mail, not just your phone
-- When you connect an account, the policy says you authorize Edison to access and process the email in it. Edison also collects the content you receive.
-- The policy says the mobile app connects directly to your mail provider. It does **not** say whether push notifications, the Assistant or cross-device sync run through Edison's servers. It also does not say whether your login tokens are stored on those servers.
-- It mentions outside service providers for hosting and data storage. Data is encrypted in transit and at rest, and may be kept for as long as your account is active.
-
-### It extracts purchase data from your email and sells it
-- Edison scans your mail to find commercial messages: purchases, receipts, bills, subscriptions, boarding passes and package shipments.
-- Information from those emails is de-identified and used for analytics and research. It is provided to Edison's affiliates, including the research firm **YipitData**, and sold to business subscribers.
-- The policy says Edison doesn't try to re-identify the data it sells to business subscribers.
-
-### What you can opt out of, and what you can't
-- The **Manage Privacy** page in the app's settings lets you ask Edison to stop providing your information to business subscribers.
-- That opt-out only stops the data from being passed on. The policy does not offer a way to stop the scanning itself. Opting out also doesn't remove information already included in the de-identified data.
-- Residents of the EU, UK and Switzerland have extra rights to object to this processing.
-- The policy describes no "local only" or on-device mode.
-
-### Gmail-specific terms
-- Edison's Gmail section says it won't transfer Gmail data to others unless that is needed to provide or improve its features. These restrictions don't apply to accounts connected with an app password. The policy doesn't explain how this fits with the purchase-data sharing described above.
-
-### Past incident
-- In May 2020, a server-side bug briefly let some Edison iOS users see and send mail from other people's accounts ([MacRumors report](https://forums.macrumors.com/threads/edison-mail-sync-bug-allowing-access-to-other-users-email-accounts-updated.2236378/post-28475843)). Edison fixed it within a day. It shows the risk of any design where a company's servers can read your mail.
-
-### How this app is different
-
-| | Edison Mail | This app |
-|---|---|---|
-| Who reads your email | The app, plus Edison's processing for features and commercial data | Only the app on your phone |
-| Purchase or receipt data sold | Yes (de-identified), with an opt-out from sharing only | Never: there is no server to send it to |
-| Assistant categories (packages, travel, receipts) | Processed by Edison | Computed on your device |
-| Login tokens | Storage location not stated | Gmail: held by Google Play services. Other accounts: encrypted on your device with a key kept in the phone's secure hardware. |
-| Backups | n/a | Mail and tokens are excluded from Android cloud backup |
 
 ## Building
 
