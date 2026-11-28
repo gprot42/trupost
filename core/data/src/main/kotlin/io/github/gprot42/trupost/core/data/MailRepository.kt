@@ -109,6 +109,13 @@ class MailRepository @Inject constructor(
 
     suspend fun messageDetail(id: MessageId): MessageDetail? = messageDao.getWithDetails(id.value)?.toModel()
 
+    /** The message exactly as the server has it, or null when that isn't available (offline, gone, demo). */
+    suspend fun rawMessage(id: MessageId): ByteArray? {
+        val message = messageDao.get(id.value) ?: return null
+        val account = accountDao.get(message.accountId)?.toModel() ?: return null
+        return engines.forAccount(account).rawMessage(account, id)
+    }
+
     /** Fetches any bodies in the thread that aren't cached yet. */
     suspend fun ensureBodies(threadId: ThreadId) {
         for (m in messageDao.getThread(threadId.value)) {

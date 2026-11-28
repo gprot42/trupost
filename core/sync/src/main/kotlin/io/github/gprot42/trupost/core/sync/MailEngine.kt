@@ -34,6 +34,12 @@ interface MailEngine {
     suspend fun downloadAttachment(account: Account, attachment: Attachment): ByteArray
 
     /**
+     * The message exactly as the server has it (RFC 822 bytes), for checking signatures over the original and
+     * for exporting. Null when the provider can't give it or the message is gone.
+     */
+    suspend fun rawMessage(account: Account, messageId: MessageId): ByteArray? = null
+
+    /**
      * Apply a queued local change to the server. Must be idempotent: ops are retried.
      * Throws [PermanentFailureException] when retrying cannot help, [ReauthRequiredException] when access is gone.
      */

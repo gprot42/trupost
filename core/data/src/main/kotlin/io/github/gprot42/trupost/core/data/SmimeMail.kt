@@ -20,10 +20,10 @@ import javax.inject.Singleton
  * Reading S/MIME mail. Three shapes arrive:
  * - encrypted: everything is inside a "smime.p7m" attachment, usually signed inside the encryption;
  * - signed with the content inside the signature (also a "smime.p7m"), which some mail apps send;
- * - signed in the ordinary way: readable text plus a "smime.p7s" signature. Checking that signature needs the
- *   message's exact original bytes, which the app doesn't keep, so it isn't checked. The sender's certificate
- *   inside it is still collected (if an authority the phone trusts vouches for it), which is what lets you send
- *   them encrypted mail afterwards.
+ * - signed in the ordinary way: readable text plus a "smime.p7s" signature. The signature covers the exact bytes
+ *   the sender wrote, so the original is fetched from the server to check it. Offline (or for a provider that can't
+ *   give the original) it says so instead. Either way the sender's certificate is collected if an authority the
+ *   phone trusts vouches for it, which is what lets you send them encrypted mail afterwards.
  */
 @Singleton
 class SmimeMail @Inject constructor(
@@ -41,8 +41,7 @@ class SmimeMail @Inject constructor(
             if (p7m != null) {
                 openContainer(read(p7m), from)
             } else {
-                val certs = Smime.readCertificates(read(checkNotNull(signature(message))))
-                OpenedMail(OpenedMail.Outcome.SIGNED_UNCHECKED, encrypted = false, certificateSaved = smime.learn(certs, from) != null)
+                openClearSigned(message, from)
             }
         } catch (e: SmimeException.NoMatchingKey) {
             MailLog.i(TAG, "not for a certificate on this phone: ${e.message}")
@@ -54,6 +53,19 @@ class SmimeMail @Inject constructor(
             MailLog.w(TAG, "couldn't fetch the S/MIME part", e)
             OpenedMail(OpenedMail.Outcome.BROKEN)
         }
+    }
+
+    /** Checks a clear-signed message against its original; collects the certificate when that can't be done. */
+    private suspend fun openClearSigned(message: MessageDetail, from: String): OpenedMail {
+        val original = runCatching { mail.rawMessage(message.summary.id) }
+            .onFailure { MailLog.w(TAG, "couldn't fetch the original to check its signature", it) }
+            .getOrNull()
+        val signed = original?.takeIf { "multipart/signed" in SmimeMime.headersOf(it).lowercase() }?.let(SmimeMime::splitSigned)
+        if (signed != null) {
+            return result(signed.content, signer(Smime.verifyDetached(signed.content, signed.signature), from), encrypted = false)
+        }
+        val certs = Smime.readCertificates(read(checkNotNull(signature(message))))
+        return OpenedMail(OpenedMail.Outcome.SIGNED_UNCHECKED, encrypted = false, certificateSaved = smime.learn(certs, from) != null)
     }
 
     private suspend fun openContainer(data: ByteArray, from: String): OpenedMail = when (Smime.kind(data)) {

@@ -334,6 +334,12 @@ class ImapEngine @Inject constructor(
         c.liveUids(folder).map { RemoteDraft("$validity:$it", it.toString()) }
     }
 
+    override suspend fun rawMessage(account: Account, messageId: MessageId): ByteArray? = withClient(account) { c, _ ->
+        val row = messageDao.get(messageId.value) ?: return@withClient null
+        val ref = locate(c, row) ?: return@withClient null
+        c.raw(ref.folder, ref.uid)
+    }
+
     override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withClient(account) { c, _ ->
         val folder = c.roles().drafts ?: return@withClient null
         draftUid(remoteId, c.status(folder).uidValidity)?.let { c.raw(folder, it) }

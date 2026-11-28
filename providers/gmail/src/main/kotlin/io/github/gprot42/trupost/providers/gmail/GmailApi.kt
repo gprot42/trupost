@@ -100,6 +100,7 @@ interface GmailApi {
         const val BASE_URL = "https://gmail.googleapis.com/"
         const val FORMAT_METADATA = "metadata"
         const val FORMAT_FULL = "full"
+        const val FORMAT_RAW = "raw"
 
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
@@ -166,6 +167,8 @@ data class GmailMessage(
     /** Epoch millis as a string. */
     val internalDate: String? = null,
     val payload: MessagePart? = null,
+    /** The whole message, base64url, when asked for with format=raw. */
+    val raw: String? = null,
 )
 
 @Serializable

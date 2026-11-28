@@ -254,6 +254,16 @@ class GmailEngine @Inject constructor(
         api.listDrafts(auth).drafts.orEmpty().map { RemoteDraft(it.id, it.message?.id.orEmpty()) }
     }
 
+    override suspend fun rawMessage(account: Account, messageId: MessageId): ByteArray? = withAuth(account) { auth ->
+        val local = messageDao.get(messageId.value) ?: return@withAuth null
+        try {
+            api.getMessage(auth, local.remoteId, GmailApi.FORMAT_RAW).raw?.let { Base64.getUrlDecoder().decode(it) }
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+            null
+        }
+    }
+
     override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withAuth(account) { auth ->
         try {
             api.getDraft(auth, remoteId).message?.raw?.let { Base64.getUrlDecoder().decode(it) }

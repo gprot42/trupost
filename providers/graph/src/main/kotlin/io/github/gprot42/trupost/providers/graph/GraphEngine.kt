@@ -324,6 +324,16 @@ class GraphEngine @Inject constructor(
         api.drafts(bearer).value.map { RemoteDraft(it.id, it.changeKey.orEmpty()) }
     }
 
+    override suspend fun rawMessage(account: Account, messageId: MessageId): ByteArray? = withAuth(account) { bearer ->
+        val row = messageDao.get(messageId.value) ?: return@withAuth null
+        try {
+            api.mime(bearer, row.remoteId).use { it.bytes() }
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+            null
+        }
+    }
+
     override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withAuth(account) { bearer ->
         try {
             api.mime(bearer, remoteId).use { it.bytes() }
