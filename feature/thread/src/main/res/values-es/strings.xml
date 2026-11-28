@@ -188,4 +188,6 @@
         <item quantity="many">%1$d enlaces llevan a otro sitio del que muestran: el primero %2$s.</item>
         <item quantity="other">%1$d enlaces llevan a otro sitio del que muestran: el primero %2$s.</item>
     </plurals>
+    <string name="pgp_needs_security_key">Este mensaje está cifrado para la clave de tu llave de seguridad.</string>
+    <string name="pgp_use_security_key">Usar llave de seguridad</string>
 </resources>

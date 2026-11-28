@@ -1,5 +1,7 @@
 package io.github.gprot42.trupost.core.crypto
 
+import io.github.gprot42.trupost.core.crypto.card.CardInfo
+import io.github.gprot42.trupost.core.crypto.card.CardSlot
 import org.bouncycastle.bcpg.PublicKeyAlgorithmTags
 import org.bouncycastle.bcpg.sig.KeyFlags
 import org.bouncycastle.openpgp.PGPKeyRing
@@ -125,6 +127,16 @@ internal object PgpKeys {
             it.isSigningKey && !it.isPrivateKeyEmpty && isLive(it.publicKey) && allows(primary, it.publicKey, KeyFlags.SIGN_DATA)
         }
     }
+
+    /** The key in [ring] that sits in the card's decryption slot, if the ring holds it. */
+    fun cardDecryptionKey(ring: PGPPublicKeyRing, info: CardInfo): PGPPublicKey? =
+        keyWithFingerprint(ring, info.fingerprints[CardSlot.DECRYPT])?.takeIf { it.isEncryptionKey }
+
+    /** The key in [ring] that sits in the card's signing slot, if the ring holds it. */
+    fun cardSigningKey(ring: PGPPublicKeyRing, info: CardInfo): PGPPublicKey? = keyWithFingerprint(ring, info.fingerprints[CardSlot.SIGN])
+
+    private fun keyWithFingerprint(ring: PGPPublicKeyRing, fingerprint: String?): PGPPublicKey? =
+        fingerprint?.let { fp -> ring.publicKeys.asSequence().firstOrNull { fingerprint(it) == fp } }
 
     /** The key a signature names, with its ring, if we have it and it is entitled to sign for that ring. */
     fun verificationKey(rings: List<PGPPublicKeyRing>, keyId: Long): Pair<PGPPublicKeyRing, PGPPublicKey>? =

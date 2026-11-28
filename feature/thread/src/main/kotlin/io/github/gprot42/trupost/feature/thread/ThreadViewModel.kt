@@ -186,6 +186,15 @@ class ThreadViewModel @Inject constructor(
         }
     }
 
+    /** Opens a message encrypted to a security key: the app-wide prompt asks for the PIN and the key. */
+    fun openWithSecurityKey(messageId: String) {
+        viewModelScope.launch {
+            val message = stored.first().firstOrNull { it.summary.id.value == messageId } ?: return@launch
+            val result = pgpMail.openWithSecurityKey(message)
+            _opened.update { it + (messageId to result) }
+        }
+    }
+
     /** Saves the public key a message carries, so mail to that person can be encrypted. */
     fun saveKey(messageId: String) {
         viewModelScope.launch {

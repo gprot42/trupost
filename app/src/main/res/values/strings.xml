@@ -25,4 +25,20 @@
         <item quantity="one">%d file couldn\'t be attached.</item>
         <item quantity="other">%d files couldn\'t be attached.</item>
     </plurals>
+    <string name="security_key_title_set_up">Read your security key</string>
+    <string name="security_key_title_open">Open with your security key</string>
+    <string name="security_key_title_draft">Open this encrypted draft</string>
+    <string name="security_key_title_send">Sign and send with your security key</string>
+    <string name="security_key_pin">Security key PIN</string>
+    <string name="security_key_wrong_pin">Wrong PIN. %1$d tries left before the key blocks it.</string>
+    <string name="security_key_present">Hold your security key to the back of the phone, or plug it in.</string>
+    <string name="security_key_working">Keep holding the key…</string>
+    <string name="security_key_blocked">The PIN is blocked after too many wrong tries. Unblock it on a computer with the admin PIN or reset code (for example: gpg --card-edit, then passwd).</string>
+    <string name="security_key_wrong_key">That\'s a different security key. Use the one with this account\'s key on it.</string>
+    <string name="security_key_lost">The connection was lost. Hold the key still against the phone until it\'s done.</string>
+    <string name="security_key_not_openpgp">This key has no OpenPGP keys on it.</string>
+    <string name="security_key_usb_refused">Android wasn\'t allowed to use the plugged-in key. Unplug it and plug it in again to be asked again.</string>
+    <string name="security_key_continue">Continue</string>
+    <string name="security_key_cancel">Cancel</string>
+    <string name="security_key_close">Close</string>
 </resources>

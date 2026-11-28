@@ -184,4 +184,6 @@
         <item quantity="one">%1$d Link führt woandershin als angezeigt: er %2$s.</item>
         <item quantity="other">%1$d Links führen woandershin als angezeigt: der erste %2$s.</item>
     </plurals>
+    <string name="pgp_needs_security_key">Diese Nachricht ist für den Schlüssel auf deinem Sicherheitsschlüssel verschlüsselt.</string>
+    <string name="pgp_use_security_key">Sicherheitsschlüssel verwenden</string>
 </resources>

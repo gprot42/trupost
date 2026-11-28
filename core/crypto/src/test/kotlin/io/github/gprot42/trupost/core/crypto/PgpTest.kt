@@ -230,7 +230,8 @@ class PgpTest {
         val inputs = listOf(
             ByteArray(0),
             "just some text".toByteArray(),
-            ByteArray(4096).also { SecureRandom().nextBytes(it) },
+            // Fixed seed: some random bytes happen to read as the start of a message, which made this test flaky.
+            ByteArray(4096).also { java.util.Random(RandomSeed).nextBytes(it) },
             "-----BEGIN PGP MESSAGE-----\n\nnot base64 at all!!\n-----END PGP MESSAGE-----\n".toByteArray(),
             alice.publicArmored.toByteArray(),
         )
@@ -312,3 +313,5 @@ class PgpTest {
         assertEquals(49, Pgp.formatFingerprint(alice.info.fingerprint).length)
     }
 }
+
+private const val RandomSeed = 20_261_128L

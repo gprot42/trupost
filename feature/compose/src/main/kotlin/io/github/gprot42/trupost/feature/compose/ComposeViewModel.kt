@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.data.MissingPgpKeyException
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeyCancelledException
 import io.github.gprot42.trupost.core.ai.DraftText
 import io.github.gprot42.trupost.core.html.ComposeHtml
 import io.github.gprot42.trupost.core.data.AccountRepository
@@ -278,7 +280,7 @@ class ComposeViewModel @Inject constructor(
      */
     private suspend fun openEncrypted(body: String, canEncrypt: Boolean): Pair<String, Boolean> {
         if (crypto.isSealed(body)) {
-            val plain = crypto.openDraft(body)
+            val plain = crypto.openDraft(body, withSecurityKey = true)
             if (plain == null) MailLog.w(TAG, "couldn't open the encrypted draft")
             return (plain ?: body) to (plain != null)
         }
@@ -299,6 +301,7 @@ class ComposeViewModel @Inject constructor(
     /** Send later: same checks as Send, then the outbox holds it until [atMillis]. */
     fun schedule(atMillis: Long) = sendAt(atMillis)
 
+    @Suppress("SwallowedException") // closing the security-key prompt is an answer: the message stays unsent
     private fun sendAt(atMillis: Long?) {
         val s = _state.value
         val id = draftId ?: return
@@ -316,6 +319,16 @@ class ComposeViewModel @Inject constructor(
                 }
                 _state.update { it.copy(sending = true) }
                 save()
+                // An account whose key is on a security key seals and signs now, while the key is at hand.
+                try {
+                    drafts.sealWithSecurityKey(id)
+                } catch (e: SecurityKeyCancelledException) {
+                    _state.update { it.copy(sending = false) }
+                    return@launch
+                } catch (e: MissingPgpKeyException) {
+                    _state.update { it.copy(sending = false, error = ComposeError.NoKeys(e.addresses)) }
+                    return@launch
+                }
                 if (atMillis == null) drafts.send(id) else drafts.schedule(id, atMillis)
                 _events.send(ComposeEvent.Sent)
             }

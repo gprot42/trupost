@@ -200,7 +200,10 @@ fun ThreadRoute(
     )
     val opened by viewModel.opened.collectAsStateWithLifecycle()
     val offeredKeys by viewModel.offeredKeys.collectAsStateWithLifecycle()
-    val pgp = PgpNotes(opened, offeredKeys, onOpenFile = viewModel::openDecryptedFile, onSaveKey = viewModel::saveKey)
+    val pgp = PgpNotes(
+        opened, offeredKeys, onOpenFile = viewModel::openDecryptedFile, onSaveKey = viewModel::saveKey,
+        onUseSecurityKey = viewModel::openWithSecurityKey,
+    )
     var linkMenu by remember { mutableStateOf<Uri?>(null) }
     CompositionLocalProvider(
         LocalBodyStyle provides bodyStyle,
@@ -941,6 +944,7 @@ class PgpNotes(
     val offersKey: Set<String> = emptySet(),
     val onOpenFile: (String, OpenedFile) -> Unit = { _, _ -> },
     val onSaveKey: (String) -> Unit = {},
+    val onUseSecurityKey: (String) -> Unit = {},
 )
 
 val LocalPgpNotes = compositionLocalOf { PgpNotes() }
@@ -962,8 +966,16 @@ private fun PgpNotice(messageId: String) {
             OpenedMail.Outcome.NO_KEY -> stringResource(R.string.pgp_no_key) to NoticeTone.Caution
             OpenedMail.Outcome.NOT_FOR_YOU -> stringResource(R.string.pgp_not_for_you) to NoticeTone.Caution
             OpenedMail.Outcome.BROKEN -> stringResource(R.string.pgp_broken) to NoticeTone.Warning
+            OpenedMail.Outcome.NEEDS_SECURITY_KEY, OpenedMail.Outcome.SECURITY_KEY_CANCELLED ->
+                stringResource(R.string.pgp_needs_security_key) to NoticeTone.Info
         }
-        Notice(text = text, tone = tone)
+        val needsKey = mail.outcome == OpenedMail.Outcome.NEEDS_SECURITY_KEY || mail.outcome == OpenedMail.Outcome.SECURITY_KEY_CANCELLED
+        Notice(
+            text = text,
+            tone = tone,
+            actionLabel = if (needsKey) stringResource(R.string.pgp_use_security_key) else null,
+            onAction = { notes.onUseSecurityKey(messageId) },
+        )
     }
     if (messageId in notes.offersKey) {
         Notice(

@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeyPurpose
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.DraftDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
@@ -90,6 +91,7 @@ class DraftRepository @Inject constructor(
         // A draft kept encrypted (to yourself) is one to send encrypted: open it, then seal the whole content,
         // attachments included, for its recipients, with whichever standard all of them can read.
         if (!crypto.isSealed(kept.body)) return readable(row, kept, account)
+        if (pgp.securityKey(account.id.value) != null) return presealed(row, account)
         return try {
             sealed(readable(row, kept.copy(body = crypto.openDraft(kept.body) ?: unreadableDraft()), account), account)
         } catch (e: MissingPgpKeyException) {
@@ -97,6 +99,50 @@ class DraftRepository @Inject constructor(
             throw PermanentFailureException(e.message.orEmpty(), e)
         }
     }
+
+    /**
+     * An encrypted message from an account whose key is on a security key, as sealed when Send was tapped
+     * ([sealWithSecurityKey]); the key isn't here now to do it.
+     */
+    private suspend fun presealed(row: DraftWithAttachments, account: Account): OutgoingMessage {
+        val file = sealedFile(row.draft.id)
+        val stored = withContext(Dispatchers.IO) { file.takeIf { it.exists() }?.readText() }
+            ?: throw PermanentFailureException("This encrypted message needs your security key: open it and send it again")
+        val bare = readable(row, row.draft.copy(body = ""), account).copy(body = "", html = null, attachments = emptyList())
+        val sealed = stored.substringAfter('\n')
+        return if (stored.startsWith(SEALED_SMIME)) bare.copy(smimeEncrypted = sealed) else bare.copy(pgpEncrypted = sealed)
+    }
+
+    /**
+     * For an account whose OpenPGP key is on a security key: seals the draft for its recipients now, while the
+     * person is here to present the key (to open the draft kept encrypted, and to sign). Nothing to do for other
+     * drafts. Throws [io.github.gprot42.trupost.core.data.securitykey.SecurityKeyCancelledException] if they give up.
+     */
+    suspend fun sealWithSecurityKey(id: String) {
+        val row = draftDao.get(id) ?: return
+        val kept = row.draft
+        val account = accountDao.get(kept.accountId)?.toModel() ?: return
+        if (!crypto.isSealed(kept.body) || pgp.securityKey(account.id.value) == null) return
+        val everyone = (EmailAddress.parseList(kept.toLine) + EmailAddress.parseList(kept.ccLine) + EmailAddress.parseList(kept.bccLine))
+            .map { it.address }
+        val sealedBody = kept.body.toByteArray()
+        val stored = when (crypto.methodFor(account.id.value, everyone)) {
+            CryptoMethod.PGP -> SEALED_PGP + "\n" + pgp.encryptWithSecurityKey(account.id.value, everyone) { decrypt ->
+                MimeBuilder.buildContent(readable(row, kept.copy(body = decrypt(sealedBody).toString(Charsets.UTF_8)), account))
+            }
+            CryptoMethod.SMIME -> {
+                val body = pgp.decryptWithSecurityKey(account.id.value, sealedBody, SecurityKeyPurpose.SEND).plain.toString(Charsets.UTF_8)
+                SEALED_SMIME + "\n" + smime.sealFor(account.id.value, everyone, MimeBuilder.buildContent(readable(row, kept.copy(body = body), account)))
+            }
+            null -> throw MissingPgpKeyException(crypto.missing(everyone))
+        }
+        withContext(Dispatchers.IO) { sealedFile(id).apply { parentFile?.mkdirs() }.writeText(stored) }
+    }
+
+    /** A sealed copy is only good for the draft as it was: any change throws it away. */
+    private suspend fun forgetSealed(id: String) = withContext(Dispatchers.IO) { sealedFile(id).delete() }
+
+    private fun sealedFile(id: String) = File(draftDir(id), ".sealed-for-sending")
 
     private fun unreadableDraft(): Nothing = throw MissingPgpKeyException(listOf("the encrypted draft itself"))
 
@@ -246,6 +292,7 @@ class DraftRepository @Inject constructor(
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
+        forgetSealed(id)
         scheduleUpload(id)
     }
 
@@ -272,6 +319,7 @@ class DraftRepository @Inject constructor(
     }
 
     suspend fun removeAttachment(attachmentId: Long, path: String) {
+        draftDao.get(draftIdOf(path))?.let { forgetSealed(it.draft.id) }
         draftDao.deleteAttachment(attachmentId)
         withContext(Dispatchers.IO) { File(path).delete() }
     }
@@ -351,6 +399,7 @@ class DraftRepository @Inject constructor(
     private suspend fun copyIntoDraft(draftId: String, filename: String, mime: String, write: (java.io.OutputStream) -> Unit) =
         withContext(Dispatchers.IO) {
             val dir = draftDir(draftId).apply { mkdirs() }
+            sealedFile(draftId).delete()
             val file = File(dir, "${System.nanoTime()}-${MailRepository.safeFileName(filename)}")
             file.outputStream().use(write)
             draftDao.insertAttachment(DraftAttachmentEntity(draftId = draftId, filename = filename, mimeType = mime, path = file.absolutePath, sizeBytes = file.length()))
@@ -373,8 +422,13 @@ class DraftRepository @Inject constructor(
 
     private fun EmailAddress.format() = name?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
 
+    /** Attachments live in the draft's own folder, so the path names the draft. */
+    private fun draftIdOf(path: String): String = File(path).parentFile?.name.orEmpty()
+
     companion object {
         private const val TAG = "Drafts"
+        private const val SEALED_PGP = "pgp"
+        private const val SEALED_SMIME = "smime"
         private val EMAIL = Regex("""^[^@\s<>(),;:"]+@[^@\s<>(),;:"]+\.[^@\s<>(),;:"]+$""")
         fun workName(id: String) = "send-$id"
         private const val UPLOAD_DELAY_SECONDS = 8L

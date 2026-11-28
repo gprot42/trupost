@@ -3,7 +3,10 @@ package io.github.gprot42.trupost.core.data
 import android.content.Context
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.crypto.Pgp
+import io.github.gprot42.trupost.core.crypto.PgpDecrypted
 import io.github.gprot42.trupost.core.crypto.PgpException
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeyCancelledException
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeyPurpose
 import io.github.gprot42.trupost.core.crypto.PgpPublicKey
 import io.github.gprot42.trupost.core.crypto.PgpSignature
 import io.github.gprot42.trupost.core.html.HtmlSanitizer
@@ -67,6 +70,12 @@ class OpenedMail(
 
         /** Signed in the ordinary way (the text is readable as it is); the signature itself could not be checked here. */
         SIGNED_UNCHECKED,
+
+        /** Encrypted to the key on a security key: opens when the person taps and presents the key. */
+        NEEDS_SECURITY_KEY,
+
+        /** The person closed the security-key prompt; they can try again. */
+        SECURITY_KEY_CANCELLED,
     }
 }
 
@@ -83,12 +92,21 @@ class PgpMail @Inject constructor(
 ) {
     fun looksEncrypted(message: MessageDetail): Boolean = encryptedPart(message) != null || inlineBlock(message) != null
 
-    suspend fun open(message: MessageDetail): OpenedMail {
+    suspend fun open(message: MessageDetail): OpenedMail = open(message) { pgp.decrypt(it) }
+
+    /** Opens a message encrypted to a security key: asks for the PIN and the key (see [SecurityKeys]). */
+    suspend fun openWithSecurityKey(message: MessageDetail): OpenedMail = open(message) { data ->
+        val account = pgp.securityKeyAccountFor(data) ?: throw PgpException.NoMatchingKey(emptyList())
+        pgp.decryptWithSecurityKey(account, data, SecurityKeyPurpose.OPEN_MESSAGE)
+    }
+
+    @Suppress("SwallowedException") // needing the key, or not wanting to use it now, are outcomes to show, not errors
+    private suspend fun open(message: MessageDetail, decrypt: suspend (ByteArray) -> PgpDecrypted): OpenedMail {
         if (!pgp.hasAnyOwnKey()) return OpenedMail(OpenedMail.Outcome.NO_KEY)
         return try {
             val part = encryptedPart(message)
             if (part != null) {
-                val opened = pgp.decrypt(withContext(Dispatchers.IO) { mail.attachmentFile(part.id).readBytes() })
+                val opened = decrypt(withContext(Dispatchers.IO) { mail.attachmentFile(part.id).readBytes() })
                 // Inside PGP/MIME is a whole MIME entity: text, formatting and attachments.
                 val content = DraftMime.parse(opened.plain)
                 OpenedMail(
@@ -98,9 +116,13 @@ class PgpMail @Inject constructor(
                     content.attachments.map { OpenedFile(it.filename, it.mimeType, it.bytes) },
                 )
             } else {
-                val opened = pgp.decrypt(checkNotNull(inlineBlock(message)).toByteArray())
+                val opened = decrypt(checkNotNull(inlineBlock(message)).toByteArray())
                 OpenedMail(OpenedMail.Outcome.READ, MessageBody(null, opened.plain.toString(Charsets.UTF_8)), signer(opened.signature))
             }
+        } catch (e: NeedsSecurityKeyException) {
+            OpenedMail(OpenedMail.Outcome.NEEDS_SECURITY_KEY)
+        } catch (e: SecurityKeyCancelledException) {
+            OpenedMail(OpenedMail.Outcome.SECURITY_KEY_CANCELLED)
         } catch (e: PgpException.NoMatchingKey) {
             MailLog.i(TAG, "encrypted for keys that aren't here: ${e.keyIdsHex.size}")
             OpenedMail(OpenedMail.Outcome.NOT_FOR_YOU)

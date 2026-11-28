@@ -498,4 +498,17 @@
     <string name="backup_not_a_backup">This file isn\'t a Trupost backup.</string>
     <string name="backup_error">Something went wrong reading or writing the file. Nothing was changed.</string>
     <string name="backup_ok">OK</string>
+    <string name="security_key_use">Use a security key</string>
+    <string name="security_key_use_detail">Keep this account\'s OpenPGP key on a YubiKey, Nitrokey or other OpenPGP card, over NFC or USB</string>
+    <string name="security_key_in_use">On a security key</string>
+    <string name="security_key_serial">Key %1$s. Opening and signing mail asks for its PIN and the key.</string>
+    <string name="security_key_stop">Stop using the security key</string>
+    <string name="security_key_stop_detail">Go back to the key on this phone, if there is one</string>
+    <string name="security_key_stop_confirm">The app will stop asking for the security key for this account. Nothing on the key is changed, and you can set it up again later.</string>
+    <string name="security_key_footer">The secret keys stay on the security key; this phone keeps only the public certificate. Encrypted mail is signed when you tap Send, while you have the key.</string>
+    <string name="security_key_need_certificate">The key was read, but its public key isn\'t on this phone yet. Choose your public key file (for example, made with gpg --armor --export).</string>
+    <string name="security_key_choose_file">Choose file</string>
+    <string name="security_key_empty">This security key has no OpenPGP keys yet. Create or move them onto it on a computer first (for example with gpg --card-edit or keytocard).</string>
+    <string name="security_key_wrong_certificate">That file doesn\'t hold the public key for the keys on this security key.</string>
+    <string name="security_key_ok">OK</string>
 </resources>

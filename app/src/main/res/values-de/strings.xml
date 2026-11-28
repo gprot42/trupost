@@ -24,4 +24,20 @@
         <item quantity="one">%d Datei konnte nicht angehängt werden.</item>
         <item quantity="other">%d Dateien konnten nicht angehängt werden.</item>
     </plurals>
+    <string name="security_key_title_set_up">Sicherheitsschlüssel lesen</string>
+    <string name="security_key_title_open">Mit dem Sicherheitsschlüssel öffnen</string>
+    <string name="security_key_title_draft">Diesen verschlüsselten Entwurf öffnen</string>
+    <string name="security_key_title_send">Mit dem Sicherheitsschlüssel signieren und senden</string>
+    <string name="security_key_pin">PIN des Sicherheitsschlüssels</string>
+    <string name="security_key_wrong_pin">Falsche PIN. Noch %1$d Versuche, bevor der Schlüssel sie sperrt.</string>
+    <string name="security_key_present">Halte deinen Sicherheitsschlüssel an die Rückseite des Telefons oder stecke ihn ein.</string>
+    <string name="security_key_working">Schlüssel weiter festhalten …</string>
+    <string name="security_key_blocked">Die PIN ist nach zu vielen Fehlversuchen gesperrt. Entsperre sie an einem Computer mit der Admin-PIN oder dem Rücksetzcode (zum Beispiel: gpg --card-edit, dann passwd).</string>
+    <string name="security_key_wrong_key">Das ist ein anderer Sicherheitsschlüssel. Nimm den mit dem Schlüssel dieses Kontos.</string>
+    <string name="security_key_lost">Die Verbindung ist abgebrochen. Halte den Schlüssel ruhig ans Telefon, bis es fertig ist.</string>
+    <string name="security_key_not_openpgp">Auf diesem Schlüssel sind keine OpenPGP-Schlüssel.</string>
+    <string name="security_key_usb_refused">Android durfte den eingesteckten Schlüssel nicht verwenden. Zieh ihn ab und steck ihn wieder ein, um erneut gefragt zu werden.</string>
+    <string name="security_key_continue">Weiter</string>
+    <string name="security_key_cancel">Abbrechen</string>
+    <string name="security_key_close">Schließen</string>
 </resources>

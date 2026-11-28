@@ -1,5 +1,9 @@
 package io.github.gprot42.trupost.core.crypto
 
+import io.github.gprot42.trupost.core.crypto.card.CardInfo
+import io.github.gprot42.trupost.core.crypto.card.CardKey
+import io.github.gprot42.trupost.core.crypto.card.OpenPgpCard
+
 /**
  * OpenPGP for mail: key generation, encryption and decryption. Uses only Bouncy Castle's lightweight API,
  * because Android's built-in "BC" provider is a stripped copy that lacks what OpenPGP needs.
@@ -75,6 +79,49 @@ object Pgp {
         val verifiers = verifyWithArmored.flatMap { PgpKeys.publicRings(it.toByteArray()) }
         return PgpMessages.decrypt(data, secrets, verifiers)
     }
+
+    // ---- Security keys (OpenPGP cards) ----
+
+    /**
+     * Of the public keys in [data], the one whose subkeys are the keys on the card, described; null if none is.
+     * A key counts when the card's decryption key (or, failing that, its signing key) is one of its keys.
+     */
+    fun certificateForCard(info: CardInfo, data: ByteArray): PgpPublicKey? = PgpKeys.publicRings(data)
+        .firstOrNull { PgpKeys.cardDecryptionKey(it, info) != null || PgpKeys.cardSigningKey(it, info) != null }
+        ?.let(PgpKeys::public)
+
+    /** True if the card holds the secret half of [publicArmored]'s encryption key. */
+    fun cardCanDecrypt(info: CardInfo, publicArmored: String): Boolean =
+        PgpKeys.publicRings(publicArmored.toByteArray()).any { PgpKeys.cardDecryptionKey(it, info) != null }
+
+    /** True if the card holds a signing key that belongs to [publicArmored]. */
+    fun cardCanSign(info: CardInfo, publicArmored: String): Boolean =
+        PgpKeys.publicRings(publicArmored.toByteArray()).any { PgpKeys.cardSigningKey(it, info) != null }
+
+    /** [publicArmored] paired with the connected [card]; its PIN must already be checked for what follows. */
+    fun cardKey(publicArmored: String, info: CardInfo, card: OpenPgpCard): CardKey {
+        val ring = PgpKeys.publicRings(publicArmored.toByteArray()).firstOrNull() ?: throw PgpException.Malformed("not a public key")
+        return CardKey(ring, info, card)
+    }
+
+    /** The IDs of the keys a message was encrypted to (0 where the sender hid the recipient). */
+    fun recipientKeyIds(data: ByteArray): List<Long> = PgpMessages.recipients(data)
+
+    /** The IDs of [publicArmored]'s keys, primary and subkeys. */
+    fun keyIds(publicArmored: String): Set<Long> =
+        PgpKeys.publicRings(publicArmored.toByteArray()).flatMap { ring -> ring.publicKeys.asSequence().map { it.keyID }.toList() }.toSet()
+
+    /** Like [encrypt], signed by the key on the security key. */
+    fun encryptSignedByCard(plain: ByteArray, recipientsArmored: List<String>, card: CardKey): ByteArray {
+        val recipients = recipientsArmored.flatMap { armored ->
+            PgpKeys.publicRings(armored.toByteArray()).ifEmpty { throw PgpException.UnusableKey("A recipient's key is unreadable") }
+        }
+        return PgpMessages.encryptSignedByCard(plain, recipients, card)
+    }
+
+    /** Like [decrypt], with the key on the security key as well as any secret keys held on the phone. */
+    fun decryptWithCard(data: ByteArray, card: CardKey, verifyWithArmored: List<String> = emptyList()): PgpDecrypted =
+        PgpMessages.decrypt(data, emptyList(), verifyWithArmored.flatMap { PgpKeys.publicRings(it.toByteArray()) }, card)
 
     /** True if the text contains an armored OpenPGP message block. */
     fun hasArmoredMessage(text: String): Boolean = armoredMessage(text) != null

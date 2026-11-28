@@ -29,4 +29,5 @@ dependencies {
 
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.room.runtime)
+    androidTestImplementation(testFixtures(projects.core.crypto))
 }

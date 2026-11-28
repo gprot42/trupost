@@ -184,4 +184,6 @@
         <item quantity="one">%1$d link goes somewhere other than shown: it %2$s.</item>
         <item quantity="other">%1$d links go somewhere other than shown: the first %2$s.</item>
     </plurals>
+    <string name="pgp_needs_security_key">This message is encrypted for the key on your security key.</string>
+    <string name="pgp_use_security_key">Use security key</string>
 </resources>

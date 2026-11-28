@@ -29,6 +29,7 @@ import io.github.gprot42.trupost.core.designsystem.theme.MailTheme
 import io.github.gprot42.trupost.core.model.MessageId
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeys
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.gprot42.trupost.core.data.LiveUpdates
 import io.github.gprot42.trupost.core.data.SettingsRepository
@@ -81,6 +82,8 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var incomingMail: IncomingMail
 
+    @Inject lateinit var securityKeys: SecurityKeys
+
     private val lockTimer = AppLockTimer()
     private val locked = mutableStateOf(false)
     private var appLockEnabled = false
@@ -113,6 +116,15 @@ class MainActivity : FragmentActivity() {
                     }
                     pendingDraft.value = result.draftId
                 }
+            }
+        }
+    }
+
+    /** NFC reader mode only while the security-key prompt is up, and only while on screen (Android's rule). */
+    private fun watchForSecurityKeys() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                securityKeys.prompt.map { it != null }.distinctUntilChanged().collect { listenForSecurityKeys(securityKeys, it) }
             }
         }
     }
@@ -156,6 +168,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        watchForSecurityKeys()
         val themes = settingsRepository.settings.map { it.theme }.distinctUntilChanged()
         setContent {
             val theme by themes.collectAsState(initial = initialTheme)
@@ -172,6 +185,7 @@ class MainActivity : FragmentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             MailTheme(darkTheme = dark, look = look) {
+                SecurityKeyPromptHost(securityKeys, hidden = locked.value)
                 if (locked.value) {
                     LockScreen(onUnlock = ::promptUnlock)
                     return@MailTheme

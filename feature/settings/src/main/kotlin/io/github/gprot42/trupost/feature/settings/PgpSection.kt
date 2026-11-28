@@ -34,7 +34,11 @@ import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.crypto.Pgp
 import io.github.gprot42.trupost.core.crypto.PgpException
 import io.github.gprot42.trupost.core.crypto.PgpPublicKey
+import io.github.gprot42.trupost.core.crypto.card.CardInfo
 import io.github.gprot42.trupost.core.data.PgpRepository
+import io.github.gprot42.trupost.core.data.SecurityKeyRead
+import io.github.gprot42.trupost.core.data.SecurityKeySetup
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeyCancelledException
 import io.github.gprot42.trupost.core.designsystem.theme.Space
 import io.github.gprot42.trupost.core.model.Account
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,7 +56,14 @@ data class PgpUiState(
     val others: List<PgpPublicKey> = emptyList(),
     val working: Boolean = false,
     val importError: PgpImportError? = null,
+    /** Accounts whose key is on a security key. */
+    val securityKeys: Map<String, SecurityKeySetup> = emptyMap(),
+    /** A security key was read, but its certificate isn't on the phone: ask for the public key file. */
+    val needsCertificate: CardInfo? = null,
+    val securityKeyError: SecurityKeyError? = null,
 )
+
+enum class SecurityKeyError { EMPTY, WRONG_CERTIFICATE }
 
 enum class PgpImportError { WRONG_PASSPHRASE, NOT_A_KEY }
 
@@ -66,8 +77,46 @@ class PgpSettingsViewModel @Inject constructor(private val pgp: PgpRepository) :
     private suspend fun refresh(accounts: List<Account>) {
         pgp.refresh()
         val own = accounts.mapNotNull { a -> pgp.ownKey(a.id.value)?.let { a.id.value to it } }.toMap()
+        val cards = accounts.mapNotNull { a -> pgp.securityKey(a.id.value)?.let { a.id.value to it } }.toMap()
         val mine = own.values.map { it.info.fingerprint }.toSet()
-        _state.update { it.copy(own = own, others = pgp.knownKeys.value.orEmpty().filter { k -> k.info.fingerprint !in mine }, working = false) }
+        _state.update {
+            it.copy(
+                own = own,
+                securityKeys = cards,
+                others = pgp.knownKeys.value.orEmpty().filter { k -> k.info.fingerprint !in mine },
+                working = false,
+            )
+        }
+    }
+
+    /** Reads the security key; if its certificate isn't on the phone, [PgpUiState.needsCertificate] asks for it. */
+    fun useSecurityKey(account: Account) = viewModelScope.launch {
+        _state.update { it.copy(securityKeyError = null) }
+        try {
+            when (val read = pgp.setUpSecurityKey(account)) {
+                is SecurityKeyRead.Done -> refresh(listOf(account))
+                is SecurityKeyRead.NeedsCertificate -> _state.update { it.copy(needsCertificate = read.info) }
+                SecurityKeyRead.Empty -> _state.update { it.copy(securityKeyError = SecurityKeyError.EMPTY) }
+            }
+        } catch (e: SecurityKeyCancelledException) {
+            MailLog.i(TAG, "security key set-up cancelled: ${e.message}")
+        }
+    }
+
+    /** The public key file the person chose for the security key read just before. */
+    fun certificateChosen(account: Account, data: ByteArray) = viewModelScope.launch {
+        val info = _state.value.needsCertificate ?: return@launch
+        val setup = pgp.finishSecurityKey(account, info, listOf(data))
+        _state.update { it.copy(needsCertificate = null, securityKeyError = if (setup == null) SecurityKeyError.WRONG_CERTIFICATE else null) }
+        if (setup != null) refresh(listOf(account))
+    }
+
+    fun dismissSecurityKey() = _state.update { it.copy(needsCertificate = null, securityKeyError = null) }
+
+    fun stopUsingSecurityKey(account: Account) = viewModelScope.launch {
+        pgp.stopUsingSecurityKey(account.id.value)
+        _state.update { it.copy(own = it.own - account.id.value, securityKeys = it.securityKeys - account.id.value) }
+        refresh(listOf(account))
     }
 
     fun create(account: Account) = viewModelScope.launch {
@@ -126,6 +175,12 @@ class PgpSettingsViewModel @Inject constructor(private val pgp: PgpRepository) :
 internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(account.id) { viewModel.load(listOf(account)) }
+    if (!SecurityKeySection(account, state, viewModel)) PhoneKeySection(account, state, viewModel)
+}
+
+/** The account's key kept on this phone: create, import, share, back up or remove it; or move to a security key. */
+@Composable
+private fun PhoneKeySection(account: Account, state: PgpUiState, viewModel: PgpSettingsViewModel) {
     val context = LocalContext.current
     var importing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
@@ -153,19 +208,17 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
 
     var addingPostQuantum by remember { mutableStateOf(false) }
     if (addingPostQuantum) {
-        AlertDialog(
-            onDismissRequest = { addingPostQuantum = false },
-            title = { Text(stringResource(R.string.pgp_pq_add)) },
-            text = { Text(stringResource(R.string.pgp_pq_confirm)) },
-            confirmButton = {
-                TextButton(onClick = { addingPostQuantum = false; viewModel.addPostQuantum(account) }) {
-                    Text(stringResource(R.string.pgp_pq_confirm_add))
-                }
-            },
-            dismissButton = { TextButton(onClick = { addingPostQuantum = false }) { Text(stringResource(R.string.pgp_pq_cancel)) } },
-        )
+        PostQuantumDialog(onAdd = { addingPostQuantum = false; viewModel.addPostQuantum(account) }, onDismiss = { addingPostQuantum = false })
     }
     SettingsGroup(stringResource(R.string.pgp_title), footer = stringResource(R.string.pgp_footer)) {
+        row {
+            SettingRow(
+                title = stringResource(R.string.security_key_use),
+                subtitle = stringResource(R.string.security_key_use_detail),
+                enabled = !state.working,
+                onClick = { viewModel.useSecurityKey(account) },
+            )
+        }
         if (key == null) {
             row {
                 SettingRow(
@@ -252,20 +305,101 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
             onDismiss = { backingUp = false },
         )
     }
-    if (removing) {
-        AlertDialog(
-            onDismissRequest = { removing = false },
-            title = { Text(stringResource(R.string.pgp_remove)) },
-            text = { Text(stringResource(R.string.pgp_remove_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    removing = false
-                    viewModel.remove(account)
-                }) { Text(stringResource(R.string.settings_remove)) }
-            },
-            dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.settings_cancel)) } },
-        )
+    if (removing) RemoveKeyDialog(onRemove = { removing = false; viewModel.remove(account) }, onDismiss = { removing = false })
+}
+
+@Composable
+private fun RemoveKeyDialog(onRemove: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pgp_remove)) },
+        text = { Text(stringResource(R.string.pgp_remove_confirm)) },
+        confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.settings_remove)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+@Composable
+private fun PostQuantumDialog(onAdd: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pgp_pq_add)) },
+        text = { Text(stringResource(R.string.pgp_pq_confirm)) },
+        confirmButton = { TextButton(onClick = onAdd) { Text(stringResource(R.string.pgp_pq_confirm_add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pgp_pq_cancel)) } },
+    )
+}
+
+/**
+ * The account's key on a security key, if it has one (then this is the whole section, and true is returned), and
+ * the dialogs of setting one up.
+ */
+@Composable
+private fun SecurityKeySection(account: Account, state: PgpUiState, viewModel: PgpSettingsViewModel): Boolean {
+    val context = LocalContext.current
+    val chooseCertificate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val data = uri?.let {
+            runCatching { context.contentResolver.openInputStream(it)?.use { s -> s.readBytes().take(MaxKeyFileBytes).toByteArray() } }.getOrNull()
+        }
+        if (data != null) viewModel.certificateChosen(account, data) else viewModel.dismissSecurityKey()
     }
+    var stopping by remember { mutableStateOf(false) }
+    SecurityKeyDialogs(
+        state = state,
+        stopping = stopping,
+        onChooseFile = { chooseCertificate.launch(arrayOf("*/*")) },
+        onStop = { stopping = false; viewModel.stopUsingSecurityKey(account) },
+        onDismiss = { stopping = false; viewModel.dismissSecurityKey() },
+    )
+    val card = state.securityKeys[account.id.value] ?: return false
+    SettingsGroup(stringResource(R.string.pgp_title), footer = stringResource(R.string.security_key_footer)) {
+        row { SettingRow(title = stringResource(R.string.pgp_your_key), subtitle = Pgp.formatFingerprint(card.certificate.info.fingerprint)) }
+        row { SettingRow(title = stringResource(R.string.security_key_in_use), subtitle = stringResource(R.string.security_key_serial, card.serial)) }
+        row {
+            SettingRow(
+                title = stringResource(R.string.pgp_share),
+                subtitle = stringResource(R.string.pgp_share_detail),
+                onClick = { sharePublicKey(context, card.certificate) },
+            )
+        }
+        row {
+            SettingRow(
+                title = stringResource(R.string.security_key_stop),
+                subtitle = stringResource(R.string.security_key_stop_detail),
+                onClick = { stopping = true },
+            )
+        }
+    }
+    return true
+}
+
+/** Asking for the public key file of a security key just read, what went wrong, and confirming "stop using". */
+@Composable
+private fun SecurityKeyDialogs(state: PgpUiState, stopping: Boolean, onChooseFile: () -> Unit, onStop: () -> Unit, onDismiss: () -> Unit) {
+    val message = when {
+        state.needsCertificate != null -> R.string.security_key_need_certificate
+        state.securityKeyError == SecurityKeyError.EMPTY -> R.string.security_key_empty
+        state.securityKeyError == SecurityKeyError.WRONG_CERTIFICATE -> R.string.security_key_wrong_certificate
+        stopping -> R.string.security_key_stop_confirm
+        else -> return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (stopping) R.string.security_key_stop else R.string.security_key_use)) },
+        text = { Text(stringResource(message)) },
+        confirmButton = {
+            when {
+                state.needsCertificate != null -> TextButton(onClick = onChooseFile) { Text(stringResource(R.string.security_key_choose_file)) }
+                stopping -> TextButton(onClick = onStop) { Text(stringResource(R.string.security_key_stop)) }
+                else -> TextButton(onClick = onDismiss) { Text(stringResource(R.string.security_key_ok)) }
+            }
+        },
+        dismissButton = {
+            if (state.needsCertificate != null || stopping) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+            }
+        },
+    )
 }
 
 /** Other people's keys, with a way to forget one. Shown with the other per-person lists. */

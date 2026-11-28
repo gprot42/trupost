@@ -73,6 +73,7 @@ switch that on, and stay on the phone.
 - Post-quantum protection for your key *(optional)*: ML-KEM-768 with X25519
 - Keys exchanged automatically with other Autocrypt mail apps (Gmail, Outlook and IMAP accounts), or saved from a message in one tap
 - Passphrase-locked key backup to a file, and restore
+- Security keys *(optional)*: keep your OpenPGP key on a YubiKey, Nitrokey or other OpenPGP card, over NFC or USB, so the secret key never sits on the phone. Opening and signing mail asks for the key's PIN; RSA, Curve25519 and NIST P-256/384 keys
 - Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
 - S/MIME with your organisation's certificate: read, sign and encrypt; signatures checked against the original message; certificates collected from signed mail
 
@@ -119,6 +120,9 @@ switch that on, and stay on the phone.
   separate files.
 - **Post-quantum protection** only helps with senders whose app supports OpenPGP's post-quantum extension
   (GnuPG's own post-quantum format is a different one). Signatures and S/MIME are not post-quantum.
+- **Security keys** are used, not managed: create the keys or move them onto the card on a computer (for example
+  `gpg --card-edit`). Encrypted mail from such an account is sealed and signed when you tap Send, while you hold the
+  key, so a message scheduled with Send later is sealed at that moment too.
 - **Removing tracking from links** can't clean click-tracking addresses (`click.example.com/abc123`), where the
   identifier is part of the address itself. The app still shows where such a link really goes.
 

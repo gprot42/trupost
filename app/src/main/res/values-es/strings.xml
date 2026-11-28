@@ -26,4 +26,20 @@
         <item quantity="many">No se pudieron adjuntar %d archivos.</item>
         <item quantity="other">No se pudieron adjuntar %d archivos.</item>
     </plurals>
+    <string name="security_key_title_set_up">Leer tu llave de seguridad</string>
+    <string name="security_key_title_open">Abrir con tu llave de seguridad</string>
+    <string name="security_key_title_draft">Abrir este borrador cifrado</string>
+    <string name="security_key_title_send">Firmar y enviar con tu llave de seguridad</string>
+    <string name="security_key_pin">PIN de la llave de seguridad</string>
+    <string name="security_key_wrong_pin">PIN incorrecto. Quedan %1$d intentos antes de que la llave lo bloquee.</string>
+    <string name="security_key_present">Acerca tu llave de seguridad a la parte trasera del teléfono, o conéctala.</string>
+    <string name="security_key_working">Mantén la llave cerca…</string>
+    <string name="security_key_blocked">El PIN está bloqueado tras demasiados intentos fallidos. Desbloquéalo en un ordenador con el PIN de administrador o el código de restablecimiento (por ejemplo: gpg --card-edit y luego passwd).</string>
+    <string name="security_key_wrong_key">Es otra llave de seguridad. Usa la que tiene la clave de esta cuenta.</string>
+    <string name="security_key_lost">Se perdió la conexión. Mantén la llave quieta junto al teléfono hasta que termine.</string>
+    <string name="security_key_not_openpgp">Esta llave no tiene claves OpenPGP.</string>
+    <string name="security_key_usb_refused">Android no tiene permiso para usar la llave conectada. Desconéctala y vuelve a conectarla para que lo pregunte de nuevo.</string>
+    <string name="security_key_continue">Continuar</string>
+    <string name="security_key_cancel">Cancelar</string>
+    <string name="security_key_close">Cerrar</string>
 </resources>

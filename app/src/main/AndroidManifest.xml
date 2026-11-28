@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Optional, asked only when "Suggest people from this phone's contacts" is switched on in Settings. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Security keys (OpenPGP cards) held to the phone. Not required: the app works on phones without NFC or USB. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:name=".MailApplication"

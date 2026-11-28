@@ -480,4 +480,17 @@
     <string name="backup_not_a_backup">Este arquivo não é um backup do Trupost.</string>
     <string name="backup_error">Algo deu errado ao ler ou gravar o arquivo. Nada foi alterado.</string>
     <string name="backup_ok">OK</string>
+    <string name="security_key_use">Usar uma chave de segurança</string>
+    <string name="security_key_use_detail">Guarde a chave OpenPGP desta conta em uma YubiKey, Nitrokey ou outro cartão OpenPGP, por NFC ou USB</string>
+    <string name="security_key_in_use">Em uma chave de segurança</string>
+    <string name="security_key_serial">Chave %1$s. Abrir e assinar e-mails pede o PIN e a chave.</string>
+    <string name="security_key_stop">Parar de usar a chave de segurança</string>
+    <string name="security_key_stop_detail">Voltar para a chave deste celular, se houver</string>
+    <string name="security_key_stop_confirm">O app vai parar de pedir a chave de segurança para esta conta. Nada na chave é alterado, e você pode configurá-la de novo depois.</string>
+    <string name="security_key_footer">As chaves secretas ficam na chave de segurança; este celular guarda só o certificado público. E-mails criptografados são assinados quando você toca em Enviar, enquanto está com a chave.</string>
+    <string name="security_key_need_certificate">A chave foi lida, mas a chave pública dela ainda não está neste celular. Escolha o arquivo da sua chave pública (por exemplo, criado com gpg --armor --export).</string>
+    <string name="security_key_choose_file">Escolher arquivo</string>
+    <string name="security_key_empty">Esta chave de segurança ainda não tem chaves OpenPGP. Crie ou mova-as para ela primeiro em um computador (por exemplo com gpg --card-edit ou keytocard).</string>
+    <string name="security_key_wrong_certificate">Esse arquivo não contém a chave pública das chaves desta chave de segurança.</string>
+    <string name="security_key_ok">OK</string>
 </resources>

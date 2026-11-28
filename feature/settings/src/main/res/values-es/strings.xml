@@ -480,4 +480,17 @@
     <string name="backup_not_a_backup">Este archivo no es una copia de Trupost.</string>
     <string name="backup_error">Algo falló al leer o escribir el archivo. No se cambió nada.</string>
     <string name="backup_ok">Aceptar</string>
+    <string name="security_key_use">Usar una llave de seguridad</string>
+    <string name="security_key_use_detail">Guarda la clave OpenPGP de esta cuenta en una YubiKey, Nitrokey u otra tarjeta OpenPGP, por NFC o USB</string>
+    <string name="security_key_in_use">En una llave de seguridad</string>
+    <string name="security_key_serial">Llave %1$s. Abrir y firmar correo pide su PIN y la llave.</string>
+    <string name="security_key_stop">Dejar de usar la llave de seguridad</string>
+    <string name="security_key_stop_detail">Volver a la clave de este teléfono, si la hay</string>
+    <string name="security_key_stop_confirm">La app dejará de pedir la llave de seguridad para esta cuenta. No se cambia nada en la llave y puedes volver a configurarla más adelante.</string>
+    <string name="security_key_footer">Las claves secretas se quedan en la llave de seguridad; este teléfono solo guarda el certificado público. El correo cifrado se firma al tocar Enviar, mientras tienes la llave.</string>
+    <string name="security_key_need_certificate">Se leyó la llave, pero su clave pública aún no está en este teléfono. Elige el archivo de tu clave pública (por ejemplo, creado con gpg --armor --export).</string>
+    <string name="security_key_choose_file">Elegir archivo</string>
+    <string name="security_key_empty">Esta llave de seguridad aún no tiene claves OpenPGP. Créalas o muévelas a ella primero en un ordenador (por ejemplo con gpg --card-edit o keytocard).</string>
+    <string name="security_key_wrong_certificate">Ese archivo no contiene la clave pública de las claves de esta llave de seguridad.</string>
+    <string name="security_key_ok">Aceptar</string>
 </resources>

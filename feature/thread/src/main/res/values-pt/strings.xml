@@ -188,4 +188,6 @@
         <item quantity="many">%1$d links levam a outros lugares do que mostram: o primeiro %2$s.</item>
         <item quantity="other">%1$d links levam a outros lugares do que mostram: o primeiro %2$s.</item>
     </plurals>
+    <string name="pgp_needs_security_key">Esta mensagem está criptografada para a chave da sua chave de segurança.</string>
+    <string name="pgp_use_security_key">Usar chave de segurança</string>
 </resources>

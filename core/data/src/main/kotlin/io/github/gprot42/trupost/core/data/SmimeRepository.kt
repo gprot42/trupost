@@ -1,5 +1,7 @@
 package io.github.gprot42.trupost.core.data
 
+import io.github.gprot42.trupost.core.data.securitykey.SecurityKeyPurpose
+
 import android.content.Context
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.crypto.Smime
@@ -232,8 +234,23 @@ class MailCrypto @Inject constructor(
 
     fun isSealed(text: String): Boolean = text.trimStart().startsWith(PGP_BEGIN) || smime.isSealed(text)
 
-    suspend fun openDraft(text: String): String? =
-        if (smime.isSealed(text)) smime.openSealed(text) else runCatching { pgp.decrypt(text.toByteArray()).plain.toString(Charsets.UTF_8) }.getOrNull()
+    /**
+     * The text of a draft kept encrypted, or null if it can't be opened. With [withSecurityKey], a draft encrypted to
+     * a security key asks for it (only from a screen the person is looking at); otherwise such a draft gives null.
+     */
+    suspend fun openDraft(text: String, withSecurityKey: Boolean = false): String? {
+        if (smime.isSealed(text)) return smime.openSealed(text)
+        val data = text.toByteArray()
+        return try {
+            pgp.decrypt(data).plain.toString(Charsets.UTF_8)
+        } catch (e: NeedsSecurityKeyException) {
+            if (!withSecurityKey) return null
+            runCatching { pgp.decryptWithSecurityKey(e.accountId, data, SecurityKeyPurpose.OPEN_DRAFT).plain.toString(Charsets.UTF_8) }.getOrNull()
+        } catch (e: io.github.gprot42.trupost.core.crypto.PgpException) {
+            MailLog.w("MailCrypto", "couldn't open the encrypted draft", e)
+            null
+        }
+    }
 
     private companion object {
         const val PGP_BEGIN = "-----BEGIN PGP MESSAGE-----"

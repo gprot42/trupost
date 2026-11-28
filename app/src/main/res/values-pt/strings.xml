@@ -26,4 +26,20 @@
         <item quantity="many">Não foi possível anexar %d arquivos.</item>
         <item quantity="other">Não foi possível anexar %d arquivos.</item>
     </plurals>
+    <string name="security_key_title_set_up">Ler sua chave de segurança</string>
+    <string name="security_key_title_open">Abrir com sua chave de segurança</string>
+    <string name="security_key_title_draft">Abrir este rascunho criptografado</string>
+    <string name="security_key_title_send">Assinar e enviar com sua chave de segurança</string>
+    <string name="security_key_pin">PIN da chave de segurança</string>
+    <string name="security_key_wrong_pin">PIN errado. Restam %1$d tentativas antes que a chave o bloqueie.</string>
+    <string name="security_key_present">Encoste sua chave de segurança na parte de trás do celular, ou conecte-a.</string>
+    <string name="security_key_working">Continue segurando a chave…</string>
+    <string name="security_key_blocked">O PIN foi bloqueado após muitas tentativas erradas. Desbloqueie-o em um computador com o PIN de administrador ou o código de redefinição (por exemplo: gpg --card-edit e depois passwd).</string>
+    <string name="security_key_wrong_key">Essa é outra chave de segurança. Use a que tem a chave desta conta.</string>
+    <string name="security_key_lost">A conexão caiu. Mantenha a chave parada junto ao celular até terminar.</string>
+    <string name="security_key_not_openpgp">Esta chave não tem chaves OpenPGP.</string>
+    <string name="security_key_usb_refused">O Android não recebeu permissão para usar a chave conectada. Desconecte e conecte de novo para ser perguntado outra vez.</string>
+    <string name="security_key_continue">Continuar</string>
+    <string name="security_key_cancel">Cancelar</string>
+    <string name="security_key_close">Fechar</string>
 </resources>

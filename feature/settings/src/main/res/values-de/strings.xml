@@ -475,4 +475,17 @@
     <string name="backup_not_a_backup">Diese Datei ist keine Trupost-Sicherung.</string>
     <string name="backup_error">Beim Lesen oder Schreiben der Datei ist etwas schiefgegangen. Nichts wurde geändert.</string>
     <string name="backup_ok">OK</string>
+    <string name="security_key_use">Sicherheitsschlüssel verwenden</string>
+    <string name="security_key_use_detail">Den OpenPGP-Schlüssel dieses Kontos auf einem YubiKey, Nitrokey oder einer anderen OpenPGP-Karte halten, über NFC oder USB</string>
+    <string name="security_key_in_use">Auf einem Sicherheitsschlüssel</string>
+    <string name="security_key_serial">Schlüssel %1$s. Zum Öffnen und Signieren werden seine PIN und der Schlüssel abgefragt.</string>
+    <string name="security_key_stop">Sicherheitsschlüssel nicht mehr verwenden</string>
+    <string name="security_key_stop_detail">Zurück zum Schlüssel auf diesem Telefon, falls vorhanden</string>
+    <string name="security_key_stop_confirm">Die App fragt für dieses Konto nicht mehr nach dem Sicherheitsschlüssel. Auf dem Schlüssel wird nichts geändert, und du kannst ihn später wieder einrichten.</string>
+    <string name="security_key_footer">Die geheimen Schlüssel bleiben auf dem Sicherheitsschlüssel; dieses Telefon speichert nur das öffentliche Zertifikat. Verschlüsselte Mails werden beim Tippen auf Senden signiert, solange du den Schlüssel dabeihast.</string>
+    <string name="security_key_need_certificate">Der Schlüssel wurde gelesen, aber sein öffentlicher Schlüssel ist noch nicht auf diesem Telefon. Wähle die Datei mit deinem öffentlichen Schlüssel (zum Beispiel mit gpg --armor --export erstellt).</string>
+    <string name="security_key_choose_file">Datei wählen</string>
+    <string name="security_key_empty">Auf diesem Sicherheitsschlüssel sind noch keine OpenPGP-Schlüssel. Erstelle oder verschiebe sie zuerst an einem Computer darauf (zum Beispiel mit gpg --card-edit oder keytocard).</string>
+    <string name="security_key_wrong_certificate">Diese Datei enthält nicht den öffentlichen Schlüssel zu den Schlüsseln auf diesem Sicherheitsschlüssel.</string>
+    <string name="security_key_ok">OK</string>
 </resources>
