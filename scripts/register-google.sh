@@ -111,6 +111,24 @@ api() {
     fi
     cat "$out"; rm -f "$out"
 }
+# A project made a moment ago refuses its own owner for a few minutes, until Google has spread the permissions.
+# Retries api while it answers 403, for up to about three minutes.
+api_patiently() {
+    local i reply
+    for i in $(seq 1 12); do
+        if reply="$(api "$@" 2>"$ERR")"; then
+            printf '%s' "$reply"
+            return 0
+        fi
+        grep -q '^HTTP 403' "$ERR" || break
+        [ "$i" = 1 ] && note "Google hasn't finished setting up the new project's permissions; waiting (up to 3 minutes)" >&2
+        sleep 15
+    done
+    cat "$ERR" >&2
+    return 1
+}
+ERR="$(mktemp)"
+
 # Waits for one of Firebase's long-running operations and prints its result.
 wait_for() {
     local name="$1" reply i
@@ -156,7 +174,7 @@ say "4. Firebase and the Android app"
 if api GET "$FIREBASE/projects/$PROJECT" >/dev/null 2>&1; then
     note "Firebase already added"
 else
-    op="$(api POST "$FIREBASE/projects/$PROJECT:addFirebase" '{}' | jq -r '.name')"
+    op="$(api_patiently POST "$FIREBASE/projects/$PROJECT:addFirebase" '{}' | jq -r '.name')"
     wait_for "$op" >/dev/null
     note "Firebase added"
 fi
