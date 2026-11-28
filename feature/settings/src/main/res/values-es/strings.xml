@@ -527,4 +527,18 @@
     <string name="pop3_removal_keep">Nunca: dejar todo en el servidor</string>
     <string name="pop3_removal_after_download">Cuando esté en este teléfono</string>
     <string name="pop3_removal_when_deleted">Cuando lo elimine aquí</string>
+    <string name="enc_attachments_confirm_on_title">¿Cifrar los adjuntos descargados?</string>
+    <string name="enc_attachments_confirm_on">Los adjuntos que ya están en este teléfono se volverán a guardar cifrados, lo que puede tardar un poco si hay muchos. Las copias sin cifrar que queden (por ejemplo, de correo ya eliminado) se borrarán de este teléfono; se descargan de nuevo de tu correo si las abres. Tu correo no se modifica.</string>
+    <string name="enc_attachments_confirm_on_button">Cifrar</string>
+    <string name="enc_attachments_confirm_off_title">¿Dejar de cifrar los adjuntos?</string>
+    <string name="enc_attachments_confirm_off">Los adjuntos que ya están en este teléfono se volverán a guardar como archivos normales, legibles por quien pueda leer el almacenamiento de esta app. Las nuevas descargas también se guardarán así.</string>
+    <string name="enc_attachments_confirm_off_button">Dejar de cifrar</string>
+    <string name="enc_attachments_done_on">Los adjuntos están cifrados</string>
+    <string name="enc_attachments_done_off">Los adjuntos ya no están cifrados</string>
+    <string name="enc_attachments_ok">Aceptar</string>
+    <plurals name="enc_attachments_converted">
+        <item quantity="one">Se convirtió %d archivo que ya estaba en este teléfono.</item>
+        <item quantity="many">Se convirtieron %d archivos que ya estaban en este teléfono.</item>
+        <item quantity="other">Se convirtieron %d archivos que ya estaban en este teléfono.</item>
+    </plurals>
 </resources>

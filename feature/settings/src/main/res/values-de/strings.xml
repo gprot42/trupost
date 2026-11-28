@@ -521,4 +521,17 @@
     <string name="pop3_removal_keep">Nie: alles auf dem Server lassen</string>
     <string name="pop3_removal_after_download">Sobald sie auf diesem Telefon ist</string>
     <string name="pop3_removal_when_deleted">Wenn ich sie hier lösche</string>
+    <string name="enc_attachments_confirm_on_title">Heruntergeladene Anhänge verschlüsseln?</string>
+    <string name="enc_attachments_confirm_on">Anhänge, die schon auf diesem Telefon sind, werden verschlüsselt neu gespeichert; bei vielen kann das einen Moment dauern. Übrig gebliebene unverschlüsselte Kopien (zum Beispiel von inzwischen gelöschten Mails) werden von diesem Telefon gelöscht; beim Öffnen werden sie erneut aus deinem Postfach geladen. Deine Mails selbst bleiben unverändert.</string>
+    <string name="enc_attachments_confirm_on_button">Verschlüsseln</string>
+    <string name="enc_attachments_confirm_off_title">Anhänge nicht mehr verschlüsseln?</string>
+    <string name="enc_attachments_confirm_off">Anhänge, die schon auf diesem Telefon sind, werden als normale Dateien neu gespeichert, lesbar für jeden, der den Speicher dieser App lesen kann. Neue Downloads werden ebenfalls so gespeichert.</string>
+    <string name="enc_attachments_confirm_off_button">Nicht mehr verschlüsseln</string>
+    <string name="enc_attachments_done_on">Anhänge sind verschlüsselt</string>
+    <string name="enc_attachments_done_off">Anhänge sind nicht mehr verschlüsselt</string>
+    <string name="enc_attachments_ok">OK</string>
+    <plurals name="enc_attachments_converted">
+        <item quantity="one">%d Datei, die schon auf diesem Telefon war, wurde umgewandelt.</item>
+        <item quantity="other">%d Dateien, die schon auf diesem Telefon waren, wurden umgewandelt.</item>
+    </plurals>
 </resources>

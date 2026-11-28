@@ -544,4 +544,17 @@
     <string name="pop3_removal_keep">Never: leave everything on the server</string>
     <string name="pop3_removal_after_download">Once it is on this phone</string>
     <string name="pop3_removal_when_deleted">When I delete it here</string>
+    <string name="enc_attachments_confirm_on_title">Encrypt downloaded attachments?</string>
+    <string name="enc_attachments_confirm_on">Attachments already on this phone will be rewritten encrypted, which can take a moment if there are many. Any plain copies left behind (for example of mail since deleted) will be deleted from this phone; they download again from your mail if you open them. Your mail itself isn\'t touched.</string>
+    <string name="enc_attachments_confirm_on_button">Encrypt</string>
+    <string name="enc_attachments_confirm_off_title">Stop encrypting attachments?</string>
+    <string name="enc_attachments_confirm_off">Attachments already on this phone will be rewritten as ordinary files, readable by anyone who can read this app\'s storage. New downloads will be stored that way too.</string>
+    <string name="enc_attachments_confirm_off_button">Stop encrypting</string>
+    <string name="enc_attachments_done_on">Attachments are encrypted</string>
+    <string name="enc_attachments_done_off">Attachments are no longer encrypted</string>
+    <string name="enc_attachments_ok">OK</string>
+    <plurals name="enc_attachments_converted">
+        <item quantity="one">%d file already on this phone was converted.</item>
+        <item quantity="other">%d files already on this phone were converted.</item>
+    </plurals>
 </resources>

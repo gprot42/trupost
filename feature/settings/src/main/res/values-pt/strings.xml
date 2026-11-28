@@ -527,4 +527,18 @@
     <string name="pop3_removal_keep">Nunca: deixar tudo no servidor</string>
     <string name="pop3_removal_after_download">Quando estiver neste celular</string>
     <string name="pop3_removal_when_deleted">Quando eu apagar aqui</string>
+    <string name="enc_attachments_confirm_on_title">Criptografar anexos baixados?</string>
+    <string name="enc_attachments_confirm_on">Os anexos que já estão neste celular serão regravados criptografados, o que pode levar um momento se forem muitos. Cópias sem criptografia que tiverem sobrado (por exemplo, de e-mails já apagados) serão apagadas deste celular; elas são baixadas de novo do seu e-mail se você abri-las. Seus e-mails não são alterados.</string>
+    <string name="enc_attachments_confirm_on_button">Criptografar</string>
+    <string name="enc_attachments_confirm_off_title">Parar de criptografar anexos?</string>
+    <string name="enc_attachments_confirm_off">Os anexos que já estão neste celular serão regravados como arquivos comuns, legíveis por quem puder ler o armazenamento deste app. Novos downloads também serão guardados assim.</string>
+    <string name="enc_attachments_confirm_off_button">Parar de criptografar</string>
+    <string name="enc_attachments_done_on">Os anexos estão criptografados</string>
+    <string name="enc_attachments_done_off">Os anexos não estão mais criptografados</string>
+    <string name="enc_attachments_ok">OK</string>
+    <plurals name="enc_attachments_converted">
+        <item quantity="one">%d arquivo que já estava neste celular foi convertido.</item>
+        <item quantity="many">%d arquivos que já estavam neste celular foram convertidos.</item>
+        <item quantity="other">%d arquivos que já estavam neste celular foram convertidos.</item>
+    </plurals>
 </resources>
