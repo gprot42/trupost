@@ -21,7 +21,7 @@
 set -euo pipefail
 
 PACKAGE="com.example.mail.debug"
-APP_NAME="Mail (dev)"
+APP_NAME="Mail dev"
 SHA1=""
 DRY_RUN=0
 PROJECT=""
@@ -85,6 +85,11 @@ if [ -z "$ACCOUNT" ] || [ "$ACCOUNT" = "(unset)" ]; then
         ACCOUNT="$(gcloud config get-value account 2>/dev/null)"
     fi
 fi
+# An account can be set while its session has expired; then every later command would stop to ask for a password.
+if [ "$DRY_RUN" = 0 ] && ! gcloud auth print-access-token >/dev/null 2>&1 </dev/null; then
+    note "your Google Cloud session has expired; signing in again in the browser"
+    gcloud auth login
+fi
 note "signed in"
 
 token() { gcloud auth print-access-token; }
@@ -130,7 +135,8 @@ say "2. Cloud project"
 if gcloud projects describe "$PROJECT" >/dev/null 2>&1; then
     note "exists"
 else
-    run gcloud projects create "$PROJECT" --name "$APP_NAME"
+    # Project names allow only letters, digits, spaces, hyphens, apostrophes and exclamation marks.
+    run gcloud projects create "$PROJECT" --name "$(printf '%s' "$APP_NAME" | tr -cd "A-Za-z0-9 '!-" | cut -c1-30)"
 fi
 
 # ---- 3. APIs -----------------------------------------------------------------------------------------------------
