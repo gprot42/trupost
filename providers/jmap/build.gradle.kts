@@ -6,6 +6,11 @@ plugins {
 
 android {
     namespace = "io.github.gprot42.trupost.providers.jmap"
+
+    defaultConfig {
+        // The live-server test runs only when given a password: -Pandroid.testInstrumentationRunnerArguments.jmapPassword=…
+        testInstrumentationRunnerArguments["jmapSession"] = "http://10.0.2.2:18080/jmap/session"
+    }
 }
 
 dependencies {
@@ -21,5 +26,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.androidx.room.runtime)
     testImplementation(libs.kotlinx.coroutines.test)
 }

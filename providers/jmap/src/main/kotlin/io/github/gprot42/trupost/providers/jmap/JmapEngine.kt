@@ -66,6 +66,9 @@ class JmapEngine @Inject constructor(
 ) : MailEngine {
     override val provider = Provider.JMAP
 
+    /** How a client is made; tests point it at a server that advertises an address they can't reach directly. */
+    internal var clientFor: (JmapConfig, String) -> JmapClient = { config, secret -> JmapClient(config, secret) }
+
     private class Mailboxes(val byRole: Map<String, String>, val names: Map<String, String>) {
         fun labelFor(id: String): String? = when (byRole.entries.firstOrNull { it.value == id }?.key) {
             "inbox" -> SystemLabels.INBOX
@@ -199,13 +202,20 @@ class JmapEngine @Inject constructor(
             replyToLine = addresses(e, "replyTo").joinToString(", ") { it.formatted() },
             messageIdHeader = bracketed("messageId").firstOrNull(),
             referencesHeader = (bracketed("references").ifEmpty { bracketed("inReplyTo") }).joinToString(" ").ifEmpty { null },
-            listUnsubscribe = e.string(H_UNSUBSCRIBE)?.trim(),
-            listUnsubscribePost = e.string(H_UNSUBSCRIBE_POST)?.trim(),
-            authResults = e.string(H_AUTH)?.trim(),
-            autocrypt = e.string(H_AUTOCRYPT)?.trim(),
+            listUnsubscribe = header(e, H_UNSUBSCRIBE),
+            listUnsubscribePost = header(e, H_UNSUBSCRIBE_POST),
+            authResults = header(e, H_AUTH),
+            autocrypt = header(e, H_AUTOCRYPT),
             readReceiptRequested = e.string(H_RECEIPT) != null,
         )
     }
+
+    /**
+     * A header as the server stored it (the raw form, which RFC 8621 allows for every header; List-* headers can't
+     * be asked for as text), unfolded onto one line.
+     */
+    private fun header(e: JsonObject, property: String): String? =
+        e.string(property)?.replace(Regex("""\r?\n[ \t]+"""), " ")?.trim()?.ifEmpty { null }
 
     private fun addresses(e: JsonObject, name: String): List<EmailAddress> = e.array(name).mapNotNull { a ->
         val o = a.asObject() ?: return@mapNotNull null
@@ -283,18 +293,32 @@ class JmapEngine @Inject constructor(
     override suspend fun apply(account: Account, op: PendingOp) = withClient(account) { c ->
         val rows = messageDao.getMany(op.messageIds.map { it.value }).filterNot { it.remoteId.startsWith(LOCAL) }
         if (rows.isEmpty()) return@withClient
-        val boxes = mailboxes(c)
+        // Archiving needs somewhere to go: an account without an Archive mailbox gets one, as other mail apps do.
+        val archiving = op is PendingOp.Modify && SystemLabels.ARCHIVE in op.addLabels
+        val boxes = mailboxes(c).let { if (archiving && "archive" !in it.byRole) createArchive(c) else it }
         val patch: JsonObject = when (op) {
             is PendingOp.Modify -> modifyPatch(op, boxes)
-            is PendingOp.Trash -> boxes.byRole["trash"]?.let { trash -> buildJsonObject { put("mailboxIds", buildJsonObject { put(trash, true) }) } }
-                ?: throw PermanentFailureException("no Trash mailbox")
-            is PendingOp.Untrash -> boxes.byRole["inbox"]?.let { inbox -> buildJsonObject { put("mailboxIds", buildJsonObject { put(inbox, true) }) } }
-                ?: throw PermanentFailureException("no Inbox mailbox")
+            is PendingOp.Trash -> onlyIn(boxes.byRole["trash"] ?: throw PermanentFailureException("no Trash mailbox"))
+            is PendingOp.Untrash -> onlyIn(boxes.byRole["inbox"] ?: throw PermanentFailureException("no Inbox mailbox"))
         }
         if (patch.isEmpty()) return@withClient
         val result = c.call("Email/set" to buildJsonObject { put("update", JsonObject(rows.associate { it.remoteId to patch })) }).getValue("c0")
         val failed = result.obj("notUpdated")?.entries.orEmpty().filter { (_, err) -> err.jsonObject.string("type") != "notFound" }
         if (failed.isNotEmpty()) throw PermanentFailureException("server refused: ${failed.first().value}")
+    }
+
+    /** A patch that leaves a message in [mailbox] alone. */
+    private fun onlyIn(mailbox: String) = buildJsonObject { put("mailboxIds", buildJsonObject { put(mailbox, true) }) }
+
+    /** Makes an "Archive" mailbox with the archive role, and returns the mailboxes as they are now. */
+    private suspend fun createArchive(c: JmapClient): Mailboxes {
+        val r = c.call(
+            "Mailbox/set" to buildJsonObject {
+                put("create", buildJsonObject { put("a", buildJsonObject { put("name", "Archive"); put("role", "archive") }) })
+            },
+        ).getValue("c0")
+        r.obj("notCreated")?.takeIf { it.isNotEmpty() }?.let { MailLog.w(TAG, "couldn't create an Archive mailbox: $it") }
+        return mailboxes(c)
     }
 
     /** Read, starred and moves as JMAP patches: "keywords/\$seen", "mailboxIds/<id>". */
@@ -415,7 +439,7 @@ class JmapEngine @Inject constructor(
         val entity = accountDao.get(account.id.value) ?: throw PermanentFailureException("account removed")
         val config = entity.serverConfig?.let(JmapConfig::fromJson) ?: throw ReauthRequiredException(account.id)
         val secret = tokenStore.get(account.id.value) ?: throw ReauthRequiredException(account.id)
-        return JmapClient(config, secret)
+        return clientFor(config, secret)
     }
 
     private suspend fun <T> withClient(account: Account, block: suspend (JmapClient) -> T): T {
@@ -438,11 +462,11 @@ class JmapEngine @Inject constructor(
         private const val CHANGES_PAGE = 500
         private const val SEARCH_LIMIT = 50
         private const val MAX_BODY_BYTES = 2_000_000
-        private const val H_UNSUBSCRIBE = "header:List-Unsubscribe:asText"
-        private const val H_UNSUBSCRIBE_POST = "header:List-Unsubscribe-Post:asText"
-        private const val H_AUTH = "header:Authentication-Results:asText"
-        private const val H_AUTOCRYPT = "header:Autocrypt:asText"
-        private const val H_RECEIPT = "header:Disposition-Notification-To:asText"
+        private const val H_UNSUBSCRIBE = "header:List-Unsubscribe:asRaw"
+        private const val H_UNSUBSCRIBE_POST = "header:List-Unsubscribe-Post:asRaw"
+        private const val H_AUTH = "header:Authentication-Results:asRaw"
+        private const val H_AUTOCRYPT = "header:Autocrypt:asRaw"
+        private const val H_RECEIPT = "header:Disposition-Notification-To:asRaw"
 
         private val HEADER_PROPERTIES = buildJsonArray {
             listOf(
