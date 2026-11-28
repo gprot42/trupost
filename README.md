@@ -81,6 +81,7 @@ switch that on, and stay on the phone.
 - Your own sorting rules: by sender, subject or recipient, move, label, archive, mark read, star or delete new mail as it arrives
 - Search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
 - Calendar invitations: answer, propose a new time, add to your calendar
+- Previews of photos and the first page of PDFs, drawn on the phone; files are only fetched for a preview when your attachment download setting allows it, or when you tap Preview
 - Snooze, star, archive, move, labels and folders, swipe actions you choose
 - Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
 - Larger message text by pinching or in Settings, up to 300%

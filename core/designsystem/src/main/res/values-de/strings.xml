@@ -9,4 +9,6 @@
     <string name="time_ok">OK</string>
     <string name="time_cancel">Abbrechen</string>
     <string name="settings_open">Einstellungen</string>
+    <string name="attachment_preview">Vorschau</string>
+    <string name="attachment_preview_of">Vorschau von %1$s</string>
 </resources>

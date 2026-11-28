@@ -202,7 +202,12 @@ fun ThreadRoute(
     val offeredKeys by viewModel.offeredKeys.collectAsStateWithLifecycle()
     val pgp = PgpNotes(opened, offeredKeys, onOpenFile = viewModel::openDecryptedFile, onSaveKey = viewModel::saveKey)
     var linkMenu by remember { mutableStateOf<Uri?>(null) }
-    CompositionLocalProvider(LocalBodyStyle provides bodyStyle, LocalPgpNotes provides pgp, LocalLinkMenu provides { linkMenu = it }) {
+    CompositionLocalProvider(
+        LocalBodyStyle provides bodyStyle,
+        LocalPgpNotes provides pgp,
+        LocalAttachmentPreviews provides viewModel.previews,
+        LocalLinkMenu provides { linkMenu = it },
+    ) {
         ThreadScreen(
             messages = messages,
             bodyLoadFailed = failed,
@@ -679,19 +684,12 @@ private fun ExpandedMessage(
 
         val files = message.attachments.filterNot { it.isInline }
         if (files.isNotEmpty()) {
-            val context = LocalContext.current
             FlowRow(
                 Modifier.padding(horizontal = Space.l, vertical = Space.s),
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
                 verticalArrangement = Arrangement.spacedBy(Space.s),
             ) {
-                files.forEach { a ->
-                    AttachmentTile(
-                        name = a.filename,
-                        detail = Formatter.formatShortFileSize(context, a.sizeBytes),
-                        onClick = { onOpenAttachment(a) },
-                    )
-                }
+                files.forEach { a -> PreviewedAttachment(a) { onOpenAttachment(a) } }
             }
         }
     }

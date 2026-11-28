@@ -47,6 +47,13 @@ object DevMailServer {
             attachments = listOf(OutgoingAttachment("route-notes.txt", "text/plain", notes.path))))
         deliver(OutgoingMessage(EmailAddress("news@bakery.test", "Corner Bakery"), me, subject = "This week's bread",
             body = "Sourdough is back on Thursday. Pre-order by Wednesday."))
+        // A photo and a PDF, to see attachment previews.
+        deliver(OutgoingMessage(EmailAddress("rosa@club.test", "Rosa Lindqvist"), me, subject = "Photos from the crag",
+            body = "Here's the wall, and the topo for next time.",
+            attachments = listOf(
+                OutgoingAttachment("wall.png", "image/png", samplePhoto().path),
+                OutgoingAttachment("topo.pdf", "application/pdf", samplePdf().path),
+            )))
         // A newsletter whose only unsubscribe method is email, so the app's request is visible in this log.
         greenMail.userManager.getUser(USER).deliver(
             MimeMessage(session, MimeBuilder.build(OutgoingMessage(EmailAddress("weekly@news.test", "Weekly Digest"), me, subject = "Your weekly digest", body = "Ten links you might like.")).inputStream())
@@ -102,5 +109,62 @@ object DevMailServer {
             }
             Thread.sleep(2000)
         }
+    }
+
+    /** A made-up picture (sky, a grey wall, a red climber), written as a PNG by hand: no desktop imaging here. */
+    private fun samplePhoto(): File {
+        val (w, h) = 1600 to 1200
+        val rows = java.io.ByteArrayOutputStream()
+        for (y in 0 until h) {
+            rows.write(0) // no filter
+            for (x in 0 until w) {
+                val wall = y > h - (x * 0.6 + 200) && y > 150 + kotlin.math.abs(x - 900) * 0.9
+                val climber = (x - 910) * (x - 910) + (y - 550) * (y - 550) < 900
+                val sky = 120 + y * 100 / h
+                val rgb = when {
+                    climber -> intArrayOf(210, 40, 40)
+                    wall -> intArrayOf(110, 110, 120)
+                    else -> intArrayOf(sky, sky + 55, 240)
+                }
+                rgb.forEach { rows.write(it.coerceAtMost(255)) }
+            }
+        }
+        fun chunk(out: java.io.DataOutputStream, type: String, data: ByteArray) {
+            out.writeInt(data.size)
+            val body = type.toByteArray() + data
+            out.write(body)
+            out.writeInt(java.util.zip.CRC32().apply { update(body) }.value.toInt())
+        }
+        val bytes = java.io.ByteArrayOutputStream()
+        java.io.DataOutputStream(bytes).use { out ->
+            out.write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
+            val header = java.nio.ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(2).put(0).put(0).put(0).array()
+            chunk(out, "IHDR", header)
+            val packed = java.io.ByteArrayOutputStream()
+            java.util.zip.DeflaterOutputStream(packed).use { it.write(rows.toByteArray()) }
+            chunk(out, "IDAT", packed.toByteArray())
+            chunk(out, "IEND", ByteArray(0))
+        }
+        return File.createTempFile("wall", ".png").apply { writeBytes(bytes.toByteArray()); deleteOnExit() }
+    }
+
+    /** A one-page PDF with a title and a line, written by hand so no PDF library is needed. */
+    private fun samplePdf(): File {
+        val content = "BT /F1 36 Tf 72 740 Td (Topo: North Wall) Tj ET 4 w 72 700 m 523 700 l S " +
+            "BT /F1 18 Tf 72 660 Td (1. Easy slab   2. Overhang   3. Crack) Tj ET"
+        val objects = listOf(
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Length ${content.length} >>\nstream\n$content\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        )
+        val out = StringBuilder("%PDF-1.4\n")
+        val offsets = objects.mapIndexed { i, o -> out.length.also { out.append("${i + 1} 0 obj\n$o\nendobj\n") } }
+        val xref = out.length
+        out.append("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
+        offsets.forEach { out.append(String.format("%010d 00000 n \n", it)) }
+        out.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
+        return File.createTempFile("topo", ".pdf").apply { writeText(out.toString(), Charsets.ISO_8859_1); deleteOnExit() }
     }
 }

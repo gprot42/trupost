@@ -41,6 +41,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import io.github.gprot42.trupost.core.data.AttachmentPreviews
+import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.data.LibraryAttachment
 import io.github.gprot42.trupost.core.data.LibraryRepository
 import io.github.gprot42.trupost.core.data.MailRepository
@@ -142,7 +152,12 @@ private fun FileKind.matches(mime: String): Boolean = when (this) {
 }
 
 @HiltViewModel
-class AttachmentsViewModel @Inject constructor(repo: LibraryRepository, private val mail: MailRepository) : ViewModel() {
+class AttachmentsViewModel @Inject constructor(
+    repo: LibraryRepository,
+    private val mail: MailRepository,
+    /** Pictures of photos and PDFs already on the phone; this list never downloads anything for them. */
+    val previews: AttachmentPreviews,
+) : ViewModel() {
     val attachments = repo.attachments.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val _open = Channel<Pair<File, String>?>(Channel.BUFFERED)
     val open = _open.receiveAsFlow()
@@ -184,12 +199,39 @@ fun AttachmentsRoute(
                 ListRow(
                     title = a.attachment.filename,
                     subtitle = listOf(a.from, rememberShortDate(a.receivedAt), Formatter.formatShortFileSize(context, a.attachment.sizeBytes)).joinToString(" · "),
-                    leading = { Icon(if (a.attachment.mimeType.startsWith("image/")) MailIcons.Inbox else MailIcons.Paperclip, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) },
+                    leading = { FileThumbnail(a.attachment, viewModel.previews) },
                     trailing = { TextButton(onClick = { onOpenThread(a.threadId) }) { Text(stringResource(R.string.attachments_message)) } },
                     onClick = { viewModel.open(a) },
                 )
                 ListDivider()
             }
+        }
+    }
+}
+
+/** A picture of the file when it is a photo or PDF already on the phone; otherwise an icon. */
+@Composable
+private fun FileThumbnail(attachment: Attachment, previews: AttachmentPreviews) {
+    val picture by produceState(previews.cached(attachment)?.asImageBitmap(), attachment.id, attachment.localPath) {
+        if (value == null && attachment.localPath != null) value = previews.load(attachment, fetch = false)?.asImageBitmap()
+    }
+    val shown = picture
+    if (shown != null) {
+        Image(
+            shown,
+            null,
+            Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+        )
+    } else {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                if (attachment.mimeType.startsWith("image/")) MailIcons.Inbox else MailIcons.Paperclip,
+                null,
+                Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

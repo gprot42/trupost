@@ -4,6 +4,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.stringResource
 import io.github.gprot42.trupost.core.designsystem.R
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -337,9 +342,20 @@ fun ListRow(
     }
 }
 
-/** Attachment as a compact tile: icon, name, size. */
+/**
+ * Attachment as a compact tile: icon, name, size. With [preview], a picture of the file sits above the name;
+ * with [onPreview] (a file that could be previewed but isn't on the phone yet), a Preview button fetches it.
+ */
 @Composable
-fun AttachmentTile(name: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AttachmentTile(
+    name: String,
+    detail: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    preview: ImageBitmap? = null,
+    onPreview: (() -> Unit)? = null,
+    loading: Boolean = false,
+) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
@@ -347,15 +363,34 @@ fun AttachmentTile(name: String, detail: String, onClick: () -> Unit, modifier: 
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.widthIn(max = 260.dp),
     ) {
-        Row(Modifier.padding(horizontal = Space.m, vertical = Space.s).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(MailIcons.Paperclip, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.padding(start = Space.s)) {
-                Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(if (preview != null) Modifier.width(PREVIEW_WIDTH) else Modifier) {
+            if (preview != null) {
+                Image(
+                    preview,
+                    stringResource(R.string.attachment_preview_of, name),
+                    Modifier.fillMaxWidth().height(PREVIEW_HEIGHT).background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                )
+            }
+            Row(Modifier.padding(horizontal = Space.m, vertical = Space.s).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(MailIcons.Paperclip, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.padding(start = Space.s).weight(1f, fill = false)) {
+                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                when {
+                    loading -> CircularProgressIndicator(Modifier.padding(start = Space.s).size(18.dp), strokeWidth = 2.dp)
+                    onPreview != null && preview == null ->
+                        TextButton(onClick = onPreview, Modifier.padding(start = Space.xs)) { Text(stringResource(R.string.attachment_preview)) }
+                }
             }
         }
     }
 }
+
+private val PREVIEW_HEIGHT = 120.dp
+private val PREVIEW_WIDTH = 200.dp
 
 /** Centered illustration-free empty state: icon, title, body, optional action. */
 @Composable

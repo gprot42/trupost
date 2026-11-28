@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.data.AttachmentPreviews
 import io.github.gprot42.trupost.core.data.AccountRepository
 import io.github.gprot42.trupost.core.data.AssistantCard
 import io.github.gprot42.trupost.core.data.AssistantRepository
@@ -116,6 +117,8 @@ class ThreadViewModel @Inject constructor(
     private val invites: Invites,
     private val pgpMail: PgpMail,
     private val smimeMail: SmimeMail,
+    /** Pictures of photo and PDF attachments, drawn on the phone. */
+    val previews: AttachmentPreviews,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
