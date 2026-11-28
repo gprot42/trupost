@@ -69,7 +69,8 @@ These use IMAP with app passwords, so there's no review to pass. Test one real a
       (with only one device connected, or set `ANDROID_SERIAL`). Commit `app/src/release/generated/`.
 - [ ] Smoke-test the **release** build on a real phone: add each account type, read, archive, undo, send,
       notifications, widget, app lock. R8 shrinking can break things the debug build doesn't show.
-- [ ] Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+- [ ] Raise the version on the first line of [`version.md`](../version.md); the build takes the version name and
+      code from it.
 
 ## 8. Testing tracks
 - [ ] **Internal testing** first (up to 100 testers, available within minutes).

@@ -30,6 +30,20 @@ aboutLibraries {
     excludeFields = arrayOf("generated")
 }
 
+/**
+ * The version, from the first line of version.md at the top of the project ("0.1.0"). The version code Android
+ * compares is worked out from it, so the two can't drift apart.
+ */
+data class AppVersion(val name: String, val code: Int)
+
+val appVersion: AppVersion = run {
+    val file = rootProject.file("version.md")
+    val name = file.readLines().first().trim()
+    val parts = Regex("""(\d{1,2})\.(\d{1,2})\.(\d{1,2})""").matchEntire(name)?.groupValues?.drop(1)?.map(String::toInt)
+        ?: error("The first line of version.md must be a version like 0.1.0, each part below 100; it is \"$name\"")
+    AppVersion(name, parts[0] * 10_000 + parts[1] * 100 + parts[2])
+}
+
 android {
     namespace = "io.github.gprot42.trupost"
 
@@ -40,8 +54,8 @@ android {
     defaultConfig {
         // Placeholder: replace before the first Play Store upload (it can never change afterwards).
         applicationId = "io.github.gprot42.trupost"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersion.code
+        versionName = appVersion.name
         buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"${localProps.getProperty("microsoft.clientId", "")}\"")
         // Google sign-in in the browser (phones without Play services). Blank leaves that route switched off.
         val googleClientId = localProps.getProperty("google.clientId", "").trim()
