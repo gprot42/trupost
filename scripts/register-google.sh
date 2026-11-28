@@ -121,7 +121,8 @@ api_patiently() {
             printf '%s' "$reply"
             return 0
         fi
-        grep -Eq '^HTTP (403|429)' "$ERR" || break
+        # Only the two answers that pass with time; a plain "does not have permission" never does.
+        grep -Eq '^HTTP 429|^HTTP 403.*serviceusage' "$ERR" || break
         if [ "$told" = 0 ]; then
             note "Google isn't ready for this on a new project yet; retrying every 45 seconds (up to 6 minutes)" >&2
             told=1
