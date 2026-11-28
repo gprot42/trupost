@@ -63,9 +63,6 @@ class PgpRepository @Inject constructor(
         Pgp.publicFromSecret(imported.secretArmored)
     }
 
-    /** The secret key as text, for a backup or another device. Whoever has it can read your encrypted mail. */
-    suspend fun exportSecret(accountId: String): String? = tokenStore.get(secretSlot(accountId))
-
     suspend fun removeOwn(accountId: String) {
         ownKey(accountId)?.let { forget(it.info.fingerprint) }
         tokenStore.remove(secretSlot(accountId))
@@ -73,41 +70,98 @@ class PgpRepository @Inject constructor(
 
     // ---- Other people's keys ----
 
+    /**
+     * A key file on the phone. [automatic] keys arrived in a mail header (Autocrypt) and are believed only until
+     * you save a key for that person yourself; yours always wins.
+     */
+    private class Stored(val key: PgpPublicKey, val automatic: Boolean, val seenAtMillis: Long)
+
+    private var stored: List<Stored>? = null
+
     /** Adds every public key found in [data]; returns them (empty if it held none). A newer copy replaces an older one. */
     suspend fun importPublic(data: ByteArray): List<PgpPublicKey> = withContext(Dispatchers.IO) {
         val found = Pgp.readPublicKeys(data)
         if (found.isNotEmpty()) {
             dir.mkdirs()
-            found.forEach { File(dir, "${it.info.fingerprint}.asc").writeText(it.armored) }
-            _keys.value = readAll()
+            found.forEach {
+                File(dir, "${it.info.fingerprint}$MANUAL").writeText(it.armored)
+                File(dir, "${it.info.fingerprint}$AUTOMATIC").delete()
+            }
+            reload()
         }
         found
     }
 
-    suspend fun forget(fingerprint: String) = withContext(Dispatchers.IO) {
-        // The name is built from hex digits only, so it can't point outside the folder.
-        File(dir, "${fingerprint.filter { it.isLetterOrDigit() }}.asc").delete()
-        _keys.value = readAll()
+    /**
+     * Remembers a key that came in an Autocrypt header from [address]. Ignored if the key isn't for that address,
+     * can't encrypt, or you already saved that same key yourself. Returns how many keys were kept.
+     */
+    suspend fun importAutomatic(address: String, data: ByteArray): Int = withContext(Dispatchers.IO) {
+        val a = address.trim().lowercase()
+        val usable = Pgp.readPublicKeys(data).filter { it.info.canEncrypt && a in it.info.emails }
+            .filterNot { File(dir, "${it.info.fingerprint}$MANUAL").exists() }
+        if (usable.isNotEmpty()) {
+            dir.mkdirs()
+            // Rewritten even when unchanged: the file's time records when this key was last seen in use.
+            usable.forEach { File(dir, "${it.info.fingerprint}$AUTOMATIC").writeText(it.armored) }
+            reload()
+        }
+        usable.size
     }
 
-    private suspend fun all(): List<PgpPublicKey> = _keys.value ?: withContext(Dispatchers.IO) { readAll().also { _keys.value = it } }
+    suspend fun forget(fingerprint: String) = withContext(Dispatchers.IO) {
+        // The name is built from hex digits only, so it can't point outside the folder.
+        val name = fingerprint.filter { it.isLetterOrDigit() }
+        File(dir, "$name$MANUAL").delete()
+        File(dir, "$name$AUTOMATIC").delete()
+        reload()
+        Unit
+    }
+
+    private suspend fun all(): List<Stored> = stored ?: withContext(Dispatchers.IO) { reload() }
 
     suspend fun refresh() {
         all()
     }
 
-    private fun readAll(): List<PgpPublicKey> = dir.listFiles { f -> f.extension == "asc" }.orEmpty()
-        .flatMap { f -> runCatching { Pgp.readPublicKeys(f.readBytes()) }.getOrDefault(emptyList()) }
-        .sortedBy { it.info.emails.firstOrNull().orEmpty() }
+    private fun reload(): List<Stored> {
+        val files = dir.listFiles { f -> f.name.endsWith(MANUAL) }.orEmpty()
+        val read = files.flatMap { f ->
+            val automatic = f.name.endsWith(AUTOMATIC)
+            runCatching { Pgp.readPublicKeys(f.readBytes()) }.getOrDefault(emptyList()).map { Stored(it, automatic, f.lastModified()) }
+        }
+        stored = read
+        _keys.value = read.sortedBy { it.automatic }.map { it.key }.distinctBy { it.info.fingerprint }
+            .sortedBy { it.info.emails.firstOrNull().orEmpty() }
+        return read
+    }
 
-    /** Usable keys for one address. */
+    /**
+     * Usable keys for one address: the ones you saved yourself, or failing that the key most recently seen in
+     * that person's mail headers.
+     */
     suspend fun keysFor(address: String): List<PgpPublicKey> {
         val a = address.trim().lowercase()
-        return all().filter { it.info.canEncrypt && a in it.info.emails }
+        val theirs = all().filter { it.key.info.canEncrypt && a in it.key.info.emails }
+        val saved = theirs.filterNot { it.automatic }
+        if (saved.isNotEmpty()) return saved.map { it.key }
+        return listOfNotNull(theirs.maxByOrNull { it.seenAtMillis }?.key)
     }
 
     /** Of [addresses], those we can't encrypt to. */
     suspend fun missingKeys(addresses: List<String>): List<String> = addresses.filter { keysFor(it).isEmpty() }
+
+    /** The Autocrypt header for mail from [address], if it is this account's own address and the account has a key. */
+    suspend fun autocryptHeader(account: Account, address: String): String? {
+        if (!address.equals(account.email, ignoreCase = true)) return null
+        val own = ownKey(account.id.value) ?: return null
+        return runCatching { Autocrypt.headerValue(account.email.lowercase(), Pgp.autocryptKeydata(own.armored)) }.getOrNull()
+    }
+
+    /** The secret key locked with [passphrase], as text for a backup file. Null if the account has no key. */
+    suspend fun backup(accountId: String, passphrase: CharArray): String? = withContext(Dispatchers.Default) {
+        tokenStore.get(secretSlot(accountId))?.let { Pgp.exportSecret(it, passphrase) }
+    }
 
     // ---- Using them ----
 
@@ -133,7 +187,7 @@ class PgpRepository @Inject constructor(
     suspend fun decrypt(data: ByteArray): PgpDecrypted = withContext(Dispatchers.Default) {
         val secrets = accountDao.getAll().mapNotNull { tokenStore.get(secretSlot(it.id)) }
         if (secrets.isEmpty()) throw PgpException.NoMatchingKey(emptyList())
-        Pgp.decrypt(data, secrets, all().map { it.armored })
+        Pgp.decrypt(data, secrets, all().map { it.key.armored })
     }
 
     suspend fun hasAnyOwnKey(): Boolean = accountDao.getAll().any { tokenStore.get(secretSlot(it.id)) != null }
@@ -142,5 +196,9 @@ class PgpRepository @Inject constructor(
 
     private companion object {
         const val TAG = "Pgp"
+
+        /** File name endings. An automatic key's name also ends in the manual ending, so one listing finds both. */
+        const val MANUAL = ".asc"
+        const val AUTOMATIC = ".auto.asc"
     }
 }

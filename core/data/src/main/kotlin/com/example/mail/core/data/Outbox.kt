@@ -116,7 +116,7 @@ class DraftRepository @Inject constructor(
             references = d.referencesHeader?.split(' ')?.filter { it.isNotBlank() }.orEmpty(),
             threadRemoteId = d.threadRemoteId,
             attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path) },
-        )
+        ).let { message -> message.copy(autocrypt = pgp.autocryptHeader(account, message.from.address)) }
     }
 
     /** Drafts open on the compose screen right now. Sync leaves them alone: the screen holds the newest text. */

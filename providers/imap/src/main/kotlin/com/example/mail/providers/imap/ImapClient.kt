@@ -52,6 +52,7 @@ data class ImapMessage(
     val listUnsubscribe: String? = null,
     val listUnsubscribePost: String? = null,
     val authResults: String? = null,
+    val autocrypt: String? = null,
     val readReceiptRequested: Boolean = false,
 )
 
@@ -379,7 +380,7 @@ class ImapClient(
                 add(UIDFolder.FetchProfileItem.UID)
                 listOf(
                     "Message-ID", "In-Reply-To", "References", "Reply-To", "Cc", "List-Unsubscribe", "List-Unsubscribe-Post",
-                    "Authentication-Results", "Disposition-Notification-To", "Return-Receipt-To",
+                    "Authentication-Results", "Disposition-Notification-To", "Return-Receipt-To", "Autocrypt",
                 )
                     .forEach { add(it) }
             },
@@ -406,6 +407,8 @@ class ImapClient(
             listUnsubscribePost = m.getHeader("List-Unsubscribe-Post", null),
             // Topmost header = added by your own provider; one per line, first line wins in core:safety.
             authResults = m.getHeader("Authentication-Results")?.joinToString("\n") { MimeUtility.unfold(it) },
+            // More than one Autocrypt header means "ignore them all" by the standard.
+            autocrypt = m.getHeader("Autocrypt")?.singleOrNull()?.let(MimeUtility::unfold),
             readReceiptRequested = m.getHeader("Disposition-Notification-To") != null || m.getHeader("Return-Receipt-To") != null,
         )
     }

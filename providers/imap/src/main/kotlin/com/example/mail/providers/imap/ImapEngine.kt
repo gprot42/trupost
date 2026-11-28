@@ -199,6 +199,7 @@ class ImapEngine @Inject constructor(
                 listUnsubscribe = m.listUnsubscribe,
                 listUnsubscribePost = m.listUnsubscribePost,
                 authResults = m.authResults,
+                autocrypt = m.autocrypt,
                 readReceiptRequested = m.readReceiptRequested,
             )
             labels += MessageLabelEntity(id, label)

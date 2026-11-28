@@ -29,7 +29,7 @@ class MigrationTest {
             execSQL("INSERT INTO drafts (id, accountId, toLine, ccLine, bccLine, subject, body, status, updatedAtMillis) VALUES ('d', 'a', '', '', '', 'Hi', '', 'DRAFT', 1)")
             close()
         }
-        helper.runMigrationsAndValidate(DB, 11, true)
+        helper.runMigrationsAndValidate(DB, 12, true)
 
         val db = Room.databaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, MailDatabase::class.java, DB).build()
         try {

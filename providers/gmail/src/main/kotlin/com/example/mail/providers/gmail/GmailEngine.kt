@@ -342,6 +342,7 @@ class GmailEngine @Inject constructor(
             listUnsubscribePost = headers?.header("List-Unsubscribe-Post"),
             // Gmail lists its own Authentication-Results first.
             authResults = headers?.header("Authentication-Results"),
+            autocrypt = headers?.header("Autocrypt"),
             readReceiptRequested = headers?.header("Disposition-Notification-To") != null || headers?.header("Return-Receipt-To") != null,
             subject = headers?.header("Subject").orEmpty(),
             snippet = Parser.unescapeEntities(snippet.orEmpty(), false),
@@ -373,7 +374,7 @@ class GmailEngine @Inject constructor(
         val METADATA_HEADERS = listOf(
             "From", "To", "Cc", "Reply-To", "Subject", "Date", "Message-ID", "References",
             "List-Unsubscribe", "List-Unsubscribe-Post",
-            "Authentication-Results", "Disposition-Notification-To", "Return-Receipt-To",
+            "Authentication-Results", "Disposition-Notification-To", "Return-Receipt-To", "Autocrypt",
         )
         const val BATCH_MODIFY_LIMIT = 1000
         const val SEARCH_LIMIT = 50

@@ -2,6 +2,9 @@ package com.example.mail.feature.settings
 
 import android.content.Context
 import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,6 +95,11 @@ class PgpSettingsViewModel @Inject constructor(private val pgp: PgpRepository) :
 
     fun clearImportError() = _state.update { it.copy(importError = null) }
 
+    /** The account's secret key locked with [passphrase], handed to [onReady] to be written to the chosen file. */
+    fun backup(account: Account, passphrase: String, onReady: (String) -> Unit) = viewModelScope.launch {
+        pgp.backup(account.id.value, passphrase.toCharArray())?.let(onReady)
+    }
+
     fun remove(account: Account) = viewModelScope.launch {
         pgp.removeOwn(account.id.value)
         _state.update { it.copy(own = it.own - account.id.value) }
@@ -115,7 +123,27 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
     val context = LocalContext.current
     var importing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
+    var backingUp by remember { mutableStateOf(false) }
+    var backupText by remember { mutableStateOf<String?>(null) }
+    var importedText by remember { mutableStateOf("") }
     val key = state.own[account.id.value]
+    // The system's own "save as" and "open" screens: the app needs no storage permission.
+    val saveBackup =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pgp-keys")) { uri ->
+            val text = backupText
+            backupText = null
+            if (uri != null && text != null) {
+                val saved = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }.isSuccess
+                Toast.makeText(context, if (saved) R.string.pgp_backup_saved else R.string.pgp_backup_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    val openKeyFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importedText = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes().take(MaxKeyFileBytes).toByteArray().toString(Charsets.UTF_8) }
+            }.getOrNull().orEmpty()
+        }
+    }
 
     SettingsGroup(stringResource(R.string.pgp_title), footer = stringResource(R.string.pgp_footer)) {
         if (key == null) {
@@ -146,6 +174,13 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
             }
             row {
                 SettingRow(
+                    title = stringResource(R.string.pgp_backup),
+                    subtitle = stringResource(R.string.pgp_backup_detail),
+                    onClick = { backingUp = true },
+                )
+            }
+            row {
+                SettingRow(
                     title = stringResource(R.string.pgp_remove),
                     subtitle = stringResource(R.string.pgp_remove_detail),
                     onClick = { removing = true },
@@ -156,13 +191,34 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
 
     if (importing) {
         ImportKeyDialog(
+            text = importedText,
+            onText = { importedText = it },
+            onChooseFile = { openKeyFile.launch(arrayOf("*/*")) },
             error = state.importError,
             working = state.working,
-            onImport = { text, pass -> viewModel.import(account, text, pass) { importing = false } },
+            onImport = { text, pass ->
+                viewModel.import(account, text, pass) {
+                    importing = false
+                    importedText = ""
+                }
+            },
             onDismiss = {
                 importing = false
+                importedText = ""
                 viewModel.clearImportError()
             },
+        )
+    }
+    if (backingUp) {
+        BackupDialog(
+            onBackup = { passphrase ->
+                backingUp = false
+                viewModel.backup(account, passphrase) { text ->
+                    backupText = text
+                    saveBackup.launch("${account.email.substringBefore('@')}-secret-key.asc")
+                }
+            },
+            onDismiss = { backingUp = false },
         )
     }
     if (removing) {
@@ -197,8 +253,15 @@ internal fun PgpKnownKeys(accounts: List<Account>, viewModel: PgpSettingsViewMod
 }
 
 @Composable
-private fun ImportKeyDialog(error: PgpImportError?, working: Boolean, onImport: (String, String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+private fun ImportKeyDialog(
+    text: String,
+    onText: (String) -> Unit,
+    onChooseFile: () -> Unit,
+    error: PgpImportError?,
+    working: Boolean,
+    onImport: (String, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var passphrase by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -207,9 +270,10 @@ private fun ImportKeyDialog(error: PgpImportError?, working: Boolean, onImport: 
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(stringResource(R.string.pgp_import_help))
                 OutlinedTextField(
-                    value = text, onValueChange = { text = it }, label = { Text(stringResource(R.string.pgp_import_key)) },
+                    value = text, onValueChange = onText, label = { Text(stringResource(R.string.pgp_import_key)) },
                     modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
                 )
+                TextButton(onClick = onChooseFile) { Text(stringResource(R.string.pgp_import_file)) }
                 OutlinedTextField(
                     value = passphrase, onValueChange = { passphrase = it }, label = { Text(stringResource(R.string.pgp_import_passphrase)) },
                     singleLine = true, visualTransformation = PasswordVisualTransformation(),
@@ -231,6 +295,38 @@ private fun ImportKeyDialog(error: PgpImportError?, working: Boolean, onImport: 
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
+
+/** Asks for the passphrase that will lock the backup, twice, because a typo would make the backup useless. */
+@Composable
+private fun BackupDialog(onBackup: (String) -> Unit, onDismiss: () -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    val ok = first.length >= MinPassphrase && first == second
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pgp_backup)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(stringResource(R.string.pgp_backup_help))
+                listOf(first to R.string.pgp_backup_passphrase, second to R.string.pgp_backup_again).forEachIndexed { i, (value, label) ->
+                    OutlinedTextField(
+                        value = value, onValueChange = { if (i == 0) first = it else second = it }, label = { Text(stringResource(label)) },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (second.isNotEmpty() && first != second) {
+                    Text(stringResource(R.string.pgp_backup_mismatch), color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onBackup(first) }, enabled = ok) { Text(stringResource(R.string.pgp_backup_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+private const val MinPassphrase = 8
+private const val MaxKeyFileBytes = 200_000
 
 /** Hands the public key to Android's share sheet: mail it (from this app too), message it, or copy it. */
 private fun sharePublicKey(context: Context, key: PgpPublicKey) {

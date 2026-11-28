@@ -131,6 +131,9 @@ interface FolderDao {
     }
 }
 
+/** A message that came with an Autocrypt header. */
+data class AutocryptRow(val id: String, val fromAddress: String, val autocrypt: String, val authResults: String?)
+
 /** An attachment file kept on this phone. */
 data class DownloadedFile(val id: String, val path: String)
 
@@ -388,6 +391,13 @@ interface MessageDao {
 
     @Query("UPDATE attachments SET localPath = :path WHERE id = :id")
     suspend fun setAttachmentPath(id: String, path: String)
+
+    /** Messages whose Autocrypt header hasn't been looked at yet. */
+    @Query("SELECT id, fromAddress, autocrypt, authResults FROM messages WHERE autocrypt IS NOT NULL LIMIT :limit")
+    suspend fun autocryptPending(limit: Int): List<AutocryptRow>
+
+    @Query("UPDATE messages SET autocrypt = NULL WHERE id IN (:ids)")
+    suspend fun autocryptDone(ids: List<String>)
 
     /** Attachment files kept on this phone that belong to mail received before [before]. */
     @Query(

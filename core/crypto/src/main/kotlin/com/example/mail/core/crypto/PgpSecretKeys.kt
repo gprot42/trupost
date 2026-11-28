@@ -16,6 +16,7 @@ import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.bouncycastle.openpgp.PGPSignature
 import org.bouncycastle.openpgp.PGPSignatureSubpacketGenerator
 import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyDecryptorBuilder
+import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyEncryptorBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPContentSignerBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPDigestCalculatorProvider
 import org.bouncycastle.openpgp.operator.bc.BcPGPKeyPair
@@ -27,6 +28,9 @@ import java.util.Date
 internal object PgpSecretKeys {
     private const val RSA_BITS = 3072
     private const val PRIME_CERTAINTY = 12
+
+    /** OpenPGP's coded iteration count; 0xFF is the largest (about 65 million bytes hashed per guess). */
+    private const val S2K_COUNT = 0xFF
 
     fun generated(ring: PGPSecretKeyRing): PgpGeneratedKey {
         val certificate = ring.toCertificate()
@@ -73,6 +77,16 @@ internal object PgpSecretKeys {
         )
         generator.addSubKey(subkey, subkeyPackets.generate(), null)
         return generator.generateSecretKeyRing()
+    }
+
+    /**
+     * The same key locked with [passphrase], for a backup that is safe to keep in a file: AES-256, with the
+     * passphrase stretched (salted, iterated) so guessing is slow.
+     */
+    fun withPassphrase(ring: PGPSecretKeyRing, passphrase: CharArray): PGPSecretKeyRing {
+        val sha256 = BcPGPDigestCalculatorProvider().get(HashAlgorithmTags.SHA256)
+        val encryptor = BcPBESecretKeyEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256, sha256, S2K_COUNT).build(passphrase)
+        return PGPSecretKeyRing.copyWithNewPassword(ring, null, encryptor)
     }
 
     /** True for keys whose private half is locked with a passphrase (and not merely absent, as on smartcard stubs). */

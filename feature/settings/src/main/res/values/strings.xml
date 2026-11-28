@@ -140,6 +140,16 @@
     <string name="pgp_share_detail">Give it to anyone who should be able to send you encrypted mail. It is safe to share.</string>
     <string name="pgp_share_subject">My OpenPGP public key</string>
     <string name="pgp_share_text">Here is my OpenPGP public key. Save it in your mail app to send me encrypted mail.</string>
+    <string name="pgp_backup">Back up my secret key</string>
+    <string name="pgp_backup_detail">Save a copy, locked with a passphrase, to a file you choose</string>
+    <string name="pgp_backup_help">Choose a passphrase of at least 8 characters. Anyone with the file and the passphrase can read your encrypted mail; without both, nobody can. Keep the file somewhere other than this phone.</string>
+    <string name="pgp_backup_passphrase">Passphrase</string>
+    <string name="pgp_backup_again">Passphrase again</string>
+    <string name="pgp_backup_mismatch">The two don\'t match.</string>
+    <string name="pgp_backup_save">Save backup</string>
+    <string name="pgp_backup_saved">Backup saved. To restore it, use “Use a key I already have”.</string>
+    <string name="pgp_backup_failed">Couldn\'t write the backup file.</string>
+    <string name="pgp_import_file">Choose a file instead</string>
     <string name="pgp_remove">Remove this key</string>
     <string name="pgp_remove_detail">Encrypted mail can\'t be read without it</string>
     <string name="pgp_remove_confirm">Without this key, mail encrypted to it can no longer be read on this phone. If there is no copy elsewhere, that mail is lost for good.</string>

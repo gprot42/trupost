@@ -51,7 +51,7 @@ object DevMailServer {
                 .apply { setHeader("List-Unsubscribe", "<mailto:unsub@local.test?subject=unsubscribe>") },
         )
 
-        // http://localhost:8091/deliver?from=a@b&name=A&subject=S&body=B[&html=H][&inReplyTo=<id>] injects a new message;
+        // http://localhost:8091/deliver?from=a@b&name=A&subject=S&body=B[&html=H][&inReplyTo=<id>][&autocrypt=V] injects a new message;
         // http://localhost:8091/last shows the newest message sent through this server, raw.
         val http = java.net.ServerSocket(8091, 50, java.net.InetAddress.getByName("127.0.0.1"))
         Thread {
@@ -72,6 +72,8 @@ object DevMailServer {
                         EmailAddress(q["from"] ?: "someone@else.test", q["name"]), me,
                         subject = q["subject"] ?: "Hello", body = q["body"] ?: "Hi there", html = q["html"],
                         inReplyTo = reply, references = listOfNotNull(reply),
+                        // &autocrypt=<header value>: the sender's key, as a mail app with Autocrypt would add it.
+                        autocrypt = q["autocrypt"],
                     )
                     greenMail.userManager.getUser(USER).deliver(MimeMessage(session, MimeBuilder.build(m).inputStream()))
                     socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\ndelivered\n".toByteArray())

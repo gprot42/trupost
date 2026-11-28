@@ -5,6 +5,7 @@ package com.example.mail.core.crypto
  * because Android's built-in "BC" provider is a stripped copy that lacks what OpenPGP needs.
  * Everything here blocks; key generation takes seconds.
  */
+@Suppress("TooManyFunctions") // the one doorway into OpenPGP; each function is a line or two
 object Pgp {
     fun generate(name: String?, email: String): PgpGeneratedKey {
         val address = email.trim()
@@ -29,6 +30,24 @@ object Pgp {
     fun importSecret(armored: String, passphrase: CharArray?): PgpGeneratedKey {
         val ring = PgpKeys.secretRing(armored, PgpException::Malformed)
         return PgpSecretKeys.generated(PgpSecretKeys.withoutPassphrase(ring, passphrase))
+    }
+
+    /**
+     * A copy of an unprotected secret key locked with [passphrase], for a backup. [importSecret] with the same
+     * passphrase turns it back.
+     */
+    fun exportSecret(secretArmored: String, passphrase: CharArray): String {
+        val ring = PgpKeys.secretRing(secretArmored, PgpException::Malformed)
+        return String(PgpArmor.write(PgpSecretKeys.withPassphrase(ring, passphrase)::encode), Charsets.US_ASCII)
+    }
+
+    /**
+     * The key as Autocrypt carries it in a mail header: the binary public key in base64, no armour.
+     * [readPublicKeys] reads it back after base64-decoding.
+     */
+    fun autocryptKeydata(publicArmored: String): String {
+        val ring = PgpKeys.publicRings(publicArmored.toByteArray()).firstOrNull() ?: throw PgpException.Malformed("not a public key")
+        return java.util.Base64.getEncoder().encodeToString(ring.encoded)
     }
 
     /** Armored message that each recipient can read; signed first when [signWithSecretArmored] is given. */

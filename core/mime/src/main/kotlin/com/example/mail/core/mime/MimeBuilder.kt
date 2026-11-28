@@ -38,6 +38,8 @@ object MimeBuilder {
         message.inReplyTo?.let { mime.setHeader("In-Reply-To", it) }
         if (message.references.isNotEmpty()) mime.setHeader("References", message.references.joinToString(" "))
 
+        // Already folded into short lines by whoever made it: the key is far longer than a header line may be.
+        message.autocrypt?.let { mime.setHeader("Autocrypt", it) }
         val encrypted = message.pgpEncrypted
         if (encrypted != null) mime.setContent(pgpMime(encrypted)) else setContent(mime, message)
         mime.saveChanges()

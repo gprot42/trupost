@@ -82,6 +82,8 @@ data class MessageEntity(
     val listUnsubscribePost: String? = null,
     /** Authentication-Results added by your provider (SPF/DKIM/DMARC). Raw; parsed by core:safety. */
     val authResults: String? = null,
+    /** The sender's Autocrypt header (their OpenPGP key), raw. Cleared once it has been looked at. */
+    val autocrypt: String? = null,
     /** The sender asked for a read receipt. We never send one; the privacy report says so. */
     val readReceiptRequested: Boolean = false,
 )

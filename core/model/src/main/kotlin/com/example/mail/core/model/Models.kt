@@ -174,6 +174,8 @@ data class OutgoingMessage(
      * the message goes out as PGP/MIME and [body], [html] and [attachments] are not sent: they are inside.
      */
     val pgpEncrypted: String? = null,
+    /** Value of the Autocrypt header: the sender's public key, so the other side can reply encrypted. */
+    val autocrypt: String? = null,
 )
 
 enum class DraftStatus { DRAFT, QUEUED, SCHEDULED, SENDING, FAILED }
