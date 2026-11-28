@@ -425,4 +425,6 @@
     <string name="enc_working_on">Cifrando tu correo</string>
     <string name="enc_working_off">Descifrando tu correo</string>
     <string name="enc_working_detail">La aplicación se reinicia al terminar.</string>
+    <string name="settings_strip_links">Quitar el seguimiento de los enlaces</string>
+    <string name="settings_strip_links_detail">Quita etiquetas como utm_source y fbclid de los enlaces antes de abrirlos, para que la web no sepa en qué correo hiciste clic. Mantén pulsado un enlace para abrirlo sin cambios.</string>
 </resources>

@@ -76,6 +76,8 @@ data class MailSettings(
     /** Size of the text inside messages, in percent. Pinching a message changes it. */
     val messageTextZoom: Int = 100,
     val remoteImages: RemoteImages = RemoteImages.ASK,
+    /** Take tracking tags (utm_…, fbclid, mc_eid…) out of links before opening them. */
+    val stripLinkTracking: Boolean = true,
     /** Senders whose remote images always load. Lower-case addresses. Known trackers stay blocked regardless. */
     val imageSenders: Set<String> = emptySet(),
     /** Senders whose "be careful" notes are hidden. Lower-case addresses. "May be forged" warnings still show. */
@@ -162,6 +164,7 @@ class SettingsRepository @Inject constructor(
     private val trustedSendersKey = stringSetPreferencesKey("trusted_senders")
     private val safeMessagesKey = stringSetPreferencesKey("safe_messages")
     private val confirmDeleteKey = booleanPreferencesKey("confirm_delete")
+    private val stripLinksKey = booleanPreferencesKey("strip_link_tracking")
     private val afterActionKey = stringPreferencesKey("after_thread_action")
     private val attachmentDownloadKey = stringPreferencesKey("attachment_download")
     private val attachmentKeepKey = intPreferencesKey("attachment_keep_days")
@@ -204,6 +207,7 @@ class SettingsRepository @Inject constructor(
             trustedSenders = p[trustedSendersKey] ?: defaults.trustedSenders,
             safeMessages = p[safeMessagesKey] ?: defaults.safeMessages,
             confirmDelete = p[confirmDeleteKey] ?: defaults.confirmDelete,
+            stripLinkTracking = p[stripLinksKey] ?: defaults.stripLinkTracking,
             afterThreadAction = p[afterActionKey].toEnum<AfterThreadAction>() ?: defaults.afterThreadAction,
             attachmentDownload = p[attachmentDownloadKey].toEnum<AttachmentDownload>() ?: defaults.attachmentDownload,
             attachmentKeepDays = p[attachmentKeepKey]?.takeIf { it in MailSettings.ATTACHMENT_KEEP_CHOICES } ?: defaults.attachmentKeepDays,
@@ -354,6 +358,10 @@ class SettingsRepository @Inject constructor(
                 it[safeMessagesKey] = if (hidden) kept + messageId else kept - messageId
             }
         }
+    }
+
+    suspend fun setStripLinkTracking(enabled: Boolean) {
+        context.settingsStore.edit { it[stripLinksKey] = enabled }
     }
 
     suspend fun setConfirmDelete(enabled: Boolean) {

@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.core.ai)
     implementation(projects.core.mime)
     implementation(projects.core.common)
+    implementation(projects.core.safety)
     implementation(projects.core.html)
     implementation(projects.core.designsystem)
     implementation(libs.androidx.core.ktx)

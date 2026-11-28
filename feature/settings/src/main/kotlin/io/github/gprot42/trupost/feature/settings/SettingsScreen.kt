@@ -153,6 +153,7 @@ class SettingsViewModel @Inject constructor(
     fun setWindowDays(days: Int) = viewModelScope.launch { sync.setWindowDays(days) }
     fun setBackgroundSync(minutes: Int) = viewModelScope.launch { sync.setBackgroundSyncMinutes(minutes) }
     fun setAttachmentDownload(mode: AttachmentDownload) = viewModelScope.launch { repo.setAttachmentDownload(mode) }
+    fun setStripLinkTracking(on: Boolean) = viewModelScope.launch { repo.setStripLinkTracking(on) }
 }
 
 /** Where a settings row can send you: to an account, to add one, or to the licence list. */

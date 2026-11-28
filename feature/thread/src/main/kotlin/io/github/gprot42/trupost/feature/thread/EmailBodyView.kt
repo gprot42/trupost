@@ -28,6 +28,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.gprot42.trupost.core.common.NetworkRoute
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /** How message bodies are drawn: from the Appearance settings, provided once by the conversation screen. */
 data class BodyStyle(
@@ -59,6 +60,7 @@ fun EmailBodyView(
     val remote = allowRemoteContent && NetworkRoute.webContentAllowed()
     val style = LocalBodyStyle.current
     val linkHandler by rememberUpdatedState(onLink)
+    val linkMenu by rememberUpdatedState(LocalLinkMenu.current)
     val zoomHandler by rememberUpdatedState(style.onTextZoom)
     val document by produceState<String?>(null, body, remote, style.dark) {
         value = withContext(Dispatchers.Default) {
@@ -68,7 +70,7 @@ fun EmailBodyView(
     }
     AndroidView(
         modifier = modifier,
-        factory = { context -> createLockedDownWebView(context, onLink = { linkHandler(it) }, onZoom = { zoomHandler(it) }) },
+        factory = { context -> createLockedDownWebView(context, onLink = { linkHandler(it) }, onLinkMenu = { linkMenu(it) }, onZoom = { zoomHandler(it) }) },
         update = { webView ->
             val html = document ?: return@AndroidView
             webView.settings.blockNetworkLoads = !remote
@@ -84,7 +86,12 @@ fun EmailBodyView(
 }
 
 @SuppressLint("SetJavaScriptEnabled") // We set it to false; lint flags any call.
-private fun createLockedDownWebView(context: android.content.Context, onLink: (Uri) -> Unit, onZoom: (Int) -> Unit) = WebView(context).apply {
+private fun createLockedDownWebView(
+    context: android.content.Context,
+    onLink: (Uri) -> Unit,
+    onLinkMenu: (Uri) -> Unit,
+    onZoom: (Int) -> Unit,
+) = WebView(context).apply {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     setBackgroundColor(Color.WHITE) // Until the first update says otherwise.
     isVerticalScrollBarEnabled = false
@@ -102,6 +109,17 @@ private fun createLockedDownWebView(context: android.content.Context, onLink: (U
         setSupportZoom(false)
     }
     setOnTouchListener(BodyGestures(context, onZoom))
+    // A long press on a link offers it unchanged (without tracking taken out) and to copy it.
+    setOnLongClickListener { view ->
+        val hit = (view as WebView).hitTestResult
+        val url = hit.extra?.takeIf { hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE }?.let(Uri::parse)
+        if (url != null && url.scheme?.lowercase() in EXTERNAL_SCHEMES) {
+            onLinkMenu(url)
+            true
+        } else {
+            false
+        }
+    }
     webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (request.url.scheme?.lowercase() in EXTERNAL_SCHEMES) onLink(request.url)
@@ -189,6 +207,9 @@ private class BodyGestures(context: android.content.Context, private val onZoom:
 }
 
 private val EXTERNAL_SCHEMES = setOf("http", "https", "mailto", "tel")
+
+/** What a long press on a link in a message does: the screen shows the link and ways to open it. */
+val LocalLinkMenu = staticCompositionLocalOf<(Uri) -> Unit> { {} }
 
 fun openExternally(context: android.content.Context, uri: Uri) {
     if (uri.scheme?.lowercase() !in EXTERNAL_SCHEMES) return

@@ -118,6 +118,7 @@ import io.github.gprot42.trupost.core.model.MessageDetail
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.ThreadId
 import java.io.File
+import io.github.gprot42.trupost.core.safety.LinkCleaner
 
 enum class ReplyKind { REPLY, REPLY_ALL, FORWARD }
 
@@ -199,7 +200,8 @@ fun ThreadRoute(
     val opened by viewModel.opened.collectAsStateWithLifecycle()
     val offeredKeys by viewModel.offeredKeys.collectAsStateWithLifecycle()
     val pgp = PgpNotes(opened, offeredKeys, onOpenFile = viewModel::openDecryptedFile, onSaveKey = viewModel::saveKey)
-    CompositionLocalProvider(LocalBodyStyle provides bodyStyle, LocalPgpNotes provides pgp) {
+    var linkMenu by remember { mutableStateOf<Uri?>(null) }
+    CompositionLocalProvider(LocalBodyStyle provides bodyStyle, LocalPgpNotes provides pgp, LocalLinkMenu provides { linkMenu = it }) {
         ThreadScreen(
             messages = messages,
             bodyLoadFailed = failed,
@@ -255,10 +257,12 @@ fun ThreadRoute(
                 val host = uri.host.orEmpty()
                 val flagged = sec?.safety?.linkIssues?.firstOrNull { it.actualHost.equals(host, ignoreCase = true) }
                 // In suspicious mail, or for a link whose text lies, show where it really goes before leaving.
+                // Tracking tags come off first (unless switched off), so the link opened is the cleaned one.
+                val clean = if (settings.stripLinkTracking) Uri.parse(LinkCleaner.clean(uri.toString()).url) else uri
                 if (flagged != null || sec?.warns == true) {
-                    confirmLink = uri to (flagged?.reason ?: "")
+                    confirmLink = clean to (flagged?.reason ?: "")
                 } else {
-                    openExternally(context, uri)
+                    openExternally(context, clean)
                 }
             },
         )
@@ -297,6 +301,8 @@ fun ThreadRoute(
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.thread_cancel)) } },
         )
     }
+
+    linkMenu?.let { uri -> LinkMenu(uri, settings.stripLinkTracking, onDismiss = { linkMenu = null }) }
 
     confirmLink?.let { (uri, reason) ->
         AlertDialog(

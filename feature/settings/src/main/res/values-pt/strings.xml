@@ -425,4 +425,6 @@
     <string name="enc_working_on">Criptografando seus e-mails</string>
     <string name="enc_working_off">Descriptografando seus e-mails</string>
     <string name="enc_working_detail">O app reinicia quando terminar.</string>
+    <string name="settings_strip_links">Remover rastreamento dos links</string>
+    <string name="settings_strip_links_detail">Tira marcações como utm_source e fbclid dos links antes de abri-los, para que o site não saiba em qual e-mail você clicou. Toque e segure um link para abri-lo sem mudanças.</string>
 </resources>

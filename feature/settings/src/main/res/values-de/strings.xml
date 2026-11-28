@@ -422,4 +422,6 @@
     <string name="enc_working_on">Deine E-Mails werden verschlüsselt</string>
     <string name="enc_working_off">Deine E-Mails werden entschlüsselt</string>
     <string name="enc_working_detail">Die App startet neu, sobald sie fertig ist.</string>
+    <string name="settings_strip_links">Tracking aus Links entfernen</string>
+    <string name="settings_strip_links_detail">Entfernt Kennungen wie utm_source und fbclid aus Links, bevor sie geöffnet werden, damit die Website nicht erfährt, in welcher E-Mail du geklickt hast. Link gedrückt halten, um ihn unverändert zu öffnen.</string>
 </resources>

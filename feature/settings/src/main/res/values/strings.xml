@@ -443,4 +443,7 @@
     <string name="enc_working_on">Encrypting your mail</string>
     <string name="enc_working_off">Decrypting your mail</string>
     <string name="enc_working_detail">The app restarts when it is done.</string>
+    <string name="settings_keywords_links" translatable="false">links tracking utm fbclid clean strip click</string>
+    <string name="settings_strip_links">Remove tracking from links</string>
+    <string name="settings_strip_links_detail">Takes tags like utm_source and fbclid out of links before opening them, so the website can\'t tell which email you clicked. Long-press a link to open it unchanged.</string>
 </resources>

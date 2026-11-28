@@ -151,4 +151,10 @@
     <string name="invite_subject_propose">Nueva hora propuesta: %1$s</string>
     <string name="invite_propose_body">¿Podríamos pasarlo al %1$s?</string>
     <string name="thread_make_rule">Clasificar el correo de %1$s…</string>
+    <string name="link_removed">Seguimiento eliminado: %1$s</string>
+    <string name="link_open">Abrir</string>
+    <string name="link_open_original">Abrir el enlace original, con seguimiento</string>
+    <string name="link_copy">Copiar enlace</string>
+    <string name="link_copied">Enlace copiado</string>
+    <string name="link_cancel">Cancelar</string>
 </resources>

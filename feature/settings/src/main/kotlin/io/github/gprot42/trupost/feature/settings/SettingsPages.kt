@@ -94,6 +94,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_screener_toggle, SettingsPage.PRIVACY, R.string.settings_keywords_screener),
         Entry(R.string.settings_remote_images, SettingsPage.PRIVACY, R.string.settings_keywords_images),
         Entry(R.string.net_route, SettingsPage.PRIVACY, R.string.settings_keywords_network),
+        Entry(R.string.settings_strip_links, SettingsPage.PRIVACY, R.string.settings_keywords_links),
         Entry(R.string.enc_title, SettingsPage.PRIVACY, R.string.settings_keywords_encryption),
         Entry(R.string.settings_vips, SettingsPage.PRIVACY),
         Entry(R.string.settings_blocked, SettingsPage.PRIVACY),
@@ -314,6 +315,14 @@ private fun PrivacyPage(state: SettingsUiState, viewModel: SettingsViewModel, on
                 title = stringResource(R.string.settings_remote_images),
                 subtitle = stringResource(s.remoteImages.labelRes()) + ". " + stringResource(s.remoteImages.detailRes()),
                 onClick = { onDialog(SettingsDialog.IMAGES) },
+            )
+        }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_strip_links),
+                subtitle = stringResource(R.string.settings_strip_links_detail),
+                checked = s.stripLinkTracking,
+                onChange = viewModel::setStripLinkTracking,
             )
         }
     }
