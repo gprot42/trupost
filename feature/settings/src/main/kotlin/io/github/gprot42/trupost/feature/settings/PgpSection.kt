@@ -76,6 +76,12 @@ class PgpSettingsViewModel @Inject constructor(private val pgp: PgpRepository) :
         refresh(listOf(account))
     }
 
+    fun addPostQuantum(account: Account) = viewModelScope.launch {
+        _state.update { it.copy(working = true) }
+        runCatching { pgp.addPostQuantum(account.id.value) }.onFailure { MailLog.w(TAG, "adding a post-quantum subkey failed", it) }
+        refresh(listOf(account))
+    }
+
     fun import(account: Account, armored: String, passphrase: String, onDone: () -> Unit) = viewModelScope.launch {
         _state.update { it.copy(working = true, importError = null) }
         val error = try {
@@ -145,6 +151,20 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
         }
     }
 
+    var addingPostQuantum by remember { mutableStateOf(false) }
+    if (addingPostQuantum) {
+        AlertDialog(
+            onDismissRequest = { addingPostQuantum = false },
+            title = { Text(stringResource(R.string.pgp_pq_add)) },
+            text = { Text(stringResource(R.string.pgp_pq_confirm)) },
+            confirmButton = {
+                TextButton(onClick = { addingPostQuantum = false; viewModel.addPostQuantum(account) }) {
+                    Text(stringResource(R.string.pgp_pq_confirm_add))
+                }
+            },
+            dismissButton = { TextButton(onClick = { addingPostQuantum = false }) { Text(stringResource(R.string.pgp_pq_cancel)) } },
+        )
+    }
     SettingsGroup(stringResource(R.string.pgp_title), footer = stringResource(R.string.pgp_footer)) {
         if (key == null) {
             row {
@@ -171,6 +191,17 @@ internal fun PgpSection(account: Account, viewModel: PgpSettingsViewModel = hilt
                     subtitle = stringResource(R.string.pgp_share_detail),
                     onClick = { sharePublicKey(context, key) },
                 )
+            }
+            row {
+                if (key.info.postQuantum) {
+                    SettingRow(title = stringResource(R.string.pgp_pq_on), subtitle = stringResource(R.string.pgp_pq_on_detail))
+                } else {
+                    SettingRow(
+                        title = stringResource(R.string.pgp_pq_add),
+                        subtitle = stringResource(R.string.pgp_pq_add_detail),
+                        onClick = { addingPostQuantum = true },
+                    )
+                }
             }
             row {
                 SettingRow(
@@ -243,10 +274,12 @@ internal fun PgpKnownKeys(accounts: List<Account>, viewModel: PgpSettingsViewMod
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(accounts.map { it.id }) { viewModel.load(accounts) }
     val remove = stringResource(R.string.settings_remove)
+    val postQuantum = stringResource(R.string.pgp_pq_tag)
     SettingsGroup(stringResource(R.string.pgp_known_keys)) {
         state.others.forEach { key ->
             row {
-                PersonRow(key.info.emails.firstOrNull() ?: key.info.userIds.firstOrNull().orEmpty(), remove) { viewModel.forget(key, accounts) }
+                val who = key.info.emails.firstOrNull() ?: key.info.userIds.firstOrNull().orEmpty()
+                PersonRow(if (key.info.postQuantum) "$who · $postQuantum" else who, remove) { viewModel.forget(key, accounts) }
             }
         }
     }

@@ -339,4 +339,12 @@
     <string name="account_alias_signature_hint">Assinatura</string>
     <string name="account_alias_signature_help">Deixe vazio para usar a assinatura da conta. Ao escolher este endereço para escrever, esta assinatura entra na mensagem.</string>
     <string name="account_alias_signature_save">Salvar</string>
+    <string name="pgp_pq_add">Adicionar proteção pós-quântica</string>
+    <string name="pgp_pq_add_detail">Os e-mails criptografados para você continuam secretos mesmo para quem os guardar até existirem computadores quânticos</string>
+    <string name="pgp_pq_confirm">Isto adiciona à sua chave uma segunda chave de criptografia, que usa ML-KEM-768 junto com X25519 (a extensão pós-quântica do OpenPGP).\n\nOs apps de e-mail compatíveis vão criptografar com a chave nova. Os outros continuam usando sua chave atual, então nada deixa de funcionar. Sua impressão digital continua a mesma.\n\nSua chave pública muda, então compartilhe-a de novo com quem já a tem; os apps que usam Autocrypt a recebem com sua próxima mensagem. Depois, faça um novo backup da sua chave.</string>
+    <string name="pgp_pq_confirm_add">Adicionar</string>
+    <string name="pgp_pq_cancel">Cancelar</string>
+    <string name="pgp_pq_on">A proteção pós-quântica está ativada</string>
+    <string name="pgp_pq_on_detail">ML-KEM-768 com X25519. Usada sempre que o app de e-mail do remetente for compatível; as assinaturas não são pós-quânticas.</string>
+    <string name="pgp_pq_tag">pós-quântica</string>
 </resources>

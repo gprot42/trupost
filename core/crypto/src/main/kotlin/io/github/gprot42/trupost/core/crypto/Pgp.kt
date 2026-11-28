@@ -33,6 +33,13 @@ object Pgp {
     }
 
     /**
+     * The same secret key with a post-quantum encryption subkey added (see [PgpKeyInfo.postQuantum]). Its public
+     * half has changed, so it needs sharing again; mail encrypted to the key before still opens.
+     */
+    fun addPostQuantum(secretArmored: String): PgpGeneratedKey =
+        PgpSecretKeys.generated(PgpSecretKeys.withPostQuantum(PgpKeys.secretRing(secretArmored, PgpException::Malformed)))
+
+    /**
      * A copy of an unprotected secret key locked with [passphrase], for a backup. [importSecret] with the same
      * passphrase turns it back.
      */

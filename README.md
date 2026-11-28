@@ -27,6 +27,7 @@ A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCl
 
 **Encryption**
 - OpenPGP: a key per account, created on the phone or imported; works with GnuPG, Thunderbird and others
+- Post-quantum protection for your key *(optional)*: ML-KEM-768 with X25519, so mail to you stays secret from someone who stores it for a future quantum computer
 - Keys exchanged automatically with other Autocrypt mail apps, or saved from a message in one tap
 - Passphrase-locked key backup to a file, and restore
 - Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
@@ -36,15 +37,15 @@ A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCl
 - Conversations, unified inbox across accounts, People and Updates tabs
 - Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
 - Larger message text by pinching or in Settings, up to 300%
-- Calendar invitations: see, answer, add to your calendar
-- Attachments and People views; search on the phone and on the server
+- Calendar invitations: see, answer, propose a new time, add to your calendar
+- Attachments and People views; search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
 - Snooze, star, archive, move, labels and folders, swipe actions you choose
 
 **Writing**
 - Bold, italic, underline, lists and links
 - Undo send (5 to 30 seconds), send later, out-of-office reply
 - Drafts kept in your mail account's own Drafts folder, so you can finish them anywhere
-- Aliases and per-account signatures
+- Send-as addresses, with a signature for each account and each address
 - Recipient suggestions from your mail and, if you allow it, your phone's contacts
 
 **Staying up to date**
@@ -114,6 +115,7 @@ This project is not a copy of Edison:
 | **Formatted writing and drafts everywhere** *(built)* | Bold, italic, underline, lists and links when you write. Unfinished messages are saved to your mail account's own Drafts folder, so you can finish them in any mail app, and drafts started elsewhere appear here. |
 | **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. Suggesting recipients from the phone's contacts is a separate switch, off by default. |
 | **Encrypted mail (OpenPGP)** *(built)* | Create or import a key per account, save the public keys people send you, and send mail only its recipients can read. Encrypted messages you receive open in place, with the signer shown. Works with GnuPG and other OpenPGP mail apps; keys never leave the phone. |
+| **Post-quantum protection** *(built, optional)* | Adds a second encryption key to yours using ML-KEM-768 together with X25519, from OpenPGP's post-quantum extension. Mail apps that support it encrypt to that key, so what they send you can't be read later by someone who recorded it and waited for a quantum computer; other apps keep using your ordinary key, and GnuPG still works with the upgraded key. The limits: both sides need an app that supports the extension (GnuPG's own post-quantum format is a different one), signatures are not post-quantum, and S/MIME is not covered. |
 | **S/MIME** *(built)* | For organisations that issue certificates: add your .p12 file, and mail to anyone whose certificate you have collected is signed and encrypted. Works with OpenSSL-compatible mail systems. |
 | **Automatic key exchange (Autocrypt)** *(built)* | Your public key travels in the headers of your normal mail, and keys arriving the same way are remembered, so encryption with other Autocrypt apps needs no setup. Keys from mail that fails sender checks are refused. |
 | **Themes and readable mail** *(built)* | Light, Dark and Tokyo Midnight. Messages can be shown dark too, and pinching a message (or a setting) enlarges its text for easier reading. |

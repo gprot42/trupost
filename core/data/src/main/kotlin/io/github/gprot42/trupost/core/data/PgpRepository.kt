@@ -63,6 +63,20 @@ class PgpRepository @Inject constructor(
         Pgp.publicFromSecret(imported.secretArmored)
     }
 
+    /**
+     * Adds a post-quantum encryption subkey to the account's key. The key keeps its fingerprint and still opens
+     * everything it could; its public half has grown, so correspondents need the new copy (Autocrypt sends it
+     * along with your next mail to them). Null if the account has no key.
+     */
+    suspend fun addPostQuantum(accountId: String): PgpPublicKey? = withContext(Dispatchers.Default) {
+        val secret = tokenStore.get(secretSlot(accountId)) ?: return@withContext null
+        val upgraded = Pgp.addPostQuantum(secret)
+        tokenStore.put(secretSlot(accountId), upgraded.secretArmored)
+        importPublic(upgraded.publicArmored.toByteArray())
+        MailLog.i(TAG, "added a post-quantum subkey")
+        Pgp.publicFromSecret(upgraded.secretArmored)
+    }
+
     suspend fun removeOwn(accountId: String) {
         ownKey(accountId)?.let { forget(it.info.fingerprint) }
         tokenStore.remove(secretSlot(accountId))
@@ -98,8 +112,13 @@ class PgpRepository @Inject constructor(
      */
     suspend fun importAutomatic(address: String, data: ByteArray): Int = withContext(Dispatchers.IO) {
         val a = address.trim().lowercase()
-        val usable = Pgp.readPublicKeys(data).filter { it.info.canEncrypt && a in it.info.emails }
-            .filterNot { File(dir, "${it.info.fingerprint}$MANUAL").exists() }
+        val (saved, usable) = Pgp.readPublicKeys(data).filter { it.info.canEncrypt && a in it.info.emails }
+            .partition { File(dir, "${it.info.fingerprint}$MANUAL").exists() }
+        // A key you saved yourself that now arrives with a post-quantum subkey is the same key, grown: its owner's
+        // primary key signed the subkey on, which is checked before the subkey counts. Keep the fuller copy.
+        val grown = saved.filter { it.info.postQuantum && !isPostQuantum(File(dir, "${it.info.fingerprint}$MANUAL")) }
+        grown.forEach { File(dir, "${it.info.fingerprint}$MANUAL").writeText(it.armored) }
+        if (grown.isNotEmpty() && usable.isEmpty()) reload()
         if (usable.isNotEmpty()) {
             dir.mkdirs()
             // Rewritten even when unchanged: the file's time records when this key was last seen in use.
@@ -108,6 +127,9 @@ class PgpRepository @Inject constructor(
         }
         usable.size
     }
+
+    private fun isPostQuantum(file: File): Boolean =
+        runCatching { Pgp.readPublicKeys(file.readBytes()) }.getOrDefault(emptyList()).any { it.info.postQuantum }
 
     suspend fun forget(fingerprint: String) = withContext(Dispatchers.IO) {
         // The name is built from hex digits only, so it can't point outside the folder.

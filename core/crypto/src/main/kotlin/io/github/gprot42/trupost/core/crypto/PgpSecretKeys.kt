@@ -20,6 +20,7 @@ import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyEncryptorBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPContentSignerBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPDigestCalculatorProvider
 import org.bouncycastle.openpgp.operator.bc.BcPGPKeyPair
+import org.bouncycastle.openpgp.operator.bc.BcPGPKeyPairGeneratorProvider
 import java.math.BigInteger
 import java.security.SecureRandom
 import java.util.Date
@@ -76,6 +77,33 @@ internal object PgpSecretKeys {
             null,
         )
         generator.addSubKey(subkey, subkeyPackets.generate(), null)
+        return generator.generateSecretKeyRing()
+    }
+
+    /**
+     * The same key with one more encryption subkey that a quantum computer can't break: ML-KEM-768 combined
+     * with X25519 (OpenPGP's post-quantum extension, algorithm 35), so it is at least as strong as X25519 today
+     * and stays secret if either half holds. Signed onto the key by its primary key, like any subkey.
+     *
+     * The older encryption subkey stays, so software that doesn't know the new algorithm still encrypts to this
+     * key the old way; software that does know it uses the new subkey. A key that already has one is returned
+     * as it is.
+     */
+    fun withPostQuantum(ring: PGPSecretKeyRing): PGPSecretKeyRing {
+        if (PgpKeys.postQuantumKey(ring.toCertificate()) != null) return ring
+        val primary = ring.secretKey
+        val subkey = BcPGPKeyPairGeneratorProvider()
+            .setSecureRandom(SecureRandom())
+            .get(PublicKeyPacket.VERSION_4, Date())
+            .generateMLKEM768X25519KeyPair()
+        val generator = PGPKeyRingGenerator(
+            ring,
+            null,
+            BcPGPDigestCalculatorProvider().get(HashAlgorithmTags.SHA1),
+            BcPGPContentSignerBuilder(primary.publicKey.algorithm, HashAlgorithmTags.SHA512),
+            null,
+        )
+        generator.addSubKey(subkey, PGPSignatureSubpacketGenerator().apply { setKeyFlags(false, PgpKeys.ENCRYPT) }.generate(), null)
         return generator.generateSecretKeyRing()
     }
 

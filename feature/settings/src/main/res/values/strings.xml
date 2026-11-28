@@ -355,4 +355,12 @@
     <string name="account_alias_signature_hint">Signature</string>
     <string name="account_alias_signature_help">Leave empty to use the account\'s signature. Choosing this address when you write puts this signature in the message.</string>
     <string name="account_alias_signature_save">Save</string>
+    <string name="pgp_pq_add">Add post-quantum protection</string>
+    <string name="pgp_pq_add_detail">Mail encrypted to you stays secret even from someone who stores it until quantum computers exist</string>
+    <string name="pgp_pq_confirm">This adds a second encryption key to yours, using ML-KEM-768 together with X25519 (the OpenPGP post-quantum extension).\n\nMail apps that support it will encrypt to the new key. Others keep using your existing key, so nothing stops working. Your fingerprint stays the same.\n\nYour public key changes, so share it again with the people who already have it; apps that use Autocrypt pick it up from your next message. Back up your key again afterwards.</string>
+    <string name="pgp_pq_confirm_add">Add</string>
+    <string name="pgp_pq_cancel">Cancel</string>
+    <string name="pgp_pq_on">Post-quantum protection is on</string>
+    <string name="pgp_pq_on_detail">ML-KEM-768 with X25519. Used whenever the sender\'s mail app supports it; signatures are not post-quantum.</string>
+    <string name="pgp_pq_tag">post-quantum</string>
 </resources>

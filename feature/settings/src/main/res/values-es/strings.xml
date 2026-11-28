@@ -339,4 +339,12 @@
     <string name="account_alias_signature_hint">Firma</string>
     <string name="account_alias_signature_help">Déjalo vacío para usar la firma de la cuenta. Al elegir esta dirección para escribir, esta firma se pone en el mensaje.</string>
     <string name="account_alias_signature_save">Guardar</string>
+    <string name="pgp_pq_add">Añadir protección poscuántica</string>
+    <string name="pgp_pq_add_detail">El correo cifrado para ti sigue siendo secreto incluso para quien lo guarde hasta que existan ordenadores cuánticos</string>
+    <string name="pgp_pq_confirm">Esto añade a tu clave una segunda clave de cifrado, que usa ML-KEM-768 junto con X25519 (la extensión poscuántica de OpenPGP).\n\nLas aplicaciones de correo que la admiten cifrarán con la clave nueva. Las demás siguen usando tu clave actual, así que nada deja de funcionar. Tu huella digital no cambia.\n\nTu clave pública cambia, así que compártela de nuevo con quienes ya la tienen; las aplicaciones que usan Autocrypt la reciben con tu próximo mensaje. Después, vuelve a hacer una copia de seguridad de tu clave.</string>
+    <string name="pgp_pq_confirm_add">Añadir</string>
+    <string name="pgp_pq_cancel">Cancelar</string>
+    <string name="pgp_pq_on">La protección poscuántica está activada</string>
+    <string name="pgp_pq_on_detail">ML-KEM-768 con X25519. Se usa siempre que la aplicación de correo del remitente la admita; las firmas no son poscuánticas.</string>
+    <string name="pgp_pq_tag">poscuántica</string>
 </resources>

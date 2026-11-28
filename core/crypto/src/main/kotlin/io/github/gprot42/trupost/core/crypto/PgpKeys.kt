@@ -1,5 +1,6 @@
 package io.github.gprot42.trupost.core.crypto
 
+import org.bouncycastle.bcpg.PublicKeyAlgorithmTags
 import org.bouncycastle.bcpg.sig.KeyFlags
 import org.bouncycastle.openpgp.PGPKeyRing
 import org.bouncycastle.openpgp.PGPObjectFactory
@@ -14,6 +15,7 @@ import org.bouncycastle.openpgp.operator.bc.BcPGPContentVerifierBuilderProvider
 import java.io.ByteArrayInputStream
 
 /** Reading, describing and making keys. A "ring" is one primary key with its user IDs and subkeys. */
+@Suppress("TooManyFunctions") // small questions about one key ring, kept together so the rules for choosing a key are in one place
 internal object PgpKeys {
     val fingerprints = BcKeyFingerprintCalculator()
 
@@ -79,6 +81,7 @@ internal object PgpKeys {
             emails = userIds.mapNotNull(::emailIn).distinct(),
             createdAtMillis = primary.creationTime.time,
             canEncrypt = encryptionKey(ring) != null,
+            postQuantum = postQuantumKey(ring) != null,
             isSecret = isSecret,
         )
     }
@@ -95,13 +98,23 @@ internal object PgpKeys {
 
     // ---- choosing a key for a job ----
 
-    /** The newest key in the ring that may encrypt and is neither revoked nor expired, if any. */
-    fun encryptionKey(ring: PGPPublicKeyRing): PGPPublicKey? {
+    /**
+     * The key in the ring to encrypt to, if any: one that may encrypt and is neither revoked nor expired. A
+     * post-quantum key is chosen over any other, as OpenPGP's post-quantum extension asks; otherwise the newest.
+     */
+    fun encryptionKey(ring: PGPPublicKeyRing): PGPPublicKey? = postQuantumKey(ring) ?: encryptionKeys(ring).maxByOrNull { it.creationTime }
+
+    /** The newest usable post-quantum encryption key in the ring, if it has one. */
+    fun postQuantumKey(ring: PGPPublicKeyRing): PGPPublicKey? =
+        encryptionKeys(ring).filter { isPostQuantum(it.algorithm) }.maxByOrNull { it.creationTime }
+
+    fun isPostQuantum(algorithm: Int): Boolean =
+        algorithm == PublicKeyAlgorithmTags.MLKEM768_X25519 || algorithm == PublicKeyAlgorithmTags.MLKEM1024_X448
+
+    private fun encryptionKeys(ring: PGPPublicKeyRing): Sequence<PGPPublicKey> {
         val primary = ring.publicKey
-        if (!isLive(primary)) return null
-        return ring.publicKeys.asSequence()
-            .filter { it.isEncryptionKey && isLive(it) && allows(primary, it, ENCRYPT) }
-            .maxByOrNull { it.creationTime }
+        if (!isLive(primary)) return emptySequence()
+        return ring.publicKeys.asSequence().filter { it.isEncryptionKey && isLive(it) && allows(primary, it, ENCRYPT) }
     }
 
     /** The first key we hold the private half of that may sign: normally the primary. */

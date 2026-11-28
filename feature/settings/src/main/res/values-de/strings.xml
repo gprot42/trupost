@@ -337,4 +337,12 @@
     <string name="account_alias_signature_hint">Signatur</string>
     <string name="account_alias_signature_help">Leer lassen, um die Signatur des Kontos zu verwenden. Wenn du beim Schreiben diese Adresse wählst, kommt diese Signatur in die Nachricht.</string>
     <string name="account_alias_signature_save">Speichern</string>
+    <string name="pgp_pq_add">Post-Quanten-Schutz hinzufügen</string>
+    <string name="pgp_pq_add_detail">An dich verschlüsselte E-Mails bleiben geheim, selbst wenn jemand sie aufbewahrt, bis es Quantencomputer gibt</string>
+    <string name="pgp_pq_confirm">Damit bekommt dein Schlüssel einen zweiten Verschlüsselungsschlüssel, der ML-KEM-768 zusammen mit X25519 verwendet (die Post-Quanten-Erweiterung von OpenPGP).\n\nE-Mail-Apps, die das unterstützen, verschlüsseln mit dem neuen Schlüssel. Alle anderen verwenden weiter deinen bisherigen Schlüssel, es hört also nichts auf zu funktionieren. Dein Fingerabdruck bleibt gleich.\n\nDein öffentlicher Schlüssel ändert sich. Teile ihn deshalb noch einmal mit allen, die ihn schon haben; Apps mit Autocrypt erhalten ihn mit deiner nächsten Nachricht. Sichere deinen Schlüssel danach erneut.</string>
+    <string name="pgp_pq_confirm_add">Hinzufügen</string>
+    <string name="pgp_pq_cancel">Abbrechen</string>
+    <string name="pgp_pq_on">Post-Quanten-Schutz ist aktiv</string>
+    <string name="pgp_pq_on_detail">ML-KEM-768 mit X25519. Wird verwendet, sobald die E-Mail-App des Absenders es unterstützt; Signaturen sind nicht post-quantensicher.</string>
+    <string name="pgp_pq_tag">Post-Quanten</string>
 </resources>

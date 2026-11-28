@@ -13,6 +13,11 @@ data class PgpKeyInfo(
     /** Has a usable (not revoked or expired) encryption key or subkey. */
     val canEncrypt: Boolean,
     val isSecret: Boolean,
+    /**
+     * Has a usable post-quantum encryption subkey (ML-KEM with an elliptic curve), which is then the one mail is
+     * encrypted to: such mail stays secret even from someone who stores it until quantum computers exist.
+     */
+    val postQuantum: Boolean = false,
 )
 
 data class PgpPublicKey(val info: PgpKeyInfo, val armored: String)

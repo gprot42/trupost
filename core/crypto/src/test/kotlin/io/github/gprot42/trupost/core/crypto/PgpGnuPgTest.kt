@@ -99,6 +99,23 @@ class PgpGnuPgTest {
         assertEquals(PgpSignature.None, opened.signature)
     }
 
+    /**
+     * GnuPG doesn't know OpenPGP's post-quantum algorithm (it has its own, different one). A key with the
+     * post-quantum subkey must still import there and be encrypted to the old way, and that mail must open.
+     */
+    @Test
+    fun gpgStillUsesAKeyThatHasAPostQuantumSubkey() {
+        val upgraded = Pgp.addPostQuantum(ours.secretArmored)
+        val imported = gpg("--import", file("upgraded.asc", upgraded.publicArmored.toByteArray()).path)
+        assertEquals(imported.output, 0, imported.exit)
+        val plain = file("plain.txt", text)
+        val encrypted = File(home, "out.asc")
+        val result = gpgEncrypt(upgraded.info.fingerprint, plain, encrypted)
+        assertEquals(result.output, 0, result.exit)
+
+        assertArrayEquals(text, Pgp.decrypt(encrypted.readBytes(), listOf(upgraded.secretArmored)).plain)
+    }
+
     @Test
     fun gpgSignsAndEncryptsToOurKeyAndWeVerify() {
         gpgSetUp("--quick-generate-key", "Gpg Signer <signer@example.test>", "default", "default", "never")
