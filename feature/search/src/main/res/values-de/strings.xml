@@ -8,4 +8,19 @@
     <string name="search_none_title">Nichts gefunden</string>
     <string name="search_none_body">Keine Nachricht passt zu „%1$s“.</string>
     <string name="search_no_subject">(kein Betreff)</string>
+    <string name="search_none_filters">Keine Nachricht passt zu diesen Filtern.</string>
+    <string name="search_filter_from">Von…</string>
+    <string name="search_filter_from_set">Von: %1$s</string>
+    <string name="search_filter_from_title">E-Mails von</string>
+    <string name="search_filter_from_hint">Name oder Adresse</string>
+    <string name="search_filter_apply">Anwenden</string>
+    <string name="search_filter_cancel">Abbrechen</string>
+    <string name="search_filter_attachments">Anhänge</string>
+    <string name="search_filter_unread">Ungelesen</string>
+    <string name="search_filter_starred">Mit Stern</string>
+    <string name="search_filter_all_accounts">Alle Konten</string>
+    <string name="search_period_any">Beliebiger Zeitraum</string>
+    <string name="search_period_week">Letzte Woche</string>
+    <string name="search_period_month">Letzter Monat</string>
+    <string name="search_period_year">Letztes Jahr</string>
 </resources>

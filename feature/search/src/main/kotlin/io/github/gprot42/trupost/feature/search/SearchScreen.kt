@@ -44,8 +44,10 @@ import io.github.gprot42.trupost.core.designsystem.icon.MailIcons
 import io.github.gprot42.trupost.core.designsystem.rememberShortDate
 import io.github.gprot42.trupost.core.designsystem.theme.MailTheme
 import io.github.gprot42.trupost.core.designsystem.theme.Space
+import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.MessageSummary
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.model.ThreadId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,13 +62,24 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+
+/** How far back a search looks. */
+enum class SearchPeriod(val days: Long?) { ANY(null), WEEK(7), MONTH(30), YEAR(365) }
 
 data class SearchUiState(
     val query: String = "",
     val results: List<MessageSummary> = emptyList(),
     val searchingServers: Boolean = false,
-)
+    val filters: SearchFilters = SearchFilters(),
+    val period: SearchPeriod = SearchPeriod.ANY,
+    val accounts: List<Account> = emptyList(),
+) {
+    /** Nothing has been asked yet: no words and no filters. */
+    val isBlank: Boolean get() = query.isBlank() && filters.isEmpty
+}
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -79,48 +92,70 @@ class SearchViewModel @Inject constructor(
     private val localIds = MutableStateFlow<List<MessageId>>(emptyList())
     private val remoteIds = MutableStateFlow<List<MessageId>>(emptyList())
     private val searching = MutableStateFlow(false)
+    private val filters = MutableStateFlow(SearchFilters())
+    private val period = MutableStateFlow(SearchPeriod.ANY)
     private var remoteJob: Job? = null
 
+    /** The words and the filters together: what is being asked. */
+    private val asked = combine(query, filters) { q, f -> q to f }
+
     val state: StateFlow<SearchUiState> = combine(
-        query,
+        asked,
         combine(localIds, remoteIds) { l, r -> (l + r).distinct() }.flatMapLatest { repo.observe(it) },
         searching,
-    ) { q, results, busy -> SearchUiState(q, if (q.isBlank()) emptyList() else results, busy) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+        period,
+        repo.accounts,
+    ) { (q, f), results, busy, period, accounts ->
+        SearchUiState(q, if (q.isBlank() && f.isEmpty) emptyList() else results, busy, f, period, accounts)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
     init {
         // Local results as you type; server search once typing pauses.
         viewModelScope.launch {
-            query.debounce(150).distinctUntilChanged().collect { q -> localIds.value = repo.local(q) }
+            asked.debounce(150).distinctUntilChanged().collect { (q, f) -> localIds.value = repo.local(q, f) }
         }
         viewModelScope.launch {
-            query.debounce(700).distinctUntilChanged().collect { q -> searchServers(q) }
+            asked.debounce(700).distinctUntilChanged().collect { (q, f) -> searchServers(q, f) }
         }
     }
 
     fun onQuery(q: String) {
         query.value = q
-        if (q.isBlank()) {
-            remoteJob?.cancel()
-            remoteIds.value = emptyList()
-            searching.value = false
-        }
+        if (q.isBlank() && filters.value.isEmpty) clearServerResults()
     }
 
-    fun submit() = searchServers(query.value)
+    /** Changes the filters; the results on screen from the old ones no longer apply. */
+    fun onFilters(change: SearchFilters.() -> SearchFilters) {
+        filters.value = filters.value.change()
+        clearServerResults()
+    }
+
+    fun onPeriod(choice: SearchPeriod) {
+        period.value = choice
+        onFilters { copy(since = choice.days?.let { Instant.now().minus(it, ChronoUnit.DAYS) }) }
+    }
+
+    fun submit() = searchServers(query.value, filters.value)
+
+    private fun clearServerResults() {
+        remoteJob?.cancel()
+        remoteIds.value = emptyList()
+        searching.value = false
+    }
 
     companion object {
         const val ARG_QUERY = "q"
     }
 
-    private fun searchServers(q: String) {
+    private fun searchServers(q: String, f: SearchFilters) {
         remoteJob?.cancel()
-        if (q.trim().length < 2) return
+        // One letter is too vague to ask every server about, unless filters narrow it.
+        if (q.trim().length < 2 && f.isEmpty) return
         remoteJob = viewModelScope.launch {
             searching.value = true
             try {
-                remoteIds.value = repo.remote(q.trim())
-                localIds.value = repo.local(q) // server hits are now stored locally too
+                remoteIds.value = repo.remote(q.trim(), f)
+                localIds.value = repo.local(q, f) // server hits are now stored locally too
             } finally {
                 searching.value = false
             }
@@ -159,6 +194,7 @@ fun SearchRoute(
                 )
                 SettingsButton(onOpenSettings)
             }
+            SearchFilterRow(state, viewModel::onFilters, viewModel::onPeriod)
             if (state.searchingServers) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(
@@ -169,9 +205,15 @@ fun SearchRoute(
                 )
             }
             when {
-                state.query.isBlank() -> EmptyState(MailIcons.Search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body))
-                state.results.isEmpty() && !state.searchingServers ->
-                    EmptyState(MailIcons.Search, stringResource(R.string.search_none_title), stringResource(R.string.search_none_body, state.query))
+                state.isBlank -> EmptyState(MailIcons.Search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body))
+                state.results.isEmpty() && !state.searchingServers -> {
+                    val none = if (state.query.isBlank()) {
+                        stringResource(R.string.search_none_filters)
+                    } else {
+                        stringResource(R.string.search_none_body, state.query)
+                    }
+                    EmptyState(MailIcons.Search, stringResource(R.string.search_none_title), none)
+                }
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(state.results, key = { it.id.value }) { m ->
                         MessageRow(

@@ -8,4 +8,19 @@
     <string name="search_none_title">No se encontró nada</string>
     <string name="search_none_body">Ningún mensaje coincide con “%1$s”.</string>
     <string name="search_no_subject">(sin asunto)</string>
+    <string name="search_none_filters">Ningún mensaje coincide con estos filtros.</string>
+    <string name="search_filter_from">De…</string>
+    <string name="search_filter_from_set">De: %1$s</string>
+    <string name="search_filter_from_title">Correo de</string>
+    <string name="search_filter_from_hint">Nombre o dirección</string>
+    <string name="search_filter_apply">Aplicar</string>
+    <string name="search_filter_cancel">Cancelar</string>
+    <string name="search_filter_attachments">Adjuntos</string>
+    <string name="search_filter_unread">No leídos</string>
+    <string name="search_filter_starred">Destacados</string>
+    <string name="search_filter_all_accounts">Todas las cuentas</string>
+    <string name="search_period_any">Cualquier fecha</string>
+    <string name="search_period_week">Última semana</string>
+    <string name="search_period_month">Último mes</string>
+    <string name="search_period_year">Último año</string>
 </resources>

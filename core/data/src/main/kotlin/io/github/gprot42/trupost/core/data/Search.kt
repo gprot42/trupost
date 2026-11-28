@@ -5,7 +5,9 @@ import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
 import io.github.gprot42.trupost.core.database.entity.toModel
 import io.github.gprot42.trupost.core.database.entity.toSummary
+import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.model.MessageId
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.model.MessageSummary
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -37,21 +39,45 @@ class SearchRepository @Inject constructor(
     private val accountDao: AccountDao,
     private val engines: EngineRegistry,
 ) {
-    suspend fun local(query: String): List<MessageId> {
-        val match = SearchQuery.toFts(query) ?: return emptyList()
-        return messageDao.searchLocal(match).map { MessageId(it.id) }
+    val accounts: Flow<List<Account>> = accountDao.observeAll().map { rows -> rows.map { it.toModel() } }
+
+    /** Mail on the phone matching the words and the filters; filters alone are a search too. */
+    suspend fun local(query: String, filters: SearchFilters = SearchFilters()): List<MessageId> {
+        val match = SearchQuery.toFts(query)
+        val since = filters.since?.toEpochMilli() ?: 0
+        val account = filters.account?.value
+        val rows = when {
+            match != null ->
+                messageDao.searchLocal(match, filters.from.trim(), filters.hasAttachments, filters.unread, filters.starred, since, account)
+            !filters.isEmpty ->
+                messageDao.filterLocal(filters.from.trim(), filters.hasAttachments, filters.unread, filters.starred, since, account)
+            else -> emptyList()
+        }
+        return rows.map { MessageId(it.id) }
     }
 
-    /** Runs every account's server search in parallel; one failing account doesn't hide the others. */
-    suspend fun remote(query: String): List<MessageId> = coroutineScope {
-        if (query.isBlank()) return@coroutineScope emptyList()
-        accountDao.getAll().map { it.toModel() }.filterNot { it.needsReauth }.map { account ->
-            async {
-                runCatching { engines.forAccount(account).search(account, query) }
-                    .onFailure { MailLog.w(TAG, "server search failed", it) }
-                    .getOrDefault(emptyList())
-            }
-        }.awaitAll().flatten()
+    /**
+     * Runs every account's server search in parallel; one failing account doesn't hide the others. Servers
+     * apply only the filters they understand, so what they find is checked against the filters again here.
+     */
+    suspend fun remote(query: String, filters: SearchFilters = SearchFilters()): List<MessageId> = coroutineScope {
+        if (query.isBlank() && filters.isEmpty) return@coroutineScope emptyList()
+        val found = accountDao.getAll().map { it.toModel() }
+            .filter { !it.needsReauth && (filters.account == null || it.id == filters.account) }
+            .map { account ->
+                async {
+                    runCatching { engines.forAccount(account).search(account, query, filters) }
+                        .onFailure { MailLog.w(TAG, "server search failed", it) }
+                        .getOrDefault(emptyList())
+                }
+            }.awaitAll().flatten()
+        if (filters.isEmpty) return@coroutineScope found
+        found.chunked(SQL_CHUNK).flatMap { ids ->
+            messageDao.idsPassing(
+                ids.map { it.value }, filters.from.trim(), filters.hasAttachments, filters.unread, filters.starred,
+                filters.since?.toEpochMilli() ?: 0, filters.account?.value,
+            )
+        }.map { MessageId(it) }
     }
 
     fun observe(ids: List<MessageId>): Flow<List<MessageSummary>> =
@@ -60,5 +86,6 @@ class SearchRepository @Inject constructor(
     private companion object {
         const val TAG = "Search"
         const val MAX_RESULTS = 500
+        const val SQL_CHUNK = 400
     }
 }

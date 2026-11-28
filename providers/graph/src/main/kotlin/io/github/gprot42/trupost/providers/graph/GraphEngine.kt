@@ -18,6 +18,7 @@ import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.OutgoingMessage
 import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.SystemLabels
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.RemoteDraft
@@ -337,8 +338,8 @@ class GraphEngine @Inject constructor(
         }
     }
 
-    override suspend fun search(account: Account, query: String): List<MessageId> = withAuth(account) { bearer ->
-        val quoted = "\"" + query.replace("\"", "") + "\""
+    override suspend fun search(account: Account, query: String, filters: SearchFilters): List<MessageId> = withAuth(account) { bearer ->
+        val quoted = graphSearchQuery(query, filters) ?: return@withAuth emptyList()
         val page = api.search(bearer, quoted, GraphApi.SELECT, SEARCH_LIMIT)
         store(account.id.value, page.value, folderIds(account, bearer), fallbackLabel = null)
         page.value.map { MessageId(localId(account.id.value, it.id)) }

@@ -1,6 +1,7 @@
 package io.github.gprot42.trupost.providers.imap
 
 import io.github.gprot42.trupost.core.model.EmailAddress
+import io.github.gprot42.trupost.core.model.SearchFilters
 import jakarta.mail.Address
 import jakarta.mail.FetchProfile
 import jakarta.mail.Flags
@@ -16,6 +17,7 @@ import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
 import jakarta.mail.internet.MimePart
 import jakarta.mail.internet.MimeUtility
+import jakarta.mail.search.AndTerm
 import jakarta.mail.search.BodyTerm
 import jakarta.mail.search.ComparisonTerm
 import jakarta.mail.search.FlagTerm
@@ -23,6 +25,7 @@ import jakarta.mail.search.FromStringTerm
 import jakarta.mail.search.HeaderTerm
 import jakarta.mail.search.OrTerm
 import jakarta.mail.search.ReceivedDateTerm
+import jakarta.mail.search.SearchTerm
 import jakarta.mail.search.SubjectTerm
 import org.eclipse.angus.mail.imap.IMAPFolder
 import org.eclipse.angus.mail.imap.IMAPStore
@@ -293,10 +296,21 @@ class ImapClient(
         f.search(HeaderTerm("Message-ID", messageId)).firstOrNull()?.let { f.getUID(it) }
     }
 
-    /** Server-side full-text search (subject, sender, body). */
-    fun search(folder: String, query: String, limit: Int): List<Long> = withFolder(folder, Folder.READ_ONLY) { f ->
-        val term = OrTerm(arrayOf(SubjectTerm(query), FromStringTerm(query), BodyTerm(query)))
-        f.search(term).map { f.getUID(it) }.sortedDescending().take(limit)
+    /**
+     * Server-side search: the words in the subject, sender or body, narrowed by the filters IMAP can express
+     * (it has none for attachments). Nothing to search for gives nothing.
+     */
+    fun search(folder: String, query: String, limit: Int, filters: SearchFilters = SearchFilters()): List<Long> {
+        val terms = buildList<SearchTerm> {
+            if (query.isNotBlank()) add(OrTerm(arrayOf(SubjectTerm(query), FromStringTerm(query), BodyTerm(query))))
+            if (filters.from.isNotBlank()) add(FromStringTerm(filters.from.trim()))
+            if (filters.unread) add(FlagTerm(Flags(Flags.Flag.SEEN), false))
+            if (filters.starred) add(FlagTerm(Flags(Flags.Flag.FLAGGED), true))
+            filters.since?.let { add(ReceivedDateTerm(ComparisonTerm.GE, Date.from(it))) }
+        }
+        if (terms.isEmpty()) return emptyList()
+        val term = terms.singleOrNull() ?: AndTerm(terms.toTypedArray())
+        return withFolder(folder, Folder.READ_ONLY) { f -> f.search(term).map { f.getUID(it) }.sortedDescending().take(limit) }
     }
 
     /**

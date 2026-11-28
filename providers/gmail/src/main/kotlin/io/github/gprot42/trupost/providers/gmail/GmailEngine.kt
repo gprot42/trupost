@@ -21,6 +21,7 @@ import io.github.gprot42.trupost.core.sync.RemoteFolder
 import io.github.gprot42.trupost.core.sync.ServerDrafts
 import io.github.gprot42.trupost.core.mime.MimeBuilder
 import io.github.gprot42.trupost.core.model.OutgoingMessage
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.sync.PermanentFailureException
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.ReauthRequiredException
@@ -262,8 +263,9 @@ class GmailEngine @Inject constructor(
         }
     }
 
-    override suspend fun search(account: Account, query: String): List<MessageId> = withAuth(account) { auth ->
-        val ids = api.listMessages(auth, query = query, maxResults = SEARCH_LIMIT).messages.orEmpty().map { it.id }
+    override suspend fun search(account: Account, query: String, filters: SearchFilters): List<MessageId> = withAuth(account) { auth ->
+        val q = gmailSearchQuery(query, filters)
+        val ids = api.listMessages(auth, query = q, maxResults = SEARCH_LIMIT).messages.orEmpty().map { it.id }
         fetchAndStore(account, auth, ids)
         ids.map { MessageId(localId(account, it)) }
     }

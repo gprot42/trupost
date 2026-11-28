@@ -8,6 +8,7 @@ import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.OutgoingMessage
 import io.github.gprot42.trupost.core.model.Provider
+import io.github.gprot42.trupost.core.model.SearchFilters
 import java.time.Duration
 
 /**
@@ -44,8 +45,10 @@ interface MailEngine {
     /**
      * Server-side search (finds mail older than the sync window or matching on the body).
      * Matching messages are stored locally; returns their local IDs, best match first.
+     * [filters] are applied as far as the server can (the caller filters the stored results again), and
+     * [query] may be blank when there are filters.
      */
-    suspend fun search(account: Account, query: String): List<MessageId>
+    suspend fun search(account: Account, query: String, filters: SearchFilters = SearchFilters()): List<MessageId>
 
     /**
      * Emits whenever the server says the inbox changed, for as long as it's collected. Only for engines that can

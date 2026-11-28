@@ -207,3 +207,17 @@ data class Draft(
     /** The formatted body (bold, lists, links) as HTML; null for a plain-text draft. [body] is its plain text. */
     val bodyHtml: String? = null,
 )
+
+/** Narrows a search beyond its words. Anything left unset means "any". */
+data class SearchFilters(
+    /** Part of the sender's name or address. */
+    val from: String = "",
+    val hasAttachments: Boolean = false,
+    val unread: Boolean = false,
+    val starred: Boolean = false,
+    /** Only mail received at or after this moment. */
+    val since: Instant? = null,
+    val account: AccountId? = null,
+) {
+    val isEmpty: Boolean get() = this == SearchFilters()
+}

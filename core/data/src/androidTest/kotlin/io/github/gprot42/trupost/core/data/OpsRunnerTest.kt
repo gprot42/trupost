@@ -11,6 +11,7 @@ import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.OutgoingMessage
 import io.github.gprot42.trupost.core.model.Provider
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.PermanentFailureException
@@ -101,6 +102,6 @@ class OpsRunnerTest {
         override suspend fun fetchBody(account: Account, messageId: MessageId) = Unit
         override suspend fun downloadAttachment(account: Account, attachment: Attachment) = ByteArray(0)
         override suspend fun send(account: Account, message: OutgoingMessage) = Unit
-        override suspend fun search(account: Account, query: String) = emptyList<MessageId>()
+        override suspend fun search(account: Account, query: String, filters: SearchFilters) = emptyList<MessageId>()
     }
 }

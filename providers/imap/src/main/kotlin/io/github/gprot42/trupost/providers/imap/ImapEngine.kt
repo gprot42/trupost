@@ -29,6 +29,7 @@ import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.OutgoingMessage
 import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.SystemLabels
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.security.TokenStore
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.RemoteDraft
@@ -273,12 +274,12 @@ class ImapEngine @Inject constructor(
         Unit
     }
 
-    override suspend fun search(account: Account, query: String): List<MessageId> = withClient(account) { c, _ ->
+    override suspend fun search(account: Account, query: String, filters: SearchFilters): List<MessageId> = withClient(account) { c, _ ->
         val roles = c.roles()
         val pending = pendingOpDao.pendingMessageIds(account.id.value).toSet()
         listOfNotNull(roles.inbox to SystemLabels.INBOX, roles.sent?.to(SystemLabels.SENT)).flatMap { (folder, label) ->
             val status = c.status(folder)
-            val found = c.headers(folder, c.search(folder, query, SEARCH_LIMIT))
+            val found = c.headers(folder, c.search(folder, query, SEARCH_LIMIT, filters))
             store(account, folder, status.uidValidity, label, found, pending)
             val refs = found.map { ImapRef(folder, status.uidValidity, it.uid).encode() }
             messageDao.findByRemoteIds(account.id.value, refs).map { MessageId(it.id) }

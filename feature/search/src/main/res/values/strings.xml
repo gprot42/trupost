@@ -8,4 +8,19 @@
     <string name="search_none_title">Nothing found</string>
     <string name="search_none_body">No messages match “%1$s”.</string>
     <string name="search_no_subject">(no subject)</string>
+    <string name="search_none_filters">No messages match these filters.</string>
+    <string name="search_filter_from">From…</string>
+    <string name="search_filter_from_set">From: %1$s</string>
+    <string name="search_filter_from_title">Mail from</string>
+    <string name="search_filter_from_hint">Name or address</string>
+    <string name="search_filter_apply">Apply</string>
+    <string name="search_filter_cancel">Cancel</string>
+    <string name="search_filter_attachments">Attachments</string>
+    <string name="search_filter_unread">Unread</string>
+    <string name="search_filter_starred">Starred</string>
+    <string name="search_filter_all_accounts">All accounts</string>
+    <string name="search_period_any">Any time</string>
+    <string name="search_period_week">Past week</string>
+    <string name="search_period_month">Past month</string>
+    <string name="search_period_year">Past year</string>
 </resources>

@@ -31,6 +31,16 @@ import io.github.gprot42.trupost.core.database.entity.MessageWithDetails
 import io.github.gprot42.trupost.core.database.entity.ThreadRow
 import kotlinx.coroutines.flow.Flow
 
+/** The search filters as SQL over `messages m`; each one is off at its empty value. */
+private const val SearchFiltersSql = """
+    (:sender = '' OR m.fromAddress LIKE '%' || :sender || '%' OR m.fromName LIKE '%' || :sender || '%')
+    AND (:attachments = 0 OR m.hasAttachments = 1)
+    AND (:unread = 0 OR m.isRead = 0)
+    AND (:starred = 0 OR m.isStarred = 1)
+    AND m.receivedAtMillis >= :since
+    AND (:account IS NULL OR m.accountId = :account)
+"""
+
 @Dao
 interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY email")
@@ -434,15 +444,51 @@ interface MessageDao {
     @Query("UPDATE messages SET snippet = :snippet WHERE id = :id AND snippet = ''")
     suspend fun setSnippetIfEmpty(id: String, snippet: String)
 
-    /** [match] must already be FTS syntax; see SearchQuery. */
+    /** [match] must already be FTS syntax; see SearchQuery. The rest narrow the result; see [SearchFiltersSql]. */
     @Query(
         """
         SELECT m.* FROM messages m JOIN messages_fts f ON m.rowid = f.rowid
-        WHERE messages_fts MATCH :match
+        WHERE messages_fts MATCH :match AND """ + SearchFiltersSql + """
         ORDER BY m.receivedAtMillis DESC LIMIT :limit
         """,
     )
-    suspend fun searchLocal(match: String, limit: Int = 200): List<MessageEntity>
+    @Suppress("LongParameterList") // one parameter per filter, bound by name in the query
+    suspend fun searchLocal(
+        match: String,
+        sender: String = "",
+        attachments: Boolean = false,
+        unread: Boolean = false,
+        starred: Boolean = false,
+        since: Long = 0,
+        account: String? = null,
+        limit: Int = 200,
+    ): List<MessageEntity>
+
+    /** A search with filters and no words. */
+    @Query("SELECT m.* FROM messages m WHERE " + SearchFiltersSql + " ORDER BY m.receivedAtMillis DESC LIMIT :limit")
+    @Suppress("LongParameterList")
+    suspend fun filterLocal(
+        sender: String,
+        attachments: Boolean,
+        unread: Boolean,
+        starred: Boolean,
+        since: Long,
+        account: String?,
+        limit: Int = 200,
+    ): List<MessageEntity>
+
+    /** Which of [ids] pass the filters: server hits are checked here, since servers apply only some of them. */
+    @Query("SELECT m.id FROM messages m WHERE m.id IN (:ids) AND " + SearchFiltersSql)
+    @Suppress("LongParameterList")
+    suspend fun idsPassing(
+        ids: List<String>,
+        sender: String,
+        attachments: Boolean,
+        unread: Boolean,
+        starred: Boolean,
+        since: Long,
+        account: String?,
+    ): List<String>
 
     @Query("SELECT * FROM messages WHERE id IN (:ids) ORDER BY receivedAtMillis DESC")
     fun observeMessages(ids: List<String>): Flow<List<MessageEntity>>

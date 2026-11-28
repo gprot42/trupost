@@ -15,6 +15,7 @@ import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.model.OutgoingMessage
+import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.SyncResult
 import dagger.Binds
@@ -197,7 +198,7 @@ class DemoEngine @Inject constructor(private val messageDao: MessageDao) : MailE
         io.github.gprot42.trupost.core.sync.RemoteFolder("folder:Receipts", "Receipts", isLabel = false),
         io.github.gprot42.trupost.core.sync.RemoteFolder("folder:Travel", "Travel", isLabel = false),
     )
-    override suspend fun search(account: Account, query: String): List<MessageId> = emptyList() // local search covers demo mail
+    override suspend fun search(account: Account, query: String, filters: SearchFilters): List<MessageId> = emptyList() // local search covers demo mail
     override suspend fun send(account: Account, message: OutgoingMessage) {
         val id = "sent-${System.nanoTime()}"
         val localId = "${account.id.value}|$id"
