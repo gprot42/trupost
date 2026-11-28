@@ -180,6 +180,13 @@ fun AddAccountScreen(
                 onClick = { onImap("other") },
             )
             ListRow(
+                title = stringResource(R.string.accounts_jmap),
+                subtitle = stringResource(R.string.accounts_jmap_subtitle),
+                leading = { InitialBadge("J", color = MaterialTheme.colorScheme.surfaceVariant) },
+                enabled = !state.working,
+                onClick = { onImap("jmap") },
+            )
+            ListRow(
                 title = stringResource(R.string.accounts_pop3),
                 subtitle = stringResource(R.string.accounts_pop3_subtitle),
                 leading = { InitialBadge("@", color = MaterialTheme.colorScheme.surfaceVariant) },

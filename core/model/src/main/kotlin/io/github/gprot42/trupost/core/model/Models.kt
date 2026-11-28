@@ -14,7 +14,7 @@ value class MessageId(val value: String)
 value class ThreadId(val value: String)
 
 /** DEMO accounts only exist in debug builds (sample mailbox for design review and testing). */
-enum class Provider { GMAIL, MICROSOFT, IMAP, POP3, DEMO }
+enum class Provider { GMAIL, MICROSOFT, IMAP, POP3, JMAP, DEMO }
 
 data class Account(
     val id: AccountId,

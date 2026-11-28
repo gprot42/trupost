@@ -7,8 +7,8 @@
 
 # Trupost: private email
 
-Trupost is an email app for Android that keeps your mail private. It works with Gmail, Outlook, Yahoo, AOL, iCloud
-and any other IMAP or POP3 account.
+Trupost is an email app for Android that keeps your mail private. It works with Gmail, Outlook, Yahoo, AOL, iCloud,
+Fastmail and any other JMAP, IMAP or POP3 account.
 
 | Inbox | Conversation | Tokyo Midnight theme | Encrypted mail | Settings |
 |---|---|---|---|---|
@@ -51,7 +51,8 @@ switch that on, and stay on the phone.
 ## Features
 
 **Accounts**
-- Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud, any IMAP server, and POP3 for providers without IMAP, several at once
+- Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud, Fastmail and other JMAP servers, any IMAP server, and POP3 for providers without IMAP, several at once
+- JMAP accounts sync only what changed and get new mail pushed by the server, with no push service in between
 - Google sign-in three ways: one tap (Google Play services), in the browser (no Play services needed), or with an app password
 - Runs on stock Android and on GrapheneOS and other de-Googled phones
 

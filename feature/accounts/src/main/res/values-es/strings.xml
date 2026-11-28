@@ -64,4 +64,13 @@
     <string name="pop3_title">Añadir una cuenta POP3</string>
     <string name="pop3_incoming">Entrante (POP3)</string>
     <string name="pop3_note">POP3 solo da a la aplicación tu bandeja de entrada. Leído, destacado, archivado y eliminado se guardan en este teléfono, y los mensajes se quedan en el servidor para que tus otros dispositivos los sigan recibiendo. Usa IMAP si tu proveedor lo ofrece.</string>
+    <string name="accounts_jmap">Fastmail y otros JMAP</string>
+    <string name="accounts_jmap_subtitle">Sincronización más rápida y correo nuevo al instante, con un token de API</string>
+    <string name="jmap_title">Añadir una cuenta JMAP</string>
+    <string name="jmap_secret">Token de API o contraseña</string>
+    <string name="jmap_server">Servidor (opcional)</string>
+    <string name="jmap_server_help">Déjalo vacío para Fastmail o para un servidor en su dirección habitual (https://example.org/.well-known/jmap)</string>
+    <string name="jmap_help">Fastmail: Configuración → Privacidad y seguridad → Gestionar tokens de API → Nuevo token de API, con acceso a Correo y Envío de correo. Otros servidores pueden aceptar tu contraseña.</string>
+    <string name="jmap_error_secret">El servidor rechazó ese token o contraseña.</string>
+    <string name="jmap_error_other">No se encontró un servidor JMAP ahí. %1$s</string>
 </resources>

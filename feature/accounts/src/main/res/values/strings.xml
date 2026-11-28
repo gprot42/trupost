@@ -64,4 +64,13 @@
     <string name="pop3_title">Add a POP3 account</string>
     <string name="pop3_incoming">Incoming (POP3)</string>
     <string name="pop3_note">POP3 only gives the app your inbox. Read, starred, archived and deleted are kept on this phone, and messages stay on the server so your other devices still get them. Use IMAP instead if your provider offers it.</string>
+    <string name="accounts_jmap">Fastmail and other JMAP</string>
+    <string name="accounts_jmap_subtitle">Faster sync and instant new mail, with an API token</string>
+    <string name="jmap_title">Add a JMAP account</string>
+    <string name="jmap_secret">API token or password</string>
+    <string name="jmap_server">Server (optional)</string>
+    <string name="jmap_server_help">Leave empty for Fastmail, or for a server at its usual address (https://example.org/.well-known/jmap)</string>
+    <string name="jmap_help">Fastmail: Settings → Privacy &amp; Security → Manage API tokens → New API token, with access to Email and Email submission. Other servers may take your password.</string>
+    <string name="jmap_error_secret">The server refused that token or password.</string>
+    <string name="jmap_error_other">Couldn\'t reach a JMAP server there. %1$s</string>
 </resources>

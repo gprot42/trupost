@@ -20,6 +20,7 @@ dependencies {
     implementation(projects.providers.gmail)
     implementation(projects.providers.imap)
     implementation(projects.providers.graph)
+    implementation(projects.providers.jmap)
     implementation(libs.retrofit.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

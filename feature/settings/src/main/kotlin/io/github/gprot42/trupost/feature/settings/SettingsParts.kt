@@ -314,5 +314,6 @@ internal fun Provider.labelRes() = when (this) {
     Provider.MICROSOFT -> R.string.settings_provider_microsoft
     Provider.IMAP -> R.string.settings_provider_imap
     Provider.POP3 -> R.string.settings_provider_pop3
+    Provider.JMAP -> R.string.settings_provider_jmap
     Provider.DEMO -> R.string.settings_provider_demo
 }

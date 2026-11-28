@@ -122,6 +122,7 @@ dependencies {
     implementation(projects.providers.gmail)
     implementation(projects.providers.imap)
     implementation(projects.providers.graph)
+    implementation(projects.providers.jmap)
     implementation(projects.feature.search)
     implementation(projects.feature.inbox)
     implementation(projects.feature.thread)

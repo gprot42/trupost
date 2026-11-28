@@ -62,6 +62,7 @@
     <string name="settings_provider_microsoft">Outlook / Microsoft 365</string>
     <string name="settings_provider_imap">IMAP</string>
     <string name="settings_provider_pop3">POP3</string>
+    <string name="settings_provider_jmap">JMAP</string>
     <string name="settings_provider_demo">Caixa de demonstração</string>
     <string name="settings_notify_all_accounts_hint">Para todas as contas. Cada conta pode ter a própria configuração em Contas.</string>
 
