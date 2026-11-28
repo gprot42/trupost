@@ -29,7 +29,7 @@ if [ "$DRY_RUN" = 0 ] && [ -n "$(git status --porcelain)" ]; then
     exit 1
 fi
 
-OLD_PATH="${OLD//./\/}"; NEW_PATH="${NEW//./\/}"
+OLD_PATH="$(printf "%s" "$OLD" | tr . /)"; NEW_PATH="$(printf "%s" "$NEW" | tr . /)"
 SELF="scripts/rename-package.sh"
 
 # ---- 1. File contents: the dotted form (code, manifests, docs) and the slashed form (baseline profiles) ----------
