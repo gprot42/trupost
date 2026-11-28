@@ -70,10 +70,10 @@ switch that on, and stay on the phone.
 **Encryption**
 - OpenPGP: a key per account, created on the phone or imported; works with GnuPG, Thunderbird and others
 - Post-quantum protection for your key *(optional)*: ML-KEM-768 with X25519
-- Keys exchanged automatically with other Autocrypt mail apps, or saved from a message in one tap
+- Keys exchanged automatically with other Autocrypt mail apps (Gmail, Outlook and IMAP accounts), or saved from a message in one tap
 - Passphrase-locked key backup to a file, and restore
 - Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
-- S/MIME with your organisation's certificate: read, sign and encrypt; certificates collected from signed mail
+- S/MIME with your organisation's certificate: read, sign and encrypt; signatures checked against the original message; certificates collected from signed mail
 
 **Reading and sorting**
 - Conversations, unified inbox across accounts, People and Updates tabs
@@ -103,6 +103,7 @@ switch that on, and stay on the phone.
 **Your phone, your rules**
 - See how much storage the app uses; choose how long downloaded attachments are kept
 - Choose how far back mail is kept on the phone
+- Export mail to an mbox file (all of it, or one folder), fetched from the server exactly as stored there, for Thunderbird, Apple Mail and others
 - Tablets and foldables: list and conversation side by side
 - English, Spanish, Portuguese and German
 
