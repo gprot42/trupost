@@ -63,6 +63,23 @@ class CalendarInviteTest {
     }
 
     @Test
+    fun `a counter-proposal keeps the event's identity and length and moves its time`() {
+        val invite = CalendarInvite.parse(request, zone)!!
+        val length = java.time.Duration.between(invite.start, invite.end)
+        val newStart = Instant.parse("2026-12-04T15:30:00Z")
+        val lines = invite.counter(newStart, "you@demo.example", "Jo", now = Instant.parse("2026-11-25T10:00:00Z")).split("\r\n")
+        assertTrue("METHOD:COUNTER" in lines)
+        assertTrue("UID:abc-123@studio.example" in lines)
+        assertTrue("SEQUENCE:2" in lines)
+        assertTrue("DTSTART:20261204T153000Z" in lines)
+        assertEquals(1, lines.count { it.startsWith("DTSTART") })
+        val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(java.time.ZoneOffset.UTC)
+        assertTrue("DTEND:${stamp.format(newStart.plus(length))}" in lines)
+        assertTrue("ORGANIZER:mailto:priya@studio.example" in lines)
+        assertTrue("ATTENDEE;PARTSTAT=TENTATIVE;CN=Jo:mailto:you@demo.example" in lines)
+    }
+
+    @Test
     fun `all-day, UTC and cancelled events`() {
         val allDay = CalendarInvite.parse("BEGIN:VEVENT\nUID:1\nDTSTART;VALUE=DATE:20261224\nEND:VEVENT", zone)!!
         assertTrue(allDay.allDay)

@@ -48,7 +48,7 @@ class SampleMailbox @Inject constructor(
             thread: String, id: String, from: String, fromName: String?, subject: String, snippet: String,
             minutesAgo: Long, read: Boolean, starred: Boolean = false, inbox: Boolean = true,
             html: String? = null, text: String? = null, file: Pair<String, Long>? = null, to: String = ME,
-            auth: String? = null, readReceipt: Boolean = false,
+            auth: String? = null, readReceipt: Boolean = false, calendar: String? = null,
         ) {
             val localId = "$ACCOUNT|$id"
             messages += MessageEntity(
@@ -62,7 +62,7 @@ class SampleMailbox @Inject constructor(
             // Read and starred live in labels too, as with every real provider; label changes recompute the flags.
             if (!read) labels += MessageLabelEntity(localId, SystemLabels.UNREAD)
             if (starred) labels += MessageLabelEntity(localId, SystemLabels.STARRED)
-            bodies += MessageBodyEntity(localId, html, text ?: snippet, now)
+            bodies += MessageBodyEntity(localId, html, text ?: snippet, now, calendar)
             if (file != null) {
                 attachments += AttachmentEntity(
                     "$localId|1", localId, "demo", file.first, "text/plain", file.second, isInline = false, contentId = null,
@@ -96,6 +96,11 @@ class SampleMailbox @Inject constructor(
         add("t3", "m6", "priya@studio.example", "Priya Natarajan", "Re: Design review notes",
             "Wednesday works. Let's review it together on Thursday morning.", 50, read = false,
             text = "Wednesday works. Let's review it together on Thursday morning.\n\nP.")
+
+        // A meeting invitation, three days from now, to try Accept, Propose new time and Add to calendar on.
+        add("t10", "m13", "priya@studio.example", "Priya Natarajan", "Invitation: Onboarding copy review",
+            "You are invited to Onboarding copy review.", 45, read = false,
+            text = "You are invited to Onboarding copy review.\n\nWhere: Studio, room 2", calendar = demoInvitation(now))
 
         add("t4", "m7", "trips@skyways.example", "SkyWays", "Your trip to Lisbon is confirmed",
             "Booking ref KX7Q2P · Fri 12 Dec, 07:40 → 10:15", 60 * 26, read = true, starred = true,
@@ -229,4 +234,18 @@ abstract class DebugDemoModule {
     @Binds
     @IntoSet
     abstract fun bindDemoEngine(engine: DemoEngine): MailEngine
+}
+
+/** An iCalendar invitation from the demo organiser, for an hour at 10:00 UTC three days after [now]. */
+private fun demoInvitation(now: Long): String {
+    val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).toLocalDate().plusDays(3)
+    val date = java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(day)
+    return listOf(
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Demo//EN", "METHOD:REQUEST", "BEGIN:VEVENT",
+        "UID:demo-onboarding-review@studio.example", "SEQUENCE:0", "DTSTAMP:${date}T080000Z",
+        "DTSTART:${date}T100000Z", "DTEND:${date}T110000Z", "SUMMARY:Onboarding copy review", "LOCATION:Studio\\, room 2",
+        "ORGANIZER;CN=Priya Natarajan:mailto:priya@studio.example",
+        "ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:you@demo.example",
+        "END:VEVENT", "END:VCALENDAR",
+    ).joinToString("\r\n", postfix = "\r\n")
 }

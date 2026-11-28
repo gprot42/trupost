@@ -142,4 +142,12 @@
     <string name="invite_subject_accept">Aceito: %1$s</string>
     <string name="invite_subject_maybe">Talvez: %1$s</string>
     <string name="invite_subject_decline">Recusado: %1$s</string>
+    <string name="invite_propose">Propor outro horário</string>
+    <string name="invite_propose_title">Propor outro horário</string>
+    <string name="invite_propose_hour">Uma hora mais tarde</string>
+    <string name="invite_propose_tomorrow">No mesmo horário, no dia seguinte</string>
+    <string name="invite_propose_week">No mesmo horário, uma semana depois</string>
+    <string name="invite_propose_sent">Proposta enviada ao organizador</string>
+    <string name="invite_subject_propose">Novo horário proposto: %1$s</string>
+    <string name="invite_propose_body">Podemos mudar para %1$s?</string>
 </resources>

@@ -89,6 +89,8 @@ sealed interface ThreadEvent {
 
     data class InviteAnswered(val answer: InviteAnswer) : ThreadEvent
 
+    data object InviteProposed : ThreadEvent
+
     data object InviteFailed : ThreadEvent
 
     data object Unsubscribed : ThreadEvent
@@ -239,6 +241,20 @@ class ThreadViewModel @Inject constructor(
                 _events.send(ThreadEvent.InviteAnswered(answer))
             } catch (e: Exception) {
                 MailLog.w(TAG, "invite answer failed", e)
+                _events.send(ThreadEvent.InviteFailed)
+            }
+        }
+    }
+
+    /** Asks the organiser to move the event to [newStartMillis]; [subject] and [body] word the email. */
+    @Suppress("TooGenericExceptionCaught") // any failure to send is reported the same way
+    fun proposeInviteTime(messageId: MessageId, newStartMillis: Long, subject: (String) -> String, body: String) {
+        viewModelScope.launch {
+            try {
+                invites.propose(messageId, java.time.Instant.ofEpochMilli(newStartMillis), subject, body)
+                _events.send(ThreadEvent.InviteProposed)
+            } catch (e: Exception) {
+                MailLog.w(TAG, "invite proposal failed", e)
                 _events.send(ThreadEvent.InviteFailed)
             }
         }

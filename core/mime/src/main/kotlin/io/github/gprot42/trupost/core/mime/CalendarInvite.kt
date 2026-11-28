@@ -59,6 +59,36 @@ data class CalendarInvite(
         return lines.joinToString("\r\n", postfix = "\r\n") { fold(it) }
     }
 
+    /**
+     * The iTIP counter-proposal (RFC 5546): the same event starting at [newStart] and lasting as long as before,
+     * for the organiser to take or leave. Calendars that understand it offer to move the event; the rest show
+     * the email it travels in, which says the same in words.
+     */
+    fun counter(newStart: Instant, attendeeEmail: String, attendeeName: String?, now: Instant = Instant.now()): String {
+        val name = attendeeName?.takeIf { it.isNotBlank() }?.let { ";CN=${quoteParam(it)}" }.orEmpty()
+        val length = if (start != null && end != null) java.time.Duration.between(start, end) else null
+        val lines = buildList {
+            add("BEGIN:VCALENDAR")
+            add("PRODID:-//Mail//Android//EN")
+            add("VERSION:2.0")
+            add("METHOD:COUNTER")
+            add("BEGIN:VEVENT")
+            add("UID:$uid")
+            add("SEQUENCE:$sequence")
+            add("DTSTAMP:${STAMP.format(now)}")
+            // Which occurrence of a repeating event this is about stays as it was; the times are the new ones.
+            addAll(echoed.filter { it.startsWith("RECURRENCE-ID", ignoreCase = true) })
+            add("DTSTART:${STAMP.format(newStart)}")
+            length?.let { add("DTEND:${STAMP.format(newStart.plus(it))}") }
+            organizerEmail?.let { add("ORGANIZER:mailto:$it") }
+            add("ATTENDEE;PARTSTAT=TENTATIVE$name:mailto:$attendeeEmail")
+            if (summary.isNotEmpty()) add("SUMMARY:${escapeText(summary)}")
+            add("END:VEVENT")
+            add("END:VCALENDAR")
+        }
+        return lines.joinToString("\r\n", postfix = "\r\n") { fold(it) }
+    }
+
     companion object {
         private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
         private val LOCAL = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")

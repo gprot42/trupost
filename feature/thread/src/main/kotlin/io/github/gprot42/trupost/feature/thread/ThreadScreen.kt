@@ -172,6 +172,7 @@ fun ThreadRoute(
                     Toast.makeText(context, R.string.thread_attachment_failed, Toast.LENGTH_SHORT).show()
                 is ThreadEvent.InviteAnswered ->
                     Toast.makeText(context, context.getString(R.string.invite_sent, context.getString(event.answer.labelRes())), Toast.LENGTH_SHORT).show()
+                ThreadEvent.InviteProposed -> Toast.makeText(context, R.string.invite_propose_sent, Toast.LENGTH_SHORT).show()
                 ThreadEvent.InviteFailed -> Toast.makeText(context, R.string.invite_failed, Toast.LENGTH_LONG).show()
                 is ThreadEvent.Close -> event.next?.let(onOpenNext) ?: onBack()
                 ThreadEvent.Unsubscribed -> Toast.makeText(context, R.string.thread_unsubscribed, Toast.LENGTH_LONG).show()
@@ -219,6 +220,14 @@ fun ThreadRoute(
                 onLabels = { picking = ThreadPicker.LABELS },
                 onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
                 onAnswerInvite = { id, answer -> viewModel.answerInvite(id, answer) { a, title -> inviteSubjects.getValue(a).format(title) } },
+                onProposeInviteTime = { id, at ->
+                    val whenText = proposedTimeText(at)
+                    viewModel.proposeInviteTime(
+                        id, at,
+                        subject = { title -> context.getString(R.string.invite_subject_propose, title) },
+                        body = context.getString(R.string.invite_propose_body, whenText),
+                    )
+                },
                 onPrint = {
                     messages?.takeIf { it.isNotEmpty() }?.let { ms ->
                         ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
@@ -349,6 +358,7 @@ data class ThreadActions(
     val onUnsubscribe: () -> Unit = {},
     val onPrint: () -> Unit = {},
     val onAnswerInvite: (MessageId, InviteAnswer) -> Unit = { _, _ -> },
+    val onProposeInviteTime: (MessageId, Long) -> Unit = { _, _ -> },
     /** Null until an AI provider is set up in Settings; the menu entry is hidden then. */
     val onAskAi: (() -> Unit)? = null,
     val onMoveTo: () -> Unit = {},
@@ -489,6 +499,7 @@ fun ThreadScreen(
                             onLink = { uri -> onLink(uri, security[message.summary.id.value]) },
                             inviteAnswer = { uid -> inviteAnswers[uid] },
                             onAnswerInvite = { actions.onAnswerInvite(message.summary.id, it) },
+                            onProposeInviteTime = { actions.onProposeInviteTime(message.summary.id, it) },
                             autoLoadImages = loadsImagesFrom(message.summary.from.address),
                             onAlwaysLoadImages = { onAlwaysLoadImages(message.summary.from.address) },
                         )
@@ -545,6 +556,7 @@ private fun ExpandedMessage(
     onAlwaysLoadImages: () -> Unit = {},
     inviteAnswer: (String) -> InviteAnswer? = { null },
     onAnswerInvite: (InviteAnswer) -> Unit = {},
+    onProposeInviteTime: (Long) -> Unit = {},
 ) {
     val s = message.summary
     var loadedByTap by rememberSaveable(s.id.value) { mutableStateOf(false) }
@@ -611,7 +623,7 @@ private fun ExpandedMessage(
             )
         }
 
-        InviteCard(body.calendar, inviteAnswer, onAnswerInvite)
+        InviteCard(body.calendar, inviteAnswer, onAnswerInvite, onProposeInviteTime)
 
         // Privacy shield: what this message could have done, and what we stopped. Tap for the full report.
         val trackers = security?.trackers?.trackerCount ?: 0

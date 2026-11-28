@@ -122,7 +122,9 @@ object MimeBuilder {
         parts.addBodyPart(plainPart(message))
         message.html?.let { html -> parts.addBodyPart(MimeBodyPart().apply { setText(html, "UTF-8", "html") }) }
         message.calendarReply?.let { ics ->
-            val type = "text/calendar; charset=UTF-8; method=REPLY"
+            // The method is repeated on the part, where calendars look first: an answer, or a proposed new time.
+            val method = if ("\r\nMETHOD:COUNTER\r\n" in ics) "COUNTER" else "REPLY"
+            val type = "text/calendar; charset=UTF-8; method=$method"
             val source = ByteArrayDataSource(ics.toByteArray(Charsets.UTF_8), type)
             parts.addBodyPart(MimeBodyPart().apply { dataHandler = DataHandler(source) })
         }
