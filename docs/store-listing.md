@@ -43,7 +43,7 @@ No ads. No analytics. No account with us.
 - Tags: Email, Privacy
 
 ## Graphics to make
-- App icon 512×512 (from the launcher icon)
+- App icon 512×512: [store/icon-512.png](store/icon-512.png), rendered from the launcher icon. Square with no rounded corners, because Play rounds them itself.
 - Feature graphic 1024×500
 - Phone screenshots (at least 4): inbox with Today strip · thread with privacy shield · screener · subscriptions
 - Tablet screenshots (7" and 10"): list-and-conversation layout
