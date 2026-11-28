@@ -44,3 +44,6 @@ include(":feature:thread")
 include(":feature:accounts")
 include(":feature:compose")
 include(":feature:settings")
+
+// Closed-source parts (Play services sign-in, ML Kit), used by the "play" build only. F-Droid deletes the folder.
+if (file("proprietary/google").exists()) include(":proprietary:google")

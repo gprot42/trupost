@@ -49,6 +49,7 @@ import io.github.gprot42.trupost.core.data.NotifyMode
 import io.github.gprot42.trupost.core.data.RemoteImages
 import io.github.gprot42.trupost.core.data.SenderPrefs
 import io.github.gprot42.trupost.core.data.SettingsRepository
+import io.github.gprot42.trupost.core.data.SmartReplySource
 import io.github.gprot42.trupost.core.data.SwipeAction
 import io.github.gprot42.trupost.core.data.SyncSettings
 import io.github.gprot42.trupost.core.data.ThemeMode
@@ -83,7 +84,8 @@ data class SettingsUiState(
     val defaultAccount: Account? get() = accounts.firstOrNull { it.id.value == settings.defaultAccountId } ?: accounts.firstOrNull()
 }
 
-@Suppress("TooManyFunctions") // one one-line setter per setting
+// One one-line setter per setting, and one source per kind of setting; grouping them would only hide that.
+@Suppress("TooManyFunctions", "LongParameterList")
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
@@ -92,10 +94,14 @@ class SettingsViewModel @Inject constructor(
     private val sync: SyncSettings,
     val appInfo: AppInfo,
     private val demo: Optional<DemoMailbox>,
+    smartReplySource: Optional<SmartReplySource>,
     private val storage: StorageRepository,
     private val assistant: AssistantRepository,
     private val scheduler: SyncScheduler,
 ) : ViewModel() {
+    /** Suggested replies need Google's ML Kit, which the F-Droid build leaves out. */
+    val smartRepliesAvailable: Boolean = smartReplySource.isPresent
+
     /** Off: also forgets what was found. On: a sync follows, which looks through the mail on the phone. */
     fun setTodayCards(on: Boolean) = viewModelScope.launch {
         repo.setTodayCards(on)

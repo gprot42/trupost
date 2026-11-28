@@ -388,14 +388,16 @@ private fun SendingPage(state: SettingsUiState, viewModel: SettingsViewModel, on
             )
         }
     }
-    SettingsGroup(stringResource(R.string.settings_group_writing), footer = stringResource(R.string.settings_signature_where)) {
-        row {
-            SwitchRow(
-                title = stringResource(R.string.settings_smart_replies),
-                subtitle = stringResource(R.string.settings_smart_replies_detail),
-                checked = s.smartReplies,
-                onChange = viewModel::setSmartReplies,
-            )
+    if (viewModel.smartRepliesAvailable) {
+        SettingsGroup(stringResource(R.string.settings_group_writing), footer = stringResource(R.string.settings_signature_where)) {
+            row {
+                SwitchRow(
+                    title = stringResource(R.string.settings_smart_replies),
+                    subtitle = stringResource(R.string.settings_smart_replies_detail),
+                    checked = s.smartReplies,
+                    onChange = viewModel::setSmartReplies,
+                )
+            }
         }
     }
 }

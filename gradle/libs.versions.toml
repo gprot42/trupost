@@ -26,7 +26,6 @@ sqlcipher = "4.20.0"
 serialization = "1.8.0"
 jsoup = "1.18.3"
 bouncycastle = "1.87"
-playServicesAuth = "21.3.0"
 work = "2.10.0"
 androidxTestExtJunit = "1.2.1"
 androidxTestRunner = "1.6.2"
@@ -43,7 +42,6 @@ detekt = "1.23.8"
 benchmark = "1.4.1"
 profileinstaller = "1.4.1"
 uiautomator = "2.3.0"
-mlkitSmartReply = "17.0.4"
 
 compileSdk = "36"
 targetSdk = "35"
@@ -56,7 +54,6 @@ detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", 
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
-mlkit-smart-reply = { module = "com.google.mlkit:smart-reply", version.ref = "mlkitSmartReply" }
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -113,8 +110,6 @@ appauth = { module = "net.openid:appauth", version.ref = "appauth" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 sqlcipher = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
 angus-activation = { module = "org.eclipse.angus:angus-activation", version.ref = "angusActivation" }
-play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
-kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidxHilt" }
 androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidxHilt" }

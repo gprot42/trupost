@@ -1,0 +1,35 @@
+<p>Trupost é um app de e-mail que mantém seu e-mail privado. Funciona com Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail e qualquer outra conta JMAP, IMAP ou POP3.</p>
+
+<p><b>Seu e-mail vai para o seu provedor e para nenhum outro lugar.</b> O app fala diretamente com o seu provedor. Não há servidor nosso no meio, nem conta conosco, nem análises, nem anúncios, nem relatórios de falhas.</p>
+
+<p><b>Impede que o e-mail informe sobre você.</b></p>
+<ul>
+<li>Pixels de rastreamento removidos; imagens remotas ficam desligadas até você pedir</li>
+<li>Etiquetas de rastreamento tiradas dos links</li>
+<li>Cada mensagem mostra o que foi bloqueado e se o remetente é quem diz ser (SPF, DKIM, DMARC)</li>
+<li>Avisos de links cujo texto engana sobre o destino</li>
+</ul>
+
+<p><b>Criptografia</b></p>
+<ul>
+<li>OpenPGP com uma chave por conta, compatível com GnuPG e Thunderbird; proteção pós-quântica opcional</li>
+<li>Troca de chaves Autocrypt e backup da chave protegido por senha</li>
+<li>S/MIME: ler, assinar e criptografar com o certificado da sua organização</li>
+<li>Armazenamento criptografado opcional no telefone (SQLCipher)</li>
+<li>Conexão opcional via Tor (Orbot) ou outro proxy, sem conectar se ele estiver fora do ar</li>
+</ul>
+
+<p><b>Ler e escrever</b></p>
+<ul>
+<li>Conversas, caixa unificada, abas Pessoas e Atualizações, regras de organização próprias</li>
+<li>Triagem de remetentes novos, cancelar inscrição com um toque, bloquear e silenciar</li>
+<li>Hoje: entregas, voos e contas encontrados no seu e-mail, no telefone</li>
+<li>Prévias de fotos e PDFs, geradas no telefone</li>
+<li>Adiar, enviar mais tarde, desfazer envio, rascunhos no servidor, resposta de ausência</li>
+<li>Convites de calendário: responder, propor outro horário</li>
+<li>Temas claro, escuro e Tokyo Midnight; inglês, espanhol, português e alemão</li>
+</ul>
+
+<p><b>IA só se você quiser.</b> Adicione sua própria chave do Grok, Gemini ou OpenRouter para resumir conversas longas e rascunhar respostas. Desligada por padrão; o texto só é enviado quando você toca, e só para o provedor que você escolheu.</p>
+
+<p>Esta versão do F-Droid não contém Google Play Services nem ML Kit. O Gmail faz login pelo navegador ou com uma senha de app; as respostas sugeridas, que precisam do ML Kit, não estão incluídas.</p>

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.data.AttachmentPreviews
+import io.github.gprot42.trupost.core.data.SmartReplySource
 import io.github.gprot42.trupost.core.data.AccountRepository
 import io.github.gprot42.trupost.core.data.AssistantCard
 import io.github.gprot42.trupost.core.data.AssistantRepository
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Optional
 import javax.inject.Inject
 
 data class SenderInfo(
@@ -110,7 +112,8 @@ class ThreadViewModel @Inject constructor(
     accounts: AccountRepository,
     private val assistant: AssistantRepository,
     private val securityRepo: SecurityRepository,
-    private val smartReplies: SmartReplySource,
+    /** Absent in the F-Droid build: the only implementation is Google's closed-source ML Kit. */
+    private val smartReplies: Optional<SmartReplySource>,
     private val settingsRepo: SettingsRepository,
     private val openedFrom: OpenedFromList,
     private val folderRepo: FolderRepository,
@@ -276,7 +279,7 @@ class ThreadViewModel @Inject constructor(
     val suggestions: StateFlow<List<String>> = combine(messages.filterNotNull(), accounts.accounts, settingsRepo.settings) { ms, acc, s ->
         if (!s.smartReplies) null else SmartReplyInput.turns(ms, acc.map { it.email.lowercase() }.toSet())
     }.distinctUntilChanged().mapLatest { turns ->
-        if (turns == null) emptyList() else runCatching { smartReplies.suggest(turns) }.getOrDefault(emptyList()).take(3)
+        if (turns == null) emptyList() else runCatching { smartReplies.orElse(null)?.suggest(turns).orEmpty() }.getOrDefault(emptyList()).take(3)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** The other party: the newest message not sent by one of your own accounts. */

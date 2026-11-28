@@ -12,6 +12,8 @@ android {
         minSdk = 28
         targetSdk = libs.versions.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Profiles are made with the Play build; the code they cover is the same in both.
+        missingDimensionStrategy("distribution", "play")
     }
 
     compileOptions {
@@ -26,7 +28,7 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
-// Runs on whatever device or emulator is connected: ./gradlew :app:generateReleaseBaselineProfile
+// Runs on whatever device or emulator is connected: ./gradlew :app:generatePlayReleaseBaselineProfile
 baselineProfile {
     useConnectedDevices = true
 }

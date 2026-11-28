@@ -1,0 +1,5 @@
+Erste F-Droid-Version.
+• Konten: Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail und andere JMAP-, IMAP- und POP3-Konten
+• Tracker-Blockierung, bereinigte Links, Absenderprüfung
+• OpenPGP und S/MIME, optional verschlüsselter Speicher, Tor oder Proxy
+• Vorschauen von Fotos und PDFs, Entwürfe auf dem Server, Abwesenheitsnotizen

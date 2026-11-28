@@ -75,13 +75,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- ML Kit (suggested replies) starts only when that setting is on, not with every app launch. -->
-        <provider
-            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
-            android:authorities="${applicationId}.mlkitinitprovider"
-            tools:ignore="MissingClass"
-            tools:node="remove" />
-
         <!-- WorkManager is initialised by MailApplication so workers can use Hilt injection. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

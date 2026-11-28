@@ -14,6 +14,13 @@ val keystoreProps = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+/**
+ * An OAuth client ID: from local.properties (your own development setup), else from a Gradle property such as
+ * -Ptrupost.google.clientId=… (how a build server like F-Droid's passes them). Blank switches that sign-in off.
+ */
+fun clientId(name: String): String =
+    (localProps.getProperty(name) ?: providers.gradleProperty("trupost.$name").orNull).orEmpty().trim()
+
 plugins {
     alias(libs.plugins.mail.android.application)
     alias(libs.plugins.mail.android.compose)
@@ -41,7 +48,10 @@ val appVersion: AppVersion = run {
     val name = file.readLines().first().trim()
     val parts = Regex("""(\d{1,2})\.(\d{1,2})\.(\d{1,2})""").matchEntire(name)?.groupValues?.drop(1)?.map(String::toInt)
         ?: error("The first line of version.md must be a version like 0.1.0, each part below 100; it is \"$name\"")
-    AppVersion(name, parts[0] * 10_000 + parts[1] * 100 + parts[2])
+    val code = parts[0] * 10_000 + parts[1] * 100 + parts[2]
+    val stated = file.readLines().getOrNull(1)?.let { Regex("""Version code: (\d+)""").matchEntire(it.trim())?.groupValues?.get(1) }
+    check(stated == code.toString()) { "The second line of version.md must be \"Version code: $code\" for version $name" }
+    AppVersion(name, code)
 }
 
 android {
@@ -56,9 +66,9 @@ android {
         applicationId = "io.github.gprot42.trupost"
         versionCode = appVersion.code
         versionName = appVersion.name
-        buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"${localProps.getProperty("microsoft.clientId", "")}\"")
+        buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"${clientId("microsoft.clientId")}\"")
         // Google sign-in in the browser (phones without Play services). Blank leaves that route switched off.
-        val googleClientId = localProps.getProperty("google.clientId", "").trim()
+        val googleClientId = clientId("google.clientId")
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
         // Google sends the browser back to the client ID turned around; an unused scheme when not set up.
         manifestPlaceholders["googleRedirectScheme"] =
@@ -69,6 +79,27 @@ android {
             }
         // Public URL of the hosted privacy policy (gradle.properties). Settings → About links to it when set.
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${providers.gradleProperty("mail.privacyPolicyUrl").getOrElse("")}\"")
+    }
+
+    // Two builds of the same app. "play" can use Google Play services sign-in and ML Kit suggested replies,
+    // both closed source (proprietary/google). "fdroid" has only open-source code: Gmail signs in through the
+    // browser or with an app password, and suggested replies are hidden. Everything else is identical.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+            isDefault = true
+        }
+        create("fdroid") {
+            dimension = "distribution"
+        }
+    }
+
+    // No dependency list encrypted for Google in the APK's signing block: F-Droid can't read or check it.
+    // App bundles only ever go to Play, which uses it to warn about outdated libraries.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
     }
 
     signingConfigs {
@@ -133,6 +164,8 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
     baselineProfile(projects.baselineprofile)
+    // Only in the "play" build, and only while the folder exists (F-Droid's recipe deletes it).
+    findProject(":proprietary:google")?.let { "playImplementation"(it) }
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.junit)

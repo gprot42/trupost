@@ -163,7 +163,7 @@ object DevMailServer {
         val offsets = objects.mapIndexed { i, o -> out.length.also { out.append("${i + 1} 0 obj\n$o\nendobj\n") } }
         val xref = out.length
         out.append("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
-        offsets.forEach { out.append(String.format("%010d 00000 n \n", it)) }
+        offsets.forEach { out.append(String.format(java.util.Locale.ROOT, "%010d 00000 n \n", it)) }
         out.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
         return File.createTempFile("topo", ".pdf").apply { writeText(out.toString(), Charsets.ISO_8859_1); deleteOnExit() }
     }

@@ -19,7 +19,7 @@ Requirements change; check each linked page for the current rules before you sta
       `storeFile=/absolute/path/upload.jks`, `storePassword=…`, `keyAlias=upload`, `keyPassword=…`.
 - [ ] Keep the keystore and passwords in a password manager **and** an offline backup.
 - [ ] In the Play Console, enrol in **Play App Signing** (Google holds the app signing key; you keep the upload key).
-- [ ] Build: `./gradlew :app:bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
+- [ ] Build: `./gradlew :app:bundlePlayRelease` → `app/build/outputs/bundle/playRelease/app-play-release.aab`.
 
 ## 3. Google: Gmail access (the long pole)
 `gmail.modify` is a **restricted scope**. Any account outside your test users needs Google's verification
@@ -65,12 +65,12 @@ These use IMAP with app passwords, so there's no review to pass. Test one real a
 ## 7. Before every release build
 - [ ] `./gradlew check :app:verifyRoborazziDebug` (unit tests, lint, screenshots) and
       `./gradlew connectedDebugAndroidTest` on a device or emulator.
-- [ ] Regenerate the baseline profile after big UI changes: `./gradlew :app:generateReleaseBaselineProfile`
+- [ ] Regenerate the baseline profile after big UI changes: `./gradlew :app:generatePlayReleaseBaselineProfile`
       (with only one device connected, or set `ANDROID_SERIAL`). Commit `app/src/release/generated/`.
 - [ ] Smoke-test the **release** build on a real phone: add each account type, read, archive, undo, send,
       notifications, widget, app lock. R8 shrinking can break things the debug build doesn't show.
-- [ ] Raise the version on the first line of [`version.md`](../version.md); the build takes the version name and
-      code from it.
+- [ ] Raise the version in [`version.md`](../version.md): the name on the first line and `Version code:` on the
+      second (the build checks they agree).
 
 ## 8. Testing tracks
 - [ ] **Internal testing** first (up to 100 testers, available within minutes).

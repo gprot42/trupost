@@ -1,0 +1,35 @@
+<p>Trupost is an email app that keeps your mail private. It works with Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail and any other JMAP, IMAP or POP3 account.</p>
+
+<p><b>Your mail goes to your mail provider and nowhere else.</b> The app talks straight to your provider. There is no server of ours in between, no account with us, no analytics, no ads and no crash reporter.</p>
+
+<p><b>It stops mail from reporting on you.</b></p>
+<ul>
+<li>Tracking pixels removed; remote images stay off until you ask</li>
+<li>Tracking tags taken off links</li>
+<li>Each message shows what was blocked and whether the sender is who they claim to be (SPF, DKIM, DMARC)</li>
+<li>Warnings for links whose text lies about where they go</li>
+</ul>
+
+<p><b>Encryption</b></p>
+<ul>
+<li>OpenPGP with a key per account, compatible with GnuPG and Thunderbird; optional post-quantum protection</li>
+<li>Autocrypt key exchange, passphrase-locked key backup</li>
+<li>S/MIME: read, sign and encrypt with your organisation's certificate</li>
+<li>Optional encrypted storage on the phone (SQLCipher)</li>
+<li>Optional routing through Tor (Orbot) or another proxy, refusing to connect if it is down</li>
+</ul>
+
+<p><b>Reading and writing</b></p>
+<ul>
+<li>Conversations, unified inbox, People and Updates tabs, sorting rules of your own</li>
+<li>Screener for first-time senders, one-tap unsubscribe, block and mute</li>
+<li>Today: deliveries, flights and bills picked out of your mail on the phone</li>
+<li>Previews of photos and PDFs, drawn on the phone</li>
+<li>Snooze, send later, undo send, drafts on the server, out-of-office reply</li>
+<li>Calendar invitations: answer, propose a new time</li>
+<li>Light, dark and Tokyo Midnight themes; English, Spanish, Portuguese and German</li>
+</ul>
+
+<p><b>AI only if you want it.</b> Add your own key for Grok, Gemini or OpenRouter to summarise long conversations and draft replies. Off by default; text is sent only when you tap, and only to the provider you chose.</p>
+
+<p>This F-Droid build contains no Google Play services and no ML Kit. Gmail signs in through the browser or with an app password; suggested replies, which need ML Kit, are not included.</p>

@@ -1,0 +1,35 @@
+<p>Trupost ist eine E-Mail-App, die deine Mails privat hält. Sie funktioniert mit Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail und jedem anderen JMAP-, IMAP- oder POP3-Konto.</p>
+
+<p><b>Deine Mails gehen an deinen Anbieter und sonst nirgendwohin.</b> Die App spricht direkt mit deinem Anbieter. Es gibt keinen Server von uns dazwischen, kein Konto bei uns, keine Analyse, keine Werbung und keine Absturzberichte.</p>
+
+<p><b>Sie verhindert, dass Mails über dich berichten.</b></p>
+<ul>
+<li>Tracking-Pixel entfernt; externe Bilder bleiben aus, bis du sie anforderst</li>
+<li>Tracking-Parameter werden aus Links entfernt</li>
+<li>Jede Nachricht zeigt, was blockiert wurde und ob der Absender der ist, der er vorgibt zu sein (SPF, DKIM, DMARC)</li>
+<li>Warnungen bei Links, deren Text über das Ziel täuscht</li>
+</ul>
+
+<p><b>Verschlüsselung</b></p>
+<ul>
+<li>OpenPGP mit einem Schlüssel pro Konto, kompatibel mit GnuPG und Thunderbird; optionaler Post-Quanten-Schutz</li>
+<li>Autocrypt-Schlüsselaustausch, passwortgeschützte Schlüsselsicherung</li>
+<li>S/MIME: lesen, signieren und verschlüsseln mit dem Zertifikat deiner Organisation</li>
+<li>Optional verschlüsselter Speicher auf dem Telefon (SQLCipher)</li>
+<li>Optional über Tor (Orbot) oder einen anderen Proxy, ohne Verbindung, wenn er nicht läuft</li>
+</ul>
+
+<p><b>Lesen und schreiben</b></p>
+<ul>
+<li>Unterhaltungen, gemeinsamer Posteingang, Tabs Personen und Updates, eigene Sortierregeln</li>
+<li>Prüfung neuer Absender, Abmelden mit einem Tippen, blockieren und stummschalten</li>
+<li>Heute: Lieferungen, Flüge und Rechnungen, auf dem Telefon aus deinen Mails erkannt</li>
+<li>Vorschauen von Fotos und PDFs, auf dem Telefon erstellt</li>
+<li>Zurückstellen, später senden, Senden rückgängig, Entwürfe auf dem Server, Abwesenheitsnotiz</li>
+<li>Kalendereinladungen: antworten, andere Zeit vorschlagen</li>
+<li>Helles, dunkles und Tokyo-Midnight-Design; Englisch, Spanisch, Portugiesisch und Deutsch</li>
+</ul>
+
+<p><b>KI nur, wenn du willst.</b> Füge deinen eigenen Schlüssel für Grok, Gemini oder OpenRouter hinzu, um lange Unterhaltungen zusammenzufassen und Antworten zu entwerfen. Standardmäßig aus; Text wird nur gesendet, wenn du tippst, und nur an den Anbieter, den du gewählt hast.</p>
+
+<p>Diese F-Droid-Version enthält keine Google-Play-Dienste und kein ML Kit. Gmail meldet sich im Browser oder mit einem App-Passwort an; Antwortvorschläge, die ML Kit brauchen, sind nicht enthalten.</p>

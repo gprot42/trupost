@@ -1,0 +1,38 @@
+# Draft recipe for F-Droid's fdroiddata repository (metadata/io.github.gprot42.trupost.yml).
+# See docs/fdroid.md for how to submit it and what has to happen first.
+Categories:
+  - Email
+  - Security
+License: MIT
+AuthorName: gprot42
+SourceCode: https://github.com/gprot42/trupost
+IssueTracker: https://github.com/gprot42/trupost/issues
+Changelog: https://github.com/gprot42/trupost/releases
+
+AutoName: Trupost
+
+RepoType: git
+Repo: https://github.com/gprot42/trupost.git
+
+Builds:
+  - versionName: 0.2.0
+    versionCode: 200
+    commit: v0.2.0
+    subdir: app
+    gradle:
+      - fdroid
+    # The closed-source parts (Play services sign-in, ML Kit). The fdroid flavour never uses them; deleting the
+    # folder also removes every mention of them from the build, which the scanner checks.
+    rm:
+      - proprietary
+    # Optional: OAuth client IDs, so Gmail (browser sign-in) and Outlook work in this build. See docs/fdroid.md.
+    # gradleprops:
+    #   - trupost.google.clientId=…
+    #   - trupost.microsoft.clientId=…
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+# version.md: the first line is the version name, the second "Version code: N" (the build checks they agree).
+UpdateCheckData: version.md|Version code:\s*(\d+)|version.md|^(\d+\.\d+\.\d+)
+CurrentVersion: 0.2.0
+CurrentVersionCode: 200

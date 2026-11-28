@@ -1,0 +1,5 @@
+Primeira versão no F-Droid.
+• Contas: Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail e outras JMAP, IMAP e POP3
+• Bloqueio de rastreadores, links limpos, verificação do remetente
+• OpenPGP e S/MIME, armazenamento criptografado opcional, Tor ou proxy
+• Prévias de fotos e PDFs, rascunhos no servidor, respostas de ausência
