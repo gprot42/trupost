@@ -1,5 +1,8 @@
 package com.example.mail.feature.settings
 
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -295,6 +298,20 @@ private fun PrivacyPage(state: SettingsUiState, viewModel: SettingsViewModel, on
 @Composable
 private fun PeopleGroups(state: SettingsUiState, viewModel: SettingsViewModel) {
     val remove = stringResource(R.string.settings_remove)
+    // Switching it on asks Android for the contacts permission; without it the setting stays off.
+    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.setPhoneContacts(granted)
+    }
+    SettingsGroup {
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_phone_contacts),
+                subtitle = stringResource(R.string.settings_phone_contacts_detail),
+                checked = state.settings.phoneContacts,
+                onChange = { on -> if (on) askContacts.launch(Manifest.permission.READ_CONTACTS) else viewModel.setPhoneContacts(false) },
+            )
+        }
+    }
     SettingsGroup(stringResource(R.string.settings_vips)) {
         state.vips.forEach { v -> row { PersonRow(v.address, remove) { viewModel.removeVip(v.address) } } }
     }

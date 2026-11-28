@@ -46,4 +46,17 @@ class RecipientMatcherTest {
         val line = RecipientMatcher.format(Contact("jane@x.test", "Doe, Jane", 1)) + ", " + RecipientMatcher.format(Contact("bo@x.test", null, 1))
         assertEquals(listOf(EmailAddress("jane@x.test", "Doe, Jane"), EmailAddress("bo@x.test")), EmailAddress.parseList(line))
     }
+
+    @Test
+    fun `phone contacts are suggested after people you mail, and their names win`() {
+        val ranked = RecipientMatcher.rank(
+            received = listOf(Triple("ana@example.org", "ANA P (via Lists)", 3)),
+            sentLines = emptyList(),
+            own = setOf("me@example.org"),
+            phone = listOf("Ana@Example.org" to "Ana Pereira", "new@example.org" to "New Person", "me@example.org" to "Me", "not-an-address" to "X"),
+        )
+        assertEquals(listOf("ana@example.org", "new@example.org"), ranked.map { it.address })
+        assertEquals("Ana Pereira", ranked.first().name)
+        assertEquals("New Person", RecipientMatcher.match(ranked, "new", emptySet()).single().name)
+    }
 }

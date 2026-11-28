@@ -6,18 +6,21 @@ import com.example.mail.core.model.EmailAddress
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
-/** Someone you could write to, from the mail on this phone. No contacts permission needed. */
+/** Someone you could write to: from the mail on this phone and, if you allow it, from the phone's contacts. */
 data class Contact(val address: String, val name: String?, val score: Int)
 
 /** Address suggestions while writing: people you write to first, then people who write to you. */
 class RecipientSuggestions @Inject constructor(
     private val messageDao: MessageDao,
     private val accountDao: AccountDao,
+    private val phoneContacts: PhoneContacts,
+    private val settings: SettingsRepository,
 ) {
     suspend fun contacts(): List<Contact> = RecipientMatcher.rank(
         received = messageDao.observePeople().first().map { Triple(it.address, it.name, it.messageCount) },
         sentLines = messageDao.sentRecipientLines(SENT_LIMIT),
         own = accountDao.getAll().map { it.email.lowercase() }.toSet(),
+        phone = if (settings.current().phoneContacts) phoneContacts.emails() else emptyList(),
     )
 
     private companion object {
@@ -29,7 +32,13 @@ object RecipientMatcher {
     private const val SENT_WEIGHT = 5
 
     /** One entry per address; writing to someone counts far more than hearing from them. */
-    fun rank(received: List<Triple<String, String?, Int>>, sentLines: List<String>, own: Set<String>): List<Contact> {
+    fun rank(
+        received: List<Triple<String, String?, Int>>,
+        sentLines: List<String>,
+        own: Set<String>,
+        /** Address and name from the phone's contacts. They rank below people you actually mail, but their names win. */
+        phone: List<Pair<String, String?>> = emptyList(),
+    ): List<Contact> {
         val names = mutableMapOf<String, String?>()
         val scores = mutableMapOf<String, Int>()
         fun add(address: String, name: String?, points: Int, preferThisName: Boolean) {
@@ -39,6 +48,8 @@ object RecipientMatcher {
         }
         received.forEach { (address, name, count) -> add(address, name, count, preferThisName = true) }
         sentLines.flatMap { EmailAddress.parseList(it) }.forEach { add(it.address, it.name, SENT_WEIGHT, preferThisName = false) }
+        // Last, so the name you gave someone in your own contacts replaces whatever their mail called them.
+        phone.forEach { (address, name) -> add(address.trim(), name, 0, preferThisName = true) }
         return scores.filterKeys { it !in own && '@' in it && !isNoReply(it) }
             .map { (a, score) -> Contact(a, names[a], score) }
             .sortedByDescending { it.score }

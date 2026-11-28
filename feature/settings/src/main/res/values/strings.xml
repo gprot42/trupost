@@ -106,6 +106,8 @@
     <string name="settings_images_ask_detail">Blocked until you tap Load, so senders can\'t tell you opened their mail</string>
     <string name="settings_images_always">Always load</string>
     <string name="settings_images_always_detail">Senders can see when you open their mail. Known trackers stay blocked.</string>
+    <string name="settings_phone_contacts">Suggest people from this phone\'s contacts</string>
+    <string name="settings_phone_contacts_detail">When you write a message. Contacts are read on this phone only and never leave it.</string>
     <string name="settings_trusted_senders">Trusted senders (no “be careful” notes)</string>
     <string name="settings_image_senders">Always load images from</string>
     <string name="settings_after_action">After archiving or deleting</string>
