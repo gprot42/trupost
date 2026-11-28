@@ -186,4 +186,12 @@
     </plurals>
     <string name="pgp_needs_security_key">This message is encrypted for the key on your security key.</string>
     <string name="pgp_use_security_key">Use security key</string>
+    <string name="masked_to">Sent to your masked address %1$s.</string>
+    <string name="masked_to_off">Sent to your masked address %1$s, which is switched off: new mail to it no longer reaches you.</string>
+    <string name="masked_for">Made for: %1$s.</string>
+    <string name="masked_turn_off">Switch off</string>
+    <string name="masked_turn_on">Switch on</string>
+    <string name="masked_switched_off">%1$s is switched off. Mail sent to it won\'t reach you any more.</string>
+    <string name="masked_switched_on">%1$s is switched on again.</string>
+    <string name="masked_switch_failed">Couldn\'t reach the masked-address service. Try again in a moment.</string>
 </resources>

@@ -557,4 +557,45 @@
         <item quantity="one">%d file already on this phone was converted.</item>
         <item quantity="other">%d files already on this phone were converted.</item>
     </plurals>
+    <string name="masked_title">Masked addresses</string>
+    <string name="masked_summary">A separate address for each website</string>
+    <string name="masked_keywords">alias masked email hide my email simplelogin addy anonaddy fastmail forwarding spam</string>
+    <string name="masked_new">New masked address</string>
+    <string name="masked_new_detail">For signing up somewhere, or giving out without giving away your real address</string>
+    <string name="masked_failed">The service said: %1$s</string>
+    <string name="masked_search">Search masked addresses</string>
+    <string name="masked_addresses_title">Your masked addresses</string>
+    <string name="masked_services">Services</string>
+    <string name="masked_footer">Each masked address forwards to your mailbox. Switch one off and its mail stops reaching you, so a leaked or sold address is easy to shut. Your keys stay on this phone; the list is kept here too, so mail can be matched to its address offline.</string>
+    <string name="masked_connect">Connect a service</string>
+    <string name="masked_connect_detail">Fastmail Masked Email, SimpleLogin or addy.io</string>
+    <string name="masked_delete_title">Delete masked address</string>
+    <string name="masked_delete">Delete</string>
+    <string name="masked_delete_confirm">Delete %1$s? Mail sent to it will no longer arrive, and it can\'t be switched back on.</string>
+    <string name="masked_made_title">Masked address made</string>
+    <string name="masked_made">%1$s is ready and copied, so you can paste it where you\'re signing up.</string>
+    <string name="masked_ok">OK</string>
+    <string name="masked_copy">Copy</string>
+    <string name="masked_copied">Copied %1$s</string>
+    <string name="masked_off">Off</string>
+    <string name="masked_wrong_key">The service didn\'t accept the key. Make a new one in its settings and connect again.</string>
+    <string name="masked_not_offered">This Fastmail account\'s API token doesn\'t include Masked Email. Make a token with that permission in Fastmail\'s settings (Privacy &amp; Security, API tokens), then sign in to the account again with it.</string>
+    <string name="masked_fastmail_help">Uses the Fastmail account already on this phone.</string>
+    <string name="masked_simplelogin_help">Paste an API key from SimpleLogin (Settings, API Keys).</string>
+    <string name="masked_addy_help">Paste an API key from addy.io (Settings, API).</string>
+    <string name="masked_key">API key</string>
+    <string name="masked_server">Server (only if you run your own)</string>
+    <string name="masked_connecting">Connecting…</string>
+    <string name="masked_connect_button">Connect</string>
+    <string name="masked_note">What is it for?</string>
+    <string name="masked_website">Website (optional)</string>
+    <string name="masked_making">Making…</string>
+    <string name="masked_make">Make</string>
+    <string name="masked_kind_fastmail">Fastmail</string>
+    <string name="masked_kind_simplelogin">SimpleLogin</string>
+    <string name="masked_kind_addy">addy.io</string>
+    <plurals name="masked_forwarded">
+        <item quantity="one">%d forwarded</item>
+        <item quantity="other">%d forwarded</item>
+    </plurals>
 </resources>

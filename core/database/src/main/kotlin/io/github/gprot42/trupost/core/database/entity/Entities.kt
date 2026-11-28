@@ -545,3 +545,39 @@ data class AddressBookCardEntity(
     /** Lower-case addresses, one per line. */
     val emails: String,
 )
+
+/**
+ * A masked-address service: Fastmail Masked Email (through a JMAP account, [accountId]), SimpleLogin or addy.io
+ * (an API key in the TokenStore under "masked:<id>"). [baseUrl] is set for self-hosted SimpleLogin or addy.io.
+ */
+@Entity(tableName = "masked_services")
+data class MaskedServiceEntity(
+    @PrimaryKey val id: String,
+    /** FASTMAIL, SIMPLELOGIN or ADDY. */
+    val kind: String,
+    val label: String,
+    val baseUrl: String? = null,
+    val accountId: String? = null,
+    val lastRefreshAtMillis: Long? = null,
+    val lastError: String? = null,
+)
+
+/** One masked address, as last read from its service; kept so messages can be matched to it offline. */
+@Entity(
+    tableName = "masked_addresses",
+    primaryKeys = ["serviceId", "remoteId"],
+    indices = [Index("email")],
+    foreignKeys = [ForeignKey(entity = MaskedServiceEntity::class, parentColumns = ["id"], childColumns = ["serviceId"], onDelete = ForeignKey.CASCADE)],
+)
+data class MaskedAddressEntity(
+    val serviceId: String,
+    val remoteId: String,
+    /** Lower-case. */
+    val email: String,
+    val enabled: Boolean,
+    /** What it is for, as written when it was made (or the website it was made for). */
+    val note: String?,
+    val createdAtMillis: Long?,
+    /** Messages forwarded through it, where the service says. */
+    val forwarded: Int? = null,
+)

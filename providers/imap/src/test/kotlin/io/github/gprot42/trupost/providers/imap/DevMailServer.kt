@@ -60,6 +60,7 @@ object DevMailServer {
                 .apply { setHeader("List-Unsubscribe", "<mailto:unsub@local.test?subject=unsubscribe>") },
         )
 
+        // http://localhost:8091 is also a small SimpleLogin (API key "dev-simplelogin-key") for masked addresses;
         // http://localhost:8091/dav/ is a small CardDAV address book (any user name and password) with two contacts;
         // http://localhost:8091/deliver?from=a@b&name=A&subject=S&body=B[&html=H][&inReplyTo=<id>][&autocrypt=V] injects a new message;
         // http://localhost:8091/last shows the newest message sent through this server, raw.
@@ -71,6 +72,10 @@ object DevMailServer {
                     val requestLine = reader.readLine().orEmpty() // GET /deliver?... HTTP/1.1
                     if (requestLine.contains(" /dav/")) {
                         socket.getOutputStream().write(addressBook(requestLine, reader))
+                        return@use
+                    }
+                    if (requestLine.contains(" /api/")) {
+                        socket.getOutputStream().write(simpleLogin(requestLine, reader))
                         return@use
                     }
                     val q = requestLine.split(' ').getOrElse(1) { "" }.substringAfter('?', "").split('&').filter { '=' in it }
@@ -114,6 +119,51 @@ object DevMailServer {
                 last = snapshot
             }
             Thread.sleep(2000)
+        }
+    }
+
+    /** id → (address, enabled, note): a pretend SimpleLogin account. */
+    private val aliases = java.util.concurrent.ConcurrentHashMap<Int, Triple<String, Boolean, String?>>(
+        mapOf(1 to Triple("shop.x7@sl.local.test", true, "Corner shop")),
+    )
+
+    /** Answers SimpleLogin API calls (list, random new, toggle, delete) the way the real service does. */
+    @Suppress("CyclomaticComplexMethod") // one branch per call it imitates
+    private fun simpleLogin(requestLine: String, reader: java.io.BufferedReader): ByteArray {
+        val headers = generateSequence { reader.readLine()?.takeIf { it.isNotEmpty() } }.toList()
+        val length = headers.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }?.substringAfter(':')?.trim()?.toInt() ?: 0
+        val body = CharArray(length).also { reader.read(it, 0, length) }.concatToString()
+        fun reply(code: Int, json: String): ByteArray {
+            val bytes = json.toByteArray()
+            return "HTTP/1.1 $code OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray() + bytes
+        }
+        if (headers.none { it.equals("Authentication: dev-simplelogin-key", ignoreCase = true) }) return reply(401, """{"error":"Wrong api key"}""")
+        fun alias(id: Int) = aliases.getValue(id).let { (email, on, note) ->
+            """{"id":$id,"email":"$email","enabled":$on,"note":${note?.let { "\"$it\"" } ?: "null"},"creation_timestamp":1764300000,"nb_forward":3}"""
+        }
+        val (method, target) = requestLine.split(' ').let { it[0] to it[1] }
+        val path = target.substringBefore('?')
+        return when {
+            path == "/api/v2/aliases" -> {
+                val page = if (target.contains("page_id=0")) aliases.keys.sorted().joinToString(",", transform = ::alias) else ""
+                reply(200, """{"aliases":[$page]}""")
+            }
+            path == "/api/alias/random/new" -> {
+                val id = (aliases.keys.maxOrNull() ?: 0) + 1
+                val note = Regex("\"note\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
+                aliases[id] = Triple("random.${id}x@sl.local.test", true, note)
+                reply(201, alias(id))
+            }
+            path.endsWith("/toggle") -> {
+                val id = path.removePrefix("/api/aliases/").removeSuffix("/toggle").toInt()
+                aliases.computeIfPresent(id) { _, (e, on, n) -> Triple(e, !on, n) }
+                reply(200, """{"enabled":${aliases[id]?.second}}""")
+            }
+            method == "DELETE" -> {
+                aliases.remove(path.removePrefix("/api/aliases/").toInt())
+                reply(200, """{"deleted":true}""")
+            }
+            else -> reply(404, """{"error":"not found"}""")
         }
     }
 

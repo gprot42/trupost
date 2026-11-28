@@ -1,6 +1,8 @@
 package io.github.gprot42.trupost.core.database.dao
 
 import androidx.room.Dao
+import io.github.gprot42.trupost.core.database.entity.MaskedAddressEntity
+import io.github.gprot42.trupost.core.database.entity.MaskedServiceEntity
 import io.github.gprot42.trupost.core.database.entity.AddressBookCardEntity
 import io.github.gprot42.trupost.core.database.entity.AddressBookEntity
 import androidx.room.Insert
@@ -996,3 +998,56 @@ data class CardTag(val url: String, val etag: String?)
 data class CardPeople(val name: String?, val emails: String)
 
 data class BookCount(val bookId: String, val count: Int)
+
+@Dao
+interface MaskedDao {
+    @Query("SELECT * FROM masked_services ORDER BY label")
+    fun observeServices(): Flow<List<MaskedServiceEntity>>
+
+    @Query("SELECT * FROM masked_services")
+    suspend fun services(): List<MaskedServiceEntity>
+
+    @Query("SELECT * FROM masked_services WHERE id = :id")
+    suspend fun service(id: String): MaskedServiceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertService(service: MaskedServiceEntity)
+
+    @Query("DELETE FROM masked_services WHERE id = :id")
+    suspend fun deleteService(id: String)
+
+    @Query("UPDATE masked_services SET lastRefreshAtMillis = :at, lastError = :error WHERE id = :id")
+    suspend fun refreshed(id: String, at: Long, error: String?)
+
+    @Query("SELECT * FROM masked_addresses ORDER BY createdAtMillis DESC")
+    fun observeAddresses(): Flow<List<MaskedAddressEntity>>
+
+    @Query("SELECT * FROM masked_addresses WHERE email IN (:emails)")
+    suspend fun withEmails(emails: List<String>): List<MaskedAddressEntity>
+
+    @Query("SELECT * FROM masked_addresses WHERE email IN (:emails)")
+    fun observeWithEmails(emails: List<String>): Flow<List<MaskedAddressEntity>>
+
+    @Upsert
+    suspend fun upsertAddresses(addresses: List<MaskedAddressEntity>)
+
+    @Query("DELETE FROM masked_addresses WHERE serviceId = :serviceId")
+    suspend fun clearService(serviceId: String)
+
+    @Query("DELETE FROM masked_addresses WHERE serviceId = :serviceId AND remoteId = :remoteId")
+    suspend fun deleteAddress(serviceId: String, remoteId: String)
+
+    @Query("UPDATE masked_addresses SET enabled = :enabled WHERE serviceId = :serviceId AND remoteId = :remoteId")
+    suspend fun setEnabled(serviceId: String, remoteId: String, enabled: Boolean)
+
+    /** A whole refresh: what the service has now replaces what was kept. */
+    @Transaction
+    suspend fun replaceService(serviceId: String, addresses: List<MaskedAddressEntity>) {
+        clearService(serviceId)
+        addresses.chunked(SQL_CHUNK).forEach { upsertAddresses(it) }
+    }
+
+    private companion object {
+        const val SQL_CHUNK = 500
+    }
+}

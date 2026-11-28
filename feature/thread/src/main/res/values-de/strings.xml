@@ -186,4 +186,12 @@
     </plurals>
     <string name="pgp_needs_security_key">Diese Nachricht ist für den Schlüssel auf deinem Sicherheitsschlüssel verschlüsselt.</string>
     <string name="pgp_use_security_key">Sicherheitsschlüssel verwenden</string>
+    <string name="masked_to">An deine maskierte Adresse %1$s gesendet.</string>
+    <string name="masked_to_off">An deine maskierte Adresse %1$s gesendet, die ausgeschaltet ist: Neue Mails an sie erreichen dich nicht mehr.</string>
+    <string name="masked_for">Erstellt für: %1$s.</string>
+    <string name="masked_turn_off">Ausschalten</string>
+    <string name="masked_turn_on">Einschalten</string>
+    <string name="masked_switched_off">%1$s ist ausgeschaltet. Mails an diese Adresse erreichen dich nicht mehr.</string>
+    <string name="masked_switched_on">%1$s ist wieder eingeschaltet.</string>
+    <string name="masked_switch_failed">Der Dienst für maskierte Adressen war nicht erreichbar. Versuche es gleich noch einmal.</string>
 </resources>

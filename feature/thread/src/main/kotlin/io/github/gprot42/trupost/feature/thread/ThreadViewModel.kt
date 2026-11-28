@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.data.AttachmentPreviews
+import io.github.gprot42.trupost.core.model.EmailAddress
+import io.github.gprot42.trupost.providers.masked.Masked
+import io.github.gprot42.trupost.providers.masked.MaskedAddresses
 import io.github.gprot42.trupost.core.data.SmartReplySource
 import io.github.gprot42.trupost.core.data.AccountRepository
 import io.github.gprot42.trupost.core.data.AssistantCard
@@ -78,6 +81,8 @@ data class ThreadPlace(val accountId: AccountId, val labels: Set<String>, val fo
 
 sealed interface ThreadEvent {
     data class OpenFile(val uri: android.net.Uri, val mimeType: String) : ThreadEvent
+    data class MaskedSwitched(val email: String, val enabled: Boolean) : ThreadEvent
+    data object MaskedFailed : ThreadEvent
     data object AttachmentFailed : ThreadEvent
 
     /** Public keys were saved for these addresses (none: the file held no key). */
@@ -100,7 +105,8 @@ sealed interface ThreadEvent {
     data class OpenUnsubscribePage(val url: String) : ThreadEvent
 }
 
-@Suppress("LongParameterList") // one collaborator per thing a conversation can do
+// One collaborator, and one function, per thing a person can do with a conversation.
+@Suppress("LongParameterList", "TooManyFunctions")
 @HiltViewModel
 class ThreadViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -121,6 +127,7 @@ class ThreadViewModel @Inject constructor(
     private val smimeMail: SmimeMail,
     /** Pictures of photo and PDF attachments, drawn on the phone. */
     val previews: AttachmentPreviews,
+    private val masked: MaskedAddresses,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
@@ -191,6 +198,34 @@ class ThreadViewModel @Inject constructor(
             val message = stored.first().firstOrNull { it.summary.id.value == messageId } ?: return@launch
             val result = pgpMail.openWithSecurityKey(message)
             _opened.update { it + (messageId to result) }
+        }
+    }
+
+    /** Which of your masked addresses each message came to, by message ID (only those that came to one). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val maskedFor: StateFlow<Map<String, Masked>> = stored.flatMapLatest { list ->
+        val recipients = list.associate { m ->
+            m.summary.id.value to (EmailAddress.parseList(m.summary.to) + EmailAddress.parseList(m.summary.cc)).map { it.address.lowercase() }
+        }
+        val everyone = recipients.values.flatten().distinct()
+        if (everyone.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            masked.observeFor(everyone).map { found ->
+                recipients.mapNotNull { (id, to) -> found.firstOrNull { it.email in to }?.let { id to it } }.toMap()
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Switches a masked address off (or back on) at its service, straight from a message that came to it. */
+    fun setMaskedEnabled(address: Masked, enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching { masked.setEnabled(address, enabled) }
+                .onSuccess { _events.send(ThreadEvent.MaskedSwitched(address.email, enabled)) }
+                .onFailure {
+                    MailLog.w(TAG, "couldn't switch the masked address", it)
+                    _events.send(ThreadEvent.MaskedFailed)
+                }
         }
     }
 

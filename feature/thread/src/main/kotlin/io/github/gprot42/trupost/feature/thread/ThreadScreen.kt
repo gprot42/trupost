@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gprot42.trupost.core.designsystem.component.AttachmentTile
+import io.github.gprot42.trupost.providers.masked.Masked
 import io.github.gprot42.trupost.core.designsystem.component.ListDivider
 import io.github.gprot42.trupost.core.designsystem.component.Notice
 import io.github.gprot42.trupost.core.designsystem.component.NoticeTone
@@ -165,6 +166,12 @@ fun ThreadRoute(
         viewModel.events.collect { event ->
             when (event) {
                 is ThreadEvent.OpenFile -> openFile(context, event.uri, event.mimeType)
+                is ThreadEvent.MaskedSwitched -> Toast.makeText(
+                    context,
+                    context.getString(if (event.enabled) R.string.masked_switched_on else R.string.masked_switched_off, event.email),
+                    Toast.LENGTH_LONG,
+                ).show()
+                ThreadEvent.MaskedFailed -> Toast.makeText(context, R.string.masked_switch_failed, Toast.LENGTH_LONG).show()
                 is ThreadEvent.KeysSaved -> {
                     val who = event.addresses.joinToString(", ")
                     val text = if (who.isEmpty()) context.getString(R.string.pgp_key_none) else context.getString(R.string.pgp_key_saved, who)
@@ -203,7 +210,9 @@ fun ThreadRoute(
         onUseSecurityKey = viewModel::openWithSecurityKey,
     )
     var linkMenu by remember { mutableStateOf<Uri?>(null) }
+    val maskedFor by viewModel.maskedFor.collectAsStateWithLifecycle()
     CompositionLocalProvider(
+        LocalMaskedNotes provides MaskedNotes(maskedFor, viewModel::setMaskedEnabled),
         LocalBodyStyle provides bodyStyle,
         LocalPgpNotes provides pgp,
         LocalAttachmentPreviews provides viewModel.previews,
@@ -669,6 +678,7 @@ private fun ExpandedMessage(
         }
 
         PgpNotice(s.id.value)
+        MaskedNotice(s.id.value)
 
         // The message itself sits on a white "sheet": emails are authored for white backgrounds.
         Box(
@@ -945,6 +955,33 @@ class PgpNotes(
 )
 
 val LocalPgpNotes = compositionLocalOf { PgpNotes() }
+
+/** The masked address each message came to, and switching it off or on from there. */
+class MaskedNotes(
+    val byMessage: Map<String, Masked> = emptyMap(),
+    val onSwitch: (Masked, Boolean) -> Unit = { _, _ -> },
+)
+
+val LocalMaskedNotes = compositionLocalOf { MaskedNotes() }
+
+/** "Sent to your masked address …": who gave this address away is no longer a mystery, and it's one tap to stop. */
+@Composable
+private fun MaskedNotice(messageId: String) {
+    val notes = LocalMaskedNotes.current
+    val address = notes.byMessage[messageId] ?: return
+    val purpose = address.note?.let { " " + stringResource(R.string.masked_for, it) }.orEmpty()
+    Notice(
+        text = if (address.enabled) {
+            stringResource(R.string.masked_to, address.email) + purpose
+        } else {
+            stringResource(R.string.masked_to_off, address.email) + purpose
+        },
+        tone = if (address.enabled) NoticeTone.Info else NoticeTone.Caution,
+        actionLabel = stringResource(if (address.enabled) R.string.masked_turn_off else R.string.masked_turn_on),
+        onAction = { notes.onSwitch(address, !address.enabled) },
+        modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
+    )
+}
 
 /** Above an encrypted message: whether it could be read and who signed it. Also offers to save a key it carries. */
 @Composable

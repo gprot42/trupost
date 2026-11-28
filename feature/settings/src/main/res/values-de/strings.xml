@@ -534,4 +534,45 @@
         <item quantity="one">%d Datei, die schon auf diesem Telefon war, wurde umgewandelt.</item>
         <item quantity="other">%d Dateien, die schon auf diesem Telefon waren, wurden umgewandelt.</item>
     </plurals>
+    <string name="masked_title">Maskierte Adressen</string>
+    <string name="masked_summary">Eine eigene Adresse für jede Website</string>
+    <string name="masked_keywords">alias maskiert e-mail verbergen simplelogin addy anonaddy fastmail weiterleitung spam</string>
+    <string name="masked_new">Neue maskierte Adresse</string>
+    <string name="masked_new_detail">Zum Anmelden irgendwo, oder zum Weitergeben, ohne deine echte Adresse preiszugeben</string>
+    <string name="masked_failed">Der Dienst meldet: %1$s</string>
+    <string name="masked_search">Maskierte Adressen suchen</string>
+    <string name="masked_addresses_title">Deine maskierten Adressen</string>
+    <string name="masked_services">Dienste</string>
+    <string name="masked_footer">Jede maskierte Adresse leitet an dein Postfach weiter. Schalte eine aus, und ihre Mails erreichen dich nicht mehr; eine weitergegebene oder verkaufte Adresse ist so schnell stillgelegt. Deine Schlüssel bleiben auf diesem Telefon, die Liste ebenfalls, damit Mails auch offline ihrer Adresse zugeordnet werden.</string>
+    <string name="masked_connect">Dienst verbinden</string>
+    <string name="masked_connect_detail">Fastmail Masked Email, SimpleLogin oder addy.io</string>
+    <string name="masked_delete_title">Maskierte Adresse löschen</string>
+    <string name="masked_delete">Löschen</string>
+    <string name="masked_delete_confirm">%1$s löschen? Mails an diese Adresse kommen dann nicht mehr an, und sie lässt sich nicht wieder einschalten.</string>
+    <string name="masked_made_title">Maskierte Adresse erstellt</string>
+    <string name="masked_made">%1$s ist bereit und kopiert, damit du sie dort einfügen kannst, wo du dich anmeldest.</string>
+    <string name="masked_ok">OK</string>
+    <string name="masked_copy">Kopieren</string>
+    <string name="masked_copied">%1$s kopiert</string>
+    <string name="masked_off">Aus</string>
+    <string name="masked_wrong_key">Der Dienst hat den Schlüssel nicht akzeptiert. Erstelle in seinen Einstellungen einen neuen und verbinde erneut.</string>
+    <string name="masked_not_offered">Das API-Token dieses Fastmail-Kontos enthält kein Masked Email. Erstelle in den Fastmail-Einstellungen (Datenschutz und Sicherheit, API-Tokens) ein Token mit dieser Berechtigung und melde dich damit erneut beim Konto an.</string>
+    <string name="masked_fastmail_help">Verwendet das Fastmail-Konto, das schon auf diesem Telefon ist.</string>
+    <string name="masked_simplelogin_help">Füge einen API-Schlüssel von SimpleLogin ein (Settings, API Keys).</string>
+    <string name="masked_addy_help">Füge einen API-Schlüssel von addy.io ein (Settings, API).</string>
+    <string name="masked_key">API-Schlüssel</string>
+    <string name="masked_server">Server (nur bei eigenem Server)</string>
+    <string name="masked_connecting">Wird verbunden …</string>
+    <string name="masked_connect_button">Verbinden</string>
+    <string name="masked_note">Wofür ist sie?</string>
+    <string name="masked_website">Website (optional)</string>
+    <string name="masked_making">Wird erstellt …</string>
+    <string name="masked_make">Erstellen</string>
+    <string name="masked_kind_fastmail">Fastmail</string>
+    <string name="masked_kind_simplelogin">SimpleLogin</string>
+    <string name="masked_kind_addy">addy.io</string>
+    <plurals name="masked_forwarded">
+        <item quantity="one">%d weitergeleitet</item>
+        <item quantity="other">%d weitergeleitet</item>
+    </plurals>
 </resources>

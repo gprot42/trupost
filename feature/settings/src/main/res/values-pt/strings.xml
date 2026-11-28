@@ -541,4 +541,46 @@
         <item quantity="many">%d arquivos que já estavam neste celular foram convertidos.</item>
         <item quantity="other">%d arquivos que já estavam neste celular foram convertidos.</item>
     </plurals>
+    <string name="masked_title">Endereços mascarados</string>
+    <string name="masked_summary">Um endereço diferente para cada site</string>
+    <string name="masked_keywords">alias mascarado ocultar e-mail simplelogin addy anonaddy fastmail encaminhamento spam</string>
+    <string name="masked_new">Novo endereço mascarado</string>
+    <string name="masked_new_detail">Para se cadastrar em algum lugar, ou passar adiante sem revelar seu endereço real</string>
+    <string name="masked_failed">O serviço disse: %1$s</string>
+    <string name="masked_search">Pesquisar endereços mascarados</string>
+    <string name="masked_addresses_title">Seus endereços mascarados</string>
+    <string name="masked_services">Serviços</string>
+    <string name="masked_footer">Cada endereço mascarado encaminha para sua caixa. Desligue um e os e-mails dele deixam de chegar, então fechar um endereço vazado ou vendido é fácil. Suas chaves ficam neste celular; a lista também, para relacionar os e-mails ao endereço sem conexão.</string>
+    <string name="masked_connect">Conectar um serviço</string>
+    <string name="masked_connect_detail">Fastmail Masked Email, SimpleLogin ou addy.io</string>
+    <string name="masked_delete_title">Excluir endereço mascarado</string>
+    <string name="masked_delete">Excluir</string>
+    <string name="masked_delete_confirm">Excluir %1$s? Os e-mails enviados para ele não chegarão mais, e ele não poderá ser religado.</string>
+    <string name="masked_made_title">Endereço mascarado criado</string>
+    <string name="masked_made">%1$s está pronto e copiado, para você colar onde está se cadastrando.</string>
+    <string name="masked_ok">OK</string>
+    <string name="masked_copy">Copiar</string>
+    <string name="masked_copied">%1$s copiado</string>
+    <string name="masked_off">Desligado</string>
+    <string name="masked_wrong_key">O serviço não aceitou a chave. Crie uma nova nas configurações dele e conecte de novo.</string>
+    <string name="masked_not_offered">O token de API desta conta Fastmail não inclui Masked Email. Crie um token com essa permissão nas configurações do Fastmail (Privacidade e segurança, tokens de API) e entre na conta de novo com ele.</string>
+    <string name="masked_fastmail_help">Usa a conta Fastmail que já está neste celular.</string>
+    <string name="masked_simplelogin_help">Cole uma chave de API do SimpleLogin (Settings, API Keys).</string>
+    <string name="masked_addy_help">Cole uma chave de API do addy.io (Settings, API).</string>
+    <string name="masked_key">Chave de API</string>
+    <string name="masked_server">Servidor (só se você tiver o seu)</string>
+    <string name="masked_connecting">Conectando…</string>
+    <string name="masked_connect_button">Conectar</string>
+    <string name="masked_note">Para que é?</string>
+    <string name="masked_website">Site (opcional)</string>
+    <string name="masked_making">Criando…</string>
+    <string name="masked_make">Criar</string>
+    <string name="masked_kind_fastmail">Fastmail</string>
+    <string name="masked_kind_simplelogin">SimpleLogin</string>
+    <string name="masked_kind_addy">addy.io</string>
+    <plurals name="masked_forwarded">
+        <item quantity="one">%d encaminhado</item>
+        <item quantity="many">%d encaminhados</item>
+        <item quantity="other">%d encaminhados</item>
+    </plurals>
 </resources>

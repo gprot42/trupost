@@ -75,12 +75,34 @@ class Pop3Engine @Inject constructor(
         if (plan.gone.isNotEmpty()) plan.gone.map(::remoteId).chunked(SQL_CHUNK).forEach { messageDao.deleteByRemoteIds(acct, it) }
         val since = System.currentTimeMillis() - window.toMillis()
         val added = addFromHeaders(acct, c, plan.fetchHeaders, since) + keepWhole(acct, c, plan.fetchWhole, since)
-        // Only what the phone now keeps whole is ever removed from the server.
-        val removable = plan.removeFromServer.filter { copies.has(acct, it) }.toSet()
+        // Only what the phone now keeps whole is ever removed from the server, and only if it is the same message.
+        val keptHere = plan.removeFromServer.filter { copies.has(acct, it) }.toSet()
+        val removable = sameAsKept(acct, c, keptHere, keptNow = plan.fetchWhole.toSet())
         if (removable.isNotEmpty()) MailLog.d(TAG, "removed ${c.delete(removable)} from the server")
         copies.keepOnly(acct, messageDao.remoteIdsWithPrefix(acct, KEPT).map { it.removePrefix(KEPT) }.toSet())
         if (added > 0 || plan.gone.isNotEmpty()) MailLog.d(TAG, "$added new, ${plan.gone.size} gone")
         SyncResult(changed = added, removed = plan.gone.size, cursor = null)
+    }
+
+    /**
+     * Of [uids], the ones whose server copy is the message the phone keeps. Servers aren't meant to reuse a unique
+     * ID, but one that was reset (or restored from a backup) can: then a new, unseen message would carry the ID of
+     * one kept here, and must not be deleted. Messages fetched whole in this very sync ([keptNow]) are certainly
+     * the same.
+     */
+    private suspend fun sameAsKept(acct: String, c: Pop3Client, uids: Set<String>, keptNow: Set<String>): Set<String> {
+        val toCheck = uids - keptNow
+        if (toCheck.isEmpty()) return uids
+        val onServer = c.headers(toCheck)
+        val same = toCheck.filter { uid ->
+            val kept = messageDao.get("$acct|${remoteId(uid)}") ?: return@filter false
+            val server = onServer[uid] ?: return@filter false
+            val sameId = kept.messageIdHeader != null && kept.messageIdHeader == server.messageId
+            val sameLooks = kept.messageIdHeader == null && server.messageId == null &&
+                kept.subject == server.subject && kept.receivedAtMillis == server.receivedAt
+            (sameId || sameLooks).also { if (!it) MailLog.w(TAG, "the server reused an ID for a different message; not removing it") }
+        }
+        return keptNow.intersect(uids) + same
     }
 
     /** New mail as headers only; bodies and attachments come from the server when opened. */

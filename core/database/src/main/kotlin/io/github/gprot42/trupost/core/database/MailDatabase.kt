@@ -1,5 +1,11 @@
 package io.github.gprot42.trupost.core.database
 
+import io.github.gprot42.trupost.core.database.dao.MaskedDao
+
+import io.github.gprot42.trupost.core.database.entity.MaskedAddressEntity
+
+import io.github.gprot42.trupost.core.database.entity.MaskedServiceEntity
+
 import io.github.gprot42.trupost.core.database.dao.AddressBookDao
 
 import io.github.gprot42.trupost.core.database.entity.AddressBookCardEntity
@@ -66,14 +72,17 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         SortRuleDoneEntity::class,
         AddressBookEntity::class,
         AddressBookCardEntity::class,
+        MaskedServiceEntity::class,
+        MaskedAddressEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
     autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14, spec = MailDatabase.RecheckTodayCards::class),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 abstract class MailDatabase : RoomDatabase() {
@@ -99,4 +108,5 @@ abstract class MailDatabase : RoomDatabase() {
     abstract fun sortRuleDao(): SortRuleDao
     abstract fun assistantDao(): AssistantDao
     abstract fun addressBookDao(): AddressBookDao
+    abstract fun maskedDao(): MaskedDao
 }

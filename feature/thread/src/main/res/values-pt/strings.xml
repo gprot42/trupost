@@ -190,4 +190,12 @@
     </plurals>
     <string name="pgp_needs_security_key">Esta mensagem está criptografada para a chave da sua chave de segurança.</string>
     <string name="pgp_use_security_key">Usar chave de segurança</string>
+    <string name="masked_to">Enviado para seu endereço mascarado %1$s.</string>
+    <string name="masked_to_off">Enviado para seu endereço mascarado %1$s, que está desligado: novos e-mails para ele não chegam mais.</string>
+    <string name="masked_for">Criado para: %1$s.</string>
+    <string name="masked_turn_off">Desligar</string>
+    <string name="masked_turn_on">Ligar</string>
+    <string name="masked_switched_off">%1$s está desligado. E-mails enviados para ele não chegarão mais.</string>
+    <string name="masked_switched_on">%1$s está ligado de novo.</string>
+    <string name="masked_switch_failed">Não foi possível falar com o serviço de endereços mascarados. Tente de novo daqui a pouco.</string>
 </resources>

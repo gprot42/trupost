@@ -10,6 +10,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.providers.masked)
     implementation(projects.core.ai)
     implementation(projects.core.mime)
     implementation(projects.core.common)

@@ -32,6 +32,7 @@ enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     INBOX(R.string.settings_page_inbox, MailIcons.Inbox),
     NOTIFICATIONS(R.string.settings_notifications, MailIcons.Bell),
     PRIVACY(R.string.settings_page_privacy, MailIcons.ShieldCheck),
+    MASKED(R.string.masked_title, MailIcons.Shield),
     SENDING(R.string.settings_sending, MailIcons.Send),
     AI(R.string.settings_page_ai, MailIcons.Sparkle),
     SYNC(R.string.settings_sync, MailIcons.Sync),
@@ -45,6 +46,7 @@ internal fun SettingsPage.tint(): Tint = when (this) {
     SettingsPage.INBOX -> Tint(MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
     SettingsPage.NOTIFICATIONS -> MailTheme.colors.bills
     SettingsPage.PRIVACY -> MailTheme.colors.protection
+    SettingsPage.MASKED -> MailTheme.colors.protection
     SettingsPage.SENDING -> MailTheme.colors.travel
     SettingsPage.AI -> MailTheme.colors.packages
     SettingsPage.SYNC -> Tint(MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
@@ -63,6 +65,7 @@ internal fun pageSummary(page: SettingsPage, state: SettingsUiState, appInfo: Ap
             stringResource(if (s.quietHoursEnabled) R.string.settings_summary_quiet_on else R.string.settings_summary_quiet_off)
         SettingsPage.PRIVACY -> stringResource(if (s.appLockEnabled) R.string.settings_summary_lock_on else R.string.settings_summary_lock_off) + dot +
             stringResource(if (s.screenerEnabled) R.string.settings_summary_screener_on else R.string.settings_summary_screener_off)
+        SettingsPage.MASKED -> stringResource(R.string.masked_summary)
         SettingsPage.SENDING -> stringResource(
             R.string.settings_summary_undo,
             pluralStringResource(R.plurals.settings_seconds, s.undoSendSeconds, s.undoSendSeconds),
@@ -99,6 +102,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_vips, SettingsPage.PRIVACY),
         Entry(R.string.settings_blocked, SettingsPage.PRIVACY),
         Entry(R.string.settings_image_senders, SettingsPage.PRIVACY),
+        Entry(R.string.masked_title, SettingsPage.MASKED, R.string.masked_keywords),
         Entry(R.string.settings_default_account, SettingsPage.SENDING, R.string.settings_keywords_default),
         Entry(R.string.settings_undo_send, SettingsPage.SENDING),
         Entry(R.string.settings_smart_replies, SettingsPage.SENDING, R.string.settings_keywords_replies),
@@ -126,6 +130,7 @@ internal fun SettingsPageContent(
         SettingsPage.INBOX -> InboxPage(state, viewModel, onDialog, nav.onOpenRules)
         SettingsPage.NOTIFICATIONS -> NotificationsPage(state, viewModel, onDialog)
         SettingsPage.PRIVACY -> PrivacyPage(state, viewModel, onDialog)
+        SettingsPage.MASKED -> MaskedAddressesPage()
         SettingsPage.SENDING -> SendingPage(state, viewModel, onDialog)
         SettingsPage.AI -> AiSettingsPage()
         SettingsPage.SYNC -> SyncPage(state, onDialog, viewModel)

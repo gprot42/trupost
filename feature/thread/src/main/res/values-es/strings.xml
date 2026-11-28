@@ -190,4 +190,12 @@
     </plurals>
     <string name="pgp_needs_security_key">Este mensaje está cifrado para la clave de tu llave de seguridad.</string>
     <string name="pgp_use_security_key">Usar llave de seguridad</string>
+    <string name="masked_to">Enviado a tu dirección enmascarada %1$s.</string>
+    <string name="masked_to_off">Enviado a tu dirección enmascarada %1$s, que está desactivada: el correo nuevo ya no te llega.</string>
+    <string name="masked_for">Creada para: %1$s.</string>
+    <string name="masked_turn_off">Desactivar</string>
+    <string name="masked_turn_on">Activar</string>
+    <string name="masked_switched_off">%1$s está desactivada. El correo enviado a ella ya no te llegará.</string>
+    <string name="masked_switched_on">%1$s vuelve a estar activada.</string>
+    <string name="masked_switch_failed">No se pudo contactar con el servicio de direcciones enmascaradas. Inténtalo de nuevo en un momento.</string>
 </resources>

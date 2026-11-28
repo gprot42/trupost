@@ -541,4 +541,46 @@
         <item quantity="many">Se convirtieron %d archivos que ya estaban en este teléfono.</item>
         <item quantity="other">Se convirtieron %d archivos que ya estaban en este teléfono.</item>
     </plurals>
+    <string name="masked_title">Direcciones enmascaradas</string>
+    <string name="masked_summary">Una dirección distinta para cada sitio web</string>
+    <string name="masked_keywords">alias enmascarada ocultar correo simplelogin addy anonaddy fastmail reenvío spam</string>
+    <string name="masked_new">Nueva dirección enmascarada</string>
+    <string name="masked_new_detail">Para registrarte en algún sitio, o darla sin revelar tu dirección real</string>
+    <string name="masked_failed">El servicio dijo: %1$s</string>
+    <string name="masked_search">Buscar direcciones enmascaradas</string>
+    <string name="masked_addresses_title">Tus direcciones enmascaradas</string>
+    <string name="masked_services">Servicios</string>
+    <string name="masked_footer">Cada dirección enmascarada reenvía a tu buzón. Desactívala y su correo deja de llegarte, así que cerrar una dirección filtrada o vendida es fácil. Tus claves se quedan en este teléfono; la lista también, para poder relacionar el correo con su dirección sin conexión.</string>
+    <string name="masked_connect">Conectar un servicio</string>
+    <string name="masked_connect_detail">Fastmail Masked Email, SimpleLogin o addy.io</string>
+    <string name="masked_delete_title">Eliminar dirección enmascarada</string>
+    <string name="masked_delete">Eliminar</string>
+    <string name="masked_delete_confirm">¿Eliminar %1$s? El correo enviado a ella ya no llegará y no se podrá reactivar.</string>
+    <string name="masked_made_title">Dirección enmascarada creada</string>
+    <string name="masked_made">%1$s está lista y copiada, para que la pegues donde te estás registrando.</string>
+    <string name="masked_ok">Aceptar</string>
+    <string name="masked_copy">Copiar</string>
+    <string name="masked_copied">%1$s copiada</string>
+    <string name="masked_off">Desactivada</string>
+    <string name="masked_wrong_key">El servicio no aceptó la clave. Crea una nueva en su configuración y vuelve a conectar.</string>
+    <string name="masked_not_offered">El token de API de esta cuenta de Fastmail no incluye Masked Email. Crea un token con ese permiso en la configuración de Fastmail (Privacidad y seguridad, tokens de API) y vuelve a iniciar sesión en la cuenta con él.</string>
+    <string name="masked_fastmail_help">Usa la cuenta de Fastmail que ya está en este teléfono.</string>
+    <string name="masked_simplelogin_help">Pega una clave de API de SimpleLogin (Settings, API Keys).</string>
+    <string name="masked_addy_help">Pega una clave de API de addy.io (Settings, API).</string>
+    <string name="masked_key">Clave de API</string>
+    <string name="masked_server">Servidor (solo si tienes el tuyo)</string>
+    <string name="masked_connecting">Conectando…</string>
+    <string name="masked_connect_button">Conectar</string>
+    <string name="masked_note">¿Para qué es?</string>
+    <string name="masked_website">Sitio web (opcional)</string>
+    <string name="masked_making">Creando…</string>
+    <string name="masked_make">Crear</string>
+    <string name="masked_kind_fastmail">Fastmail</string>
+    <string name="masked_kind_simplelogin">SimpleLogin</string>
+    <string name="masked_kind_addy">addy.io</string>
+    <plurals name="masked_forwarded">
+        <item quantity="one">%d reenviado</item>
+        <item quantity="many">%d reenviados</item>
+        <item quantity="other">%d reenviados</item>
+    </plurals>
 </resources>

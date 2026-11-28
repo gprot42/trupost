@@ -67,6 +67,8 @@ data class JmapSession(
     val eventSourceUrl: String?,
     val accountId: String,
     val canSubmit: Boolean,
+    /** What the mail account offers beyond the basics, e.g. Fastmail's Masked Email. */
+    val capabilities: Set<String> = emptySet(),
 )
 
 /** The server refused the credentials. */
@@ -101,6 +103,7 @@ class JmapClient(private val config: JmapConfig, private val secret: String, htt
             eventSourceUrl = root.string("eventSourceUrl"),
             accountId = accountId,
             canSubmit = capabilities?.containsKey(SUBMISSION) ?: true,
+            capabilities = capabilities?.keys.orEmpty(),
         ).also { cached = it }
     }
 
@@ -108,10 +111,11 @@ class JmapClient(private val config: JmapConfig, private val secret: String, htt
      * Sends method calls in one request and returns each response's arguments by call ID. A call that came back
      * as an error throws [JmapMethodException]. [calls] are (method, arguments); "accountId" is filled in.
      */
-    suspend fun call(vararg calls: Pair<String, JsonObject>): Map<String, JsonObject> = withContext(Dispatchers.IO) {
+    suspend fun call(vararg calls: Pair<String, JsonObject>, extra: List<String> = emptyList()): Map<String, JsonObject> = withContext(Dispatchers.IO) {
         val s = session()
         val request = buildJsonObject {
-            put("using", buildJsonArray { add(CORE); add(MAIL); add(SUBMISSION); add(VACATION) })
+            // Extra capabilities only when asked for: a server refuses a request naming one it doesn't know.
+            put("using", buildJsonArray { (listOf(CORE, MAIL, SUBMISSION, VACATION) + extra).forEach { add(it) } })
             put(
                 "methodCalls",
                 buildJsonArray {

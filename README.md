@@ -41,6 +41,7 @@ sources and compares the two. Trupost is not a copy of Edison: its name, design 
 | Remote images in a message | The sites that host them | Only when you choose to load them |
 | An unsubscribe request | The mailing list, at the web or email address it gives for unsubscribing | Only when you tap Unsubscribe |
 | Text you hand to the AI assistant | The AI provider you chose, with your own key | Only when you use it; off by default |
+| Requests to your masked-address service (Fastmail, SimpleLogin or addy.io), with your key | That service | Only if you connect one: to list, make and switch addresses |
 | Your address book user name and password | The CardDAV server you added | Only if you add an address book; the app only reads from it |
 | A connection check | The Tor Project's check service | Only when you tap "Check the connection" |
 | Anything else | Nobody | The app has no servers, trackers or crash reporters |
@@ -58,6 +59,7 @@ switch that on, and stay on the phone.
 - Runs on stock Android and on GrapheneOS and other de-Googled phones
 
 **Privacy and safety**
+- Masked addresses *(optional)*: a separate forwarding address for each website, from Fastmail Masked Email, SimpleLogin or addy.io (your own key); a message that came to one says so, with a one-tap switch to turn it off
 - No servers of ours, no account with us, no analytics, no ads
 - Tracking pixels removed; remote images off until you ask
 - Tracking tags (utm_…, fbclid, mc_eid and others) removed from links before they open; long-press a link to open it unchanged *(on by default, can be switched off)*
