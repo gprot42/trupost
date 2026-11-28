@@ -52,6 +52,9 @@ import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.SwipeAction
 import com.example.mail.core.data.SyncSettings
 import com.example.mail.core.data.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.example.mail.core.data.StorageUsage
+import com.example.mail.core.data.StorageRepository
 import com.example.mail.core.designsystem.component.InitialBadge
 import com.example.mail.core.designsystem.component.LargeTitle
 import com.example.mail.core.designsystem.icon.MailIcons
@@ -71,6 +74,8 @@ data class SettingsUiState(
     val accounts: List<Account> = emptyList(),
     val blocked: List<SenderPrefs> = emptyList(),
     val vips: List<SenderPrefs> = emptyList(),
+    /** Space the app uses on the phone; null until measured. */
+    val storage: StorageUsage? = null,
 ) {
     /** The account new mail is written from: the chosen one if it still exists, else the first. */
     val defaultAccount: Account? get() = accounts.firstOrNull { it.id.value == settings.defaultAccountId } ?: accounts.firstOrNull()
@@ -85,13 +90,30 @@ class SettingsViewModel @Inject constructor(
     private val sync: SyncSettings,
     val appInfo: AppInfo,
     private val demo: Optional<DemoMailbox>,
+    private val storage: StorageRepository,
 ) : ViewModel() {
+    private val usage = MutableStateFlow<StorageUsage?>(null)
+
+    /** Measures the space used. Called when the storage page opens and after anything is removed. */
+    fun measureStorage() = viewModelScope.launch { usage.value = storage.usage() }
+
+    fun freeUpSpace() = viewModelScope.launch {
+        storage.removeDownloads()
+        usage.value = storage.usage()
+    }
+
+    fun setAttachmentKeepDays(days: Int) = viewModelScope.launch {
+        repo.setAttachmentKeepDays(days)
+        if (days > 0) storage.removeDownloads(days)
+        usage.value = storage.usage()
+    }
+
     /** Debug builds only: a sample mailbox for testing, loaded from About. Never offered on first run. */
     val demoAvailable: Boolean get() = demo.isPresent
 
     fun loadDemo() = viewModelScope.launch { demo.orElse(null)?.load() }
 
-    val state = combine(repo.settings, accounts.accounts, rules.observeBlocked(), rules.observeVips(), ::SettingsUiState)
+    val state = combine(repo.settings, accounts.accounts, rules.observeBlocked(), rules.observeVips(), usage, ::SettingsUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun setNotifyMode(m: NotifyMode) = viewModelScope.launch { repo.setNotifyMode(m) }

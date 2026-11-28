@@ -1,5 +1,7 @@
 package com.example.mail.feature.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import android.text.format.Formatter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.Manifest
@@ -121,7 +123,7 @@ internal fun SettingsPageContent(
         SettingsPage.PRIVACY -> PrivacyPage(state, viewModel, onDialog)
         SettingsPage.SENDING -> SendingPage(state, viewModel, onDialog)
         SettingsPage.AI -> AiSettingsPage()
-        SettingsPage.SYNC -> SyncPage(state, onDialog, viewModel::setInstantMail)
+        SettingsPage.SYNC -> SyncPage(state, onDialog, viewModel)
         SettingsPage.ABOUT -> AboutPage(viewModel.appInfo, nav.onOpenLicences, if (viewModel.demoAvailable) ({ viewModel.loadDemo() }) else null)
     }
 }
@@ -363,7 +365,8 @@ private fun SendingPage(state: SettingsUiState, viewModel: SettingsViewModel, on
 }
 
 @Composable
-private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit, onInstantMail: (Boolean) -> Unit) {
+private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit, viewModel: SettingsViewModel) {
+    val onInstantMail: (Boolean) -> Unit = { viewModel.setInstantMail(it) }
     val s = state.settings
     SettingsGroup {
         row {
@@ -395,6 +398,39 @@ private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit,
                 subtitle = stringResource(s.attachmentDownload.labelRes()) +
                     if (s.attachmentDownload != AttachmentDownload.ON_TAP) ". " + stringResource(R.string.settings_download_detail) else "",
                 onClick = { onDialog(SettingsDialog.DOWNLOAD) },
+            )
+        }
+    }
+    StorageGroup(state, onDialog, viewModel)
+}
+
+/** How much space the app uses, and the two ways to get some back. */
+@Composable
+private fun StorageGroup(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit, viewModel: SettingsViewModel) {
+    LaunchedEffect(Unit) { viewModel.measureStorage() }
+    val context = LocalContext.current
+    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    val used = state.storage
+    SettingsGroup(stringResource(R.string.settings_storage), footer = stringResource(R.string.settings_storage_footer)) {
+        row {
+            SettingRow(
+                title = stringResource(R.string.settings_storage_used, used?.let { size(it.total) } ?: "…"),
+                subtitle = used?.let { stringResource(R.string.settings_storage_parts, size(it.mail), size(it.attachments), size(it.other)) },
+                onClick = { viewModel.measureStorage() },
+            )
+        }
+        row {
+            SettingRow(
+                title = stringResource(R.string.settings_keep_files),
+                subtitle = stringResource(keepFilesLabelRes(state.settings.attachmentKeepDays)),
+                onClick = { onDialog(SettingsDialog.KEEP_FILES) },
+            )
+        }
+        row {
+            SettingRow(
+                title = stringResource(R.string.settings_free_space),
+                subtitle = stringResource(R.string.settings_free_space_detail, used?.let { size(it.attachments) } ?: "…"),
+                onClick = { viewModel.freeUpSpace() },
             )
         }
     }

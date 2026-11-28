@@ -295,6 +295,13 @@ internal fun windowLabelRes(days: Int) = when (days) {
     else -> R.string.settings_days_30
 }
 
+internal fun keepFilesLabelRes(days: Int) = when (days) {
+    30 -> R.string.settings_keep_files_30
+    90 -> R.string.settings_keep_files_90
+    365 -> R.string.settings_keep_files_365
+    else -> R.string.settings_keep_files_always
+}
+
 internal fun checkLabelRes(minutes: Int) = when (minutes) {
     15 -> R.string.settings_check_15
     30 -> R.string.settings_check_30

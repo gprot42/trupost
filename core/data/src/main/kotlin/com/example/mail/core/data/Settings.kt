@@ -77,6 +77,8 @@ data class MailSettings(
     val confirmDelete: Boolean = false,
     val afterThreadAction: AfterThreadAction = AfterThreadAction.LIST,
     val attachmentDownload: AttachmentDownload = AttachmentDownload.ON_TAP,
+    /** Delete downloaded attachment files of mail older than this many days; 0 keeps them. They re-download on tap. */
+    val attachmentKeepDays: Int = 0,
     /**
      * How far back a full sync fetches (first sync, or after this changes). New mail always arrives whatever its
      * date, and nothing ages out on its own; making this shorter removes older mail once. Search finds the rest.
@@ -100,6 +102,7 @@ data class MailSettings(
         const val MIN_TEXT_ZOOM = 75
         const val MAX_TEXT_ZOOM = 300
         val SYNC_WINDOW_CHOICES = listOf(30, 90, 365)
+        val ATTACHMENT_KEEP_CHOICES = listOf(0, 30, 90, 365)
 
         /** Android won't run periodic work more often than every 15 minutes. */
         val BACKGROUND_SYNC_CHOICES = listOf(15, 30, 60, 0)
@@ -136,6 +139,7 @@ class SettingsRepository @Inject constructor(
     private val confirmDeleteKey = booleanPreferencesKey("confirm_delete")
     private val afterActionKey = stringPreferencesKey("after_thread_action")
     private val attachmentDownloadKey = stringPreferencesKey("attachment_download")
+    private val attachmentKeepKey = intPreferencesKey("attachment_keep_days")
     private val syncWindowKey = intPreferencesKey("sync_window_days")
     private val backgroundSyncKey = intPreferencesKey("background_sync_minutes")
     private val instantMailKey = booleanPreferencesKey("instant_mail")
@@ -173,6 +177,7 @@ class SettingsRepository @Inject constructor(
             confirmDelete = p[confirmDeleteKey] ?: defaults.confirmDelete,
             afterThreadAction = p[afterActionKey].toEnum<AfterThreadAction>() ?: defaults.afterThreadAction,
             attachmentDownload = p[attachmentDownloadKey].toEnum<AttachmentDownload>() ?: defaults.attachmentDownload,
+            attachmentKeepDays = p[attachmentKeepKey]?.takeIf { it in MailSettings.ATTACHMENT_KEEP_CHOICES } ?: defaults.attachmentKeepDays,
             syncWindowDays = p[syncWindowKey]?.takeIf { it in MailSettings.SYNC_WINDOW_CHOICES } ?: defaults.syncWindowDays,
             backgroundSyncMinutes = p[backgroundSyncKey]?.takeIf { it in MailSettings.BACKGROUND_SYNC_CHOICES } ?: defaults.backgroundSyncMinutes,
             density = p[densityKey].toEnum<ListDensity>() ?: defaults.density,
@@ -235,6 +240,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDefaultAccount(accountId: AccountId?) {
         context.settingsStore.edit { if (accountId == null) it.remove(defaultAccountKey) else it[defaultAccountKey] = accountId.value }
+    }
+
+    suspend fun setAttachmentKeepDays(days: Int) {
+        context.settingsStore.edit { it[attachmentKeepKey] = days }
     }
 
     suspend fun setInstantMail(enabled: Boolean) {

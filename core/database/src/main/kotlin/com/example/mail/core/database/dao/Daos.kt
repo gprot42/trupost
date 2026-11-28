@@ -131,6 +131,9 @@ interface FolderDao {
     }
 }
 
+/** An attachment file kept on this phone. */
+data class DownloadedFile(val id: String, val path: String)
+
 @Dao
 interface MessageDao {
 
@@ -385,6 +388,19 @@ interface MessageDao {
 
     @Query("UPDATE attachments SET localPath = :path WHERE id = :id")
     suspend fun setAttachmentPath(id: String, path: String)
+
+    /** Attachment files kept on this phone that belong to mail received before [before]. */
+    @Query(
+        """
+        SELECT a.id AS id, a.localPath AS path FROM attachments a JOIN messages m ON m.id = a.messageId
+        WHERE a.localPath IS NOT NULL AND m.receivedAtMillis < :before
+        """,
+    )
+    suspend fun downloadedFilesBefore(before: Long): List<DownloadedFile>
+
+    /** The files were deleted from the phone; they download again when opened. */
+    @Query("UPDATE attachments SET localPath = NULL WHERE id IN (:ids)")
+    suspend fun forgetDownloadedFiles(ids: List<String>)
 
     @Query("SELECT * FROM messages WHERE threadId IN (:threadIds)")
     suspend fun messagesInThreads(threadIds: List<String>): List<MessageEntity>

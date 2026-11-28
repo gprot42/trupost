@@ -25,7 +25,7 @@ import com.example.mail.core.model.AccountId
 /** Every choice dialog a settings row can open. */
 internal enum class SettingsDialog {
     SWIPE_LEFT, SWIPE_RIGHT, NOTIFY, QUIET_START, QUIET_END, UNDO, DEFAULT_ACCOUNT, THEME, IMAGES, AFTER, KEEP, CHECK, DOWNLOAD,
-    DENSITY, TEXT_SIZE,
+    DENSITY, TEXT_SIZE, KEEP_FILES,
 }
 
 @Composable
@@ -143,6 +143,13 @@ private fun PreferenceDialogs(dialog: SettingsDialog, state: SettingsUiState, vi
             options = ThemeMode.entries.map { it to stringResource(it.labelRes()) },
             selected = s.theme,
             onSelect = pick(viewModel::setTheme),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.KEEP_FILES -> ChoiceDialog(
+            title = stringResource(R.string.settings_keep_files),
+            options = MailSettings.ATTACHMENT_KEEP_CHOICES.map { it to stringResource(keepFilesLabelRes(it)) },
+            selected = s.attachmentKeepDays,
+            onSelect = pick(viewModel::setAttachmentKeepDays),
             onDismiss = onDismiss,
         )
         SettingsDialog.TEXT_SIZE -> ChoiceDialog(

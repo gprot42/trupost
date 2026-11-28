@@ -108,6 +108,17 @@
     <string name="settings_images_always_detail">Senders can see when you open their mail. Known trackers stay blocked.</string>
     <string name="settings_phone_contacts">Suggest people from this phone\'s contacts</string>
     <string name="settings_phone_contacts_detail">When you write a message. Contacts are read on this phone only and never leave it.</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_used">%1$s used on this phone</string>
+    <string name="settings_storage_parts">Mail %1$s · Downloaded attachments %2$s · Other %3$s</string>
+    <string name="settings_storage_footer">Only downloaded copies of attachments are removed; they stay on the mail server and download again when you open them. To keep less mail on the phone, shorten “Download mail from the last” above.</string>
+    <string name="settings_keep_files">Keep downloaded attachments</string>
+    <string name="settings_keep_files_always">Until Android needs the space</string>
+    <string name="settings_keep_files_30">For mail from the last 30 days</string>
+    <string name="settings_keep_files_90">For mail from the last 90 days</string>
+    <string name="settings_keep_files_365">For mail from the last year</string>
+    <string name="settings_free_space">Remove downloaded attachments now</string>
+    <string name="settings_free_space_detail">Frees %1$s</string>
     <string name="settings_instant">Instant notifications</string>
     <string name="settings_instant_detail">Keeps watching for new mail when the app is closed: IMAP accounts are told at once, Gmail and Outlook are checked every minute. Uses more battery, and Android shows a small notification while it runs.</string>
     <string name="settings_trusted_senders">Trusted senders (no “be careful” notes)</string>
