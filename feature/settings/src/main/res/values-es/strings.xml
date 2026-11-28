@@ -412,4 +412,17 @@
     <string name="net_check_not_tor">Conectado mediante el proxy, pero no por Tor</string>
     <string name="net_check_failed">No se pudo conectar. ¿Está Orbot en marcha? Mientras tanto no se envía nada directamente.</string>
     <string name="net_footer">Con un proxy activado, todas las conexiones de la aplicación pasan por él, y si no está en marcha no sale nada. No incluye: las páginas de inicio de sesión y los enlaces que abres (se abren en el navegador), el inicio de sesión de Google mediante Google Play Services ni las respuestas sugeridas, que contactan con Google. Para eso, usa el modo VPN de Orbot o Gmail con una contraseña de aplicación.</string>
+    <string name="enc_title">Cifrar el correo guardado en este teléfono</string>
+    <string name="enc_off_detail">Desactivado. El cifrado propio de Android lo protege mientras el teléfono está bloqueado.</string>
+    <string name="enc_on_detail">Activado. Tu correo se guarda en una base de datos cifrada que solo esta aplicación, en este teléfono, puede abrir.</string>
+    <string name="enc_confirm_on_title">¿Cifrar el correo guardado?</string>
+    <string name="enc_confirm_on">Tus mensajes, borradores e índice de búsqueda se guardarán en una base de datos cifrada con AES-256 (SQLCipher). Su clave está protegida por el hardware seguro de este teléfono, así que una copia de los archivos de la aplicación no se puede leer sin este teléfono y esta aplicación.\n\nAndroid ya cifra todo mientras el teléfono está bloqueado; esto añade protección mientras está desbloqueado, por ejemplo frente a herramientas forenses o un teléfono con root.\n\nLa aplicación se reinicia para hacer el cambio, lo que tarda un poco con un buzón grande, y después puede ir algo más lenta. Los adjuntos descargados son archivos aparte y no se incluyen.</string>
+    <string name="enc_confirm_on_button">Cifrar y reiniciar</string>
+    <string name="enc_confirm_off_title">¿Dejar de cifrar el correo guardado?</string>
+    <string name="enc_confirm_off">Tu correo vuelve a una base de datos normal, protegida por el cifrado propio de Android mientras el teléfono está bloqueado. La aplicación se reinicia para hacer el cambio.</string>
+    <string name="enc_confirm_off_button">Descifrar y reiniciar</string>
+    <string name="enc_cancel">Cancelar</string>
+    <string name="enc_working_on">Cifrando tu correo</string>
+    <string name="enc_working_off">Descifrando tu correo</string>
+    <string name="enc_working_detail">La aplicación se reinicia al terminar.</string>
 </resources>

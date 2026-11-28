@@ -429,4 +429,18 @@
     <string name="net_check_not_tor">Connected through the proxy, but not through Tor</string>
     <string name="net_check_failed">Couldn\'t connect. Is Orbot running? Nothing is sent directly meanwhile.</string>
     <string name="net_footer">With a proxy on, every connection the app makes goes through it, and if it isn\'t running nothing goes out at all. Not covered: sign-in pages and links you open (they open in your browser), Google sign-in through Google Play services, and suggested replies, which check in with Google. For those, use Orbot\'s VPN mode or Gmail with an app password.</string>
+    <string name="settings_keywords_encryption" translatable="false">encrypt encryption database storage sqlcipher forensic at rest</string>
+    <string name="enc_title">Encrypt mail stored on this phone</string>
+    <string name="enc_off_detail">Off. Android\'s own encryption protects it while the phone is locked.</string>
+    <string name="enc_on_detail">On. Your mail is kept in an encrypted database that only this app, on this phone, can open.</string>
+    <string name="enc_confirm_on_title">Encrypt stored mail?</string>
+    <string name="enc_confirm_on">Your messages, drafts and search index will be kept in a database encrypted with AES-256 (SQLCipher). Its key is locked by this phone\'s secure hardware, so a copy of the app\'s files is unreadable without this phone and this app.\n\nAndroid already encrypts everything while the phone is locked; this adds protection while it is unlocked, for example against forensic tools or a rooted phone.\n\nThe app restarts to switch over, which takes a moment for a large mailbox, and may be slightly slower afterwards. Downloaded attachments are files of their own and are not covered.</string>
+    <string name="enc_confirm_on_button">Encrypt and restart</string>
+    <string name="enc_confirm_off_title">Stop encrypting stored mail?</string>
+    <string name="enc_confirm_off">Your mail goes back to an ordinary database, protected by Android\'s own encryption while the phone is locked. The app restarts to switch over.</string>
+    <string name="enc_confirm_off_button">Decrypt and restart</string>
+    <string name="enc_cancel">Cancel</string>
+    <string name="enc_working_on">Encrypting your mail</string>
+    <string name="enc_working_off">Decrypting your mail</string>
+    <string name="enc_working_detail">The app restarts when it is done.</string>
 </resources>

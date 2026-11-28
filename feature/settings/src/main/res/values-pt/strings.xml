@@ -412,4 +412,17 @@
     <string name="net_check_not_tor">Conectado pelo proxy, mas não pelo Tor</string>
     <string name="net_check_failed">Não foi possível conectar. O Orbot está em execução? Enquanto isso, nada é enviado diretamente.</string>
     <string name="net_footer">Com um proxy ativado, todas as conexões do app passam por ele, e se ele não estiver em execução nada sai. Não incluído: páginas de login e links que você abre (abrem no navegador), o login do Google pelo Google Play Services e as respostas sugeridas, que se comunicam com o Google. Para isso, use o modo VPN do Orbot ou o Gmail com uma senha de app.</string>
+    <string name="enc_title">Criptografar os e-mails guardados neste telefone</string>
+    <string name="enc_off_detail">Desativado. A criptografia do próprio Android os protege enquanto o telefone está bloqueado.</string>
+    <string name="enc_on_detail">Ativado. Seus e-mails ficam num banco de dados criptografado que só este app, neste telefone, consegue abrir.</string>
+    <string name="enc_confirm_on_title">Criptografar os e-mails guardados?</string>
+    <string name="enc_confirm_on">Suas mensagens, rascunhos e índice de busca ficarão num banco de dados criptografado com AES-256 (SQLCipher). A chave é protegida pelo hardware seguro deste telefone, então uma cópia dos arquivos do app não pode ser lida sem este telefone e este app.\n\nO Android já criptografa tudo enquanto o telefone está bloqueado; isto acrescenta proteção enquanto ele está desbloqueado, por exemplo contra ferramentas forenses ou um telefone com root.\n\nO app reinicia para fazer a troca, o que leva um pouco com uma caixa grande, e depois pode ficar um pouco mais lento. Os anexos baixados são arquivos à parte e não estão incluídos.</string>
+    <string name="enc_confirm_on_button">Criptografar e reiniciar</string>
+    <string name="enc_confirm_off_title">Parar de criptografar os e-mails guardados?</string>
+    <string name="enc_confirm_off">Seus e-mails voltam para um banco de dados comum, protegido pela criptografia do próprio Android enquanto o telefone está bloqueado. O app reinicia para fazer a troca.</string>
+    <string name="enc_confirm_off_button">Descriptografar e reiniciar</string>
+    <string name="enc_cancel">Cancelar</string>
+    <string name="enc_working_on">Criptografando seus e-mails</string>
+    <string name="enc_working_off">Descriptografando seus e-mails</string>
+    <string name="enc_working_detail">O app reinicia quando terminar.</string>
 </resources>

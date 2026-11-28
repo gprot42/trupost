@@ -24,6 +24,8 @@ and any other IMAP account.
 - Warnings for look-alike senders and forged names, which you can dismiss per message or per trusted sender
 - Sender screener: first-time senders wait until you allow them; block and mute
 - App lock, and screenshots hidden while it is on
+- Route every connection through Tor (Orbot) or a proxy you choose *(optional)*; if the proxy isn't running, nothing goes out directly
+- Encrypt the mail stored on the phone with SQLCipher *(optional)*, with its key locked in the phone's secure hardware
 - Never able to permanently delete Gmail mail: the furthest it goes is Trash
 
 **Encryption**
@@ -41,6 +43,7 @@ and any other IMAP account.
 - Calendar invitations: see, answer, propose a new time, add to your calendar
 - Attachments and People views; search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
 - Snooze, star, archive, move, labels and folders, swipe actions you choose
+- Your own sorting rules: by sender, subject or recipient, move, label, archive, mark read, star or delete new mail as it arrives
 
 **Writing**
 - Bold, italic, underline, lists and links
@@ -118,6 +121,9 @@ Items marked *planned* are on the roadmap and not built yet.
 | **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. Suggesting recipients from the phone's contacts is a separate switch, off by default. |
 | **Encrypted mail (OpenPGP)** *(built)* | Create or import a key per account, save the public keys people send you, and send mail only its recipients can read. Encrypted messages you receive open in place, with the signer shown. Works with GnuPG and other OpenPGP mail apps; keys never leave the phone. |
 | **Post-quantum protection** *(built, optional)* | Adds a second encryption key to yours using ML-KEM-768 together with X25519, from OpenPGP's post-quantum extension. Mail apps that support it encrypt to that key, so what they send you can't be read later by someone who recorded it and waited for a quantum computer; other apps keep using your ordinary key, and GnuPG still works with the upgraded key. The limits: both sides need an app that supports the extension (GnuPG's own post-quantum format is a different one), signatures are not post-quantum, and S/MIME is not covered. |
+| **Sorting rules** *(built)* | Rules you write, run on the phone after each check for new mail: match on sender, subject words or recipient, then move, label, archive, mark read, star or delete. A message is sorted once, so putting it back by hand sticks. Start one from any message with "Sort mail from…". |
+| **Tor routing** *(built, optional)* | Every connection the app makes (mail servers, sign-in token requests, unsubscribe, AI, remote images) goes through Orbot's Tor tunnel or another HTTP proxy, so your mail provider sees a Tor address instead of yours. It fails closed: if the proxy stops, nothing goes out directly. Not covered: pages that open in your browser, Google sign-in through Play services, and suggested replies. |
+| **Encrypted storage** *(built, optional)* | Messages, drafts and the search index are kept in an AES-256 SQLCipher database whose key is locked by the phone's secure hardware, which protects them even while the phone is unlocked. Downloaded attachments are separate files and not covered. |
 | **S/MIME** *(built)* | For organisations that issue certificates: add your .p12 file, and mail to anyone whose certificate you have collected is signed and encrypted. Works with OpenSSL-compatible mail systems. |
 | **Automatic key exchange (Autocrypt)** *(built)* | Your public key travels in the headers of your normal mail, and keys arriving the same way are remembered, so encryption with other Autocrypt apps needs no setup. Keys from mail that fails sender checks are refused. |
 | **Themes and readable mail** *(built)* | Light, Dark and Tokyo Midnight. Messages can be shown dark too, and pinching a message (or a setting) enlarges its text for easier reading. |

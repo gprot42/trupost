@@ -409,4 +409,17 @@
     <string name="net_check_not_tor">Über den Proxy verbunden, aber nicht über Tor</string>
     <string name="net_check_failed">Keine Verbindung. Läuft Orbot? Solange wird nichts direkt gesendet.</string>
     <string name="net_footer">Mit eingeschaltetem Proxy laufen alle Verbindungen der App darüber, und läuft er nicht, geht gar nichts hinaus. Nicht abgedeckt: Anmeldeseiten und Links, die du öffnest (sie öffnen sich im Browser), die Google-Anmeldung über Google Play-Dienste und Antwortvorschläge, die sich bei Google melden. Dafür nutze den VPN-Modus von Orbot oder Gmail mit einem App-Passwort.</string>
+    <string name="enc_title">Gespeicherte E-Mails auf diesem Telefon verschlüsseln</string>
+    <string name="enc_off_detail">Aus. Androids eigene Verschlüsselung schützt sie, solange das Telefon gesperrt ist.</string>
+    <string name="enc_on_detail">An. Deine E-Mails liegen in einer verschlüsselten Datenbank, die nur diese App auf diesem Telefon öffnen kann.</string>
+    <string name="enc_confirm_on_title">Gespeicherte E-Mails verschlüsseln?</string>
+    <string name="enc_confirm_on">Deine Nachrichten, Entwürfe und der Suchindex werden in einer mit AES-256 verschlüsselten Datenbank (SQLCipher) gespeichert. Ihr Schlüssel ist durch die Sicherheitshardware dieses Telefons geschützt, sodass eine Kopie der App-Dateien ohne dieses Telefon und diese App unlesbar ist.\n\nAndroid verschlüsselt ohnehin alles, solange das Telefon gesperrt ist; das hier schützt zusätzlich, während es entsperrt ist, etwa gegen forensische Werkzeuge oder ein gerootetes Telefon.\n\nDie App startet für die Umstellung neu, was bei einem großen Postfach einen Moment dauert, und ist danach eventuell etwas langsamer. Heruntergeladene Anhänge sind eigene Dateien und nicht abgedeckt.</string>
+    <string name="enc_confirm_on_button">Verschlüsseln und neu starten</string>
+    <string name="enc_confirm_off_title">Gespeicherte E-Mails nicht mehr verschlüsseln?</string>
+    <string name="enc_confirm_off">Deine E-Mails kommen zurück in eine normale Datenbank, geschützt durch Androids eigene Verschlüsselung, solange das Telefon gesperrt ist. Die App startet für die Umstellung neu.</string>
+    <string name="enc_confirm_off_button">Entschlüsseln und neu starten</string>
+    <string name="enc_cancel">Abbrechen</string>
+    <string name="enc_working_on">Deine E-Mails werden verschlüsselt</string>
+    <string name="enc_working_off">Deine E-Mails werden entschlüsselt</string>
+    <string name="enc_working_detail">Die App startet neu, sobald sie fertig ist.</string>
 </resources>

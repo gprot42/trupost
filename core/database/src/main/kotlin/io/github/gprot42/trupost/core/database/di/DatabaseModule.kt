@@ -3,6 +3,7 @@ package io.github.gprot42.trupost.core.database.di
 import android.content.Context
 import androidx.room.Room
 import io.github.gprot42.trupost.core.database.MailDatabase
+import io.github.gprot42.trupost.core.database.StorageEncryption
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.AccountRemovalDao
 import io.github.gprot42.trupost.core.database.dao.FolderDao
@@ -28,7 +29,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MailDatabase =
-        Room.databaseBuilder(context, MailDatabase::class.java, "mail.db")
+        Room.databaseBuilder(context, MailDatabase::class.java, StorageEncryption.DATABASE_NAME)
+            // SQLCipher when you have switched on encryption of stored mail; the platform's SQLite otherwise.
+            .apply { StorageEncryption.openHelperFactory(context)?.let(::openHelperFactory) }
             // Pre-release: the local DB is a cache of the server, so wiping it on schema change is safe.
             // Replace with real migrations before the first public release.
             .fallbackToDestructiveMigration()
