@@ -579,6 +579,10 @@ interface MessageDao {
     @Query("UPDATE messages SET authResults = :value WHERE id = :id")
     suspend fun setAuthResults(id: String, value: String?)
 
+    /** For providers whose headers only come with the body (Outlook); the learner picks it up after the next sync. */
+    @Query("UPDATE messages SET autocrypt = :value WHERE id = :id")
+    suspend fun setAutocrypt(id: String, value: String)
+
     @Query("UPDATE messages SET listUnsubscribe = :value, listUnsubscribePost = :post WHERE id = :id")
     suspend fun setUnsubscribe(id: String, value: String?, post: String?)
 

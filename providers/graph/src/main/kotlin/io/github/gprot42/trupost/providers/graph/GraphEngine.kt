@@ -260,6 +260,8 @@ class GraphEngine @Inject constructor(
         fun header(name: String) = headers.firstOrNull { it.name.equals(name, ignoreCase = true) }?.value
         header("List-Unsubscribe")?.let { messageDao.setUnsubscribe(row.id, it, header("List-Unsubscribe-Post")) }
         header("Authentication-Results")?.let { messageDao.setAuthResults(row.id, it) }
+        // The sender's OpenPGP key, if their mail app sends one. More than one header means "ignore them all".
+        headers.filter { it.name.equals("Autocrypt", ignoreCase = true) }.singleOrNull()?.value?.let { messageDao.setAutocrypt(row.id, it) }
         val content = message.body?.content
         val isHtml = message.body?.contentType.equals("html", ignoreCase = true)
         val attachments = if (message.hasAttachments == true || row.hasAttachments) api.attachments(bearer, row.remoteId).value else emptyList()

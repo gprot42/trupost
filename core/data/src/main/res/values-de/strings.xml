@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_snoozed">Zurückgestellte E-Mails</string>
+    <string name="notif_snooze_back">Eine zurückgestellte Unterhaltung ist wieder da</string>
+    <string name="notif_new_message">Neue Nachricht</string>
+    <string name="notif_archive">Archivieren</string>
+    <string name="notif_mark_read">Als gelesen markieren</string>
+    <string name="notif_group_mail">E-Mail</string>
+    <string name="notif_channel_instant">Sofortige Benachrichtigungen</string>
+    <string name="notif_instant_title">Achtet auf neue E-Mails</string>
+    <string name="notif_instant_text">Sofortige Benachrichtigungen sind an. Ausschalten unter Einstellungen → Synchronisierung und Speicher.</string>
+    <string name="today_arriving">Kommt %1$s</string>
+    <string name="today_on_the_way">Paket unterwegs</string>
+    <string name="today_flight">Flug</string>
+    <string name="today_due">%1$s fällig</string>
+    <string name="today_due_on">fällig %1$s</string>
+    <string name="today_booking">Buchung %1$s</string>
+    <string name="today_check_in">Check-in %1$s</string>
+    <string name="today_hotel">Hotelbuchung</string>
+    <string name="today_why_schema_delivery">Der Absender hat strukturierte Lieferdaten mitgeschickt.</string>
+    <string name="today_why_schema_delivery_carrier">Der Absender hat strukturierte Lieferdaten von %1$s mitgeschickt.</string>
+    <string name="today_why_schema_order">Der Absender hat eine strukturierte Bestellbestätigung mitgeschickt.</string>
+    <string name="today_why_schema_flight">Die Fluggesellschaft hat strukturierte Flugdaten mitgeschickt.</string>
+    <string name="today_why_schema_hotel">Der Absender hat eine strukturierte Hotelbuchung mitgeschickt.</string>
+    <string name="today_why_schema_bill">Der Absender hat eine strukturierte Rechnung mitgeschickt.</string>
+    <string name="today_why_tracking">In einer Versand-E-Mail wurde eine %1$s-Sendungsnummer (%2$s) gefunden.</string>
+    <string name="today_why_booking">In einer Flug-E-Mail wurde ein Buchungscode (%1$s) gefunden.</string>
+    <string name="today_why_bill">Erwähnt eine Rechnung und einen Betrag (%1$s).</string>
+    <string name="today_why_receipt">Sieht aus wie ein Beleg über %1$s.</string>
+    <plurals name="notif_new_conversations">
+        <item quantity="one">%d neue Unterhaltung</item>
+        <item quantity="other">%d neue Unterhaltungen</item>
+    </plurals>
+</resources>

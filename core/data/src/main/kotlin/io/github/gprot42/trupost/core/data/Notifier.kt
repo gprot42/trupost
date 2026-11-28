@@ -99,11 +99,11 @@ class Notifier @Inject constructor(
 
     fun notifySnoozeReturned(threads: List<ThreadId>) {
         if (!canPost()) return
-        ensureChannel(SNOOZE_CHANNEL, "Snoozed mail", null)
+        ensureChannel(SNOOZE_CHANNEL, context.getString(R.string.notif_channel_snoozed), null)
         threads.forEach { t ->
             val n = NotificationCompat.Builder(context, SNOOZE_CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle("Snoozed conversation is back")
+                .setContentTitle(context.getString(R.string.notif_snooze_back))
                 .setContentIntent(openThread(t))
                 .setAutoCancel(true)
                 .build()
@@ -160,19 +160,19 @@ class Notifier @Inject constructor(
                 .setPublicVersion(
                     NotificationCompat.Builder(context, channel)
                         .setSmallIcon(android.R.drawable.sym_action_email)
-                        .setContentTitle("New message")
+                        .setContentTitle(context.getString(R.string.notif_new_message))
                         .build(),
                 )
                 .setContentIntent(openThread(ThreadId(threadId)))
-                .addAction(0, "Archive", action(NotificationActionReceiver.ACTION_ARCHIVE, threadId, id))
-                .addAction(0, "Mark read", action(NotificationActionReceiver.ACTION_READ, threadId, id))
+                .addAction(0, context.getString(R.string.notif_archive), action(NotificationActionReceiver.ACTION_ARCHIVE, threadId, id))
+                .addAction(0, context.getString(R.string.notif_mark_read), action(NotificationActionReceiver.ACTION_READ, threadId, id))
             if (ms.size > 1) builder.setNumber(ms.size)
             notifySafely(id, builder.build())
         }
         val summary = NotificationCompat.Builder(context, channel)
             .setSmallIcon(android.R.drawable.sym_action_email)
             .setContentTitle(account.email)
-            .setContentText("${byThread.size} new conversation${if (byThread.size == 1) "" else "s"}")
+            .setContentText(context.resources.getQuantityString(R.plurals.notif_new_conversations, byThread.size, byThread.size))
             .setGroup(group)
             .setGroupSummary(true)
             .setAutoCancel(true)
@@ -183,8 +183,11 @@ class Notifier @Inject constructor(
 
     private fun ensureChannel(id: String, name: String, groupId: String?) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (groupId != null) nm.createNotificationChannelGroup(NotificationChannelGroup(groupId, "Mail"))
-        if (nm.getNotificationChannel(id) == null) {
+        if (groupId != null) nm.createNotificationChannelGroup(NotificationChannelGroup(groupId, context.getString(R.string.notif_group_mail)))
+        // Creating an existing channel again only renames it (keeping your sound and importance choices), so
+        // channel names follow the phone's language.
+        val existing = nm.getNotificationChannel(id)
+        if (existing == null || existing.name != name) {
             nm.createNotificationChannel(
                 NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT).apply { groupId?.let { group = it } },
             )

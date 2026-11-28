@@ -119,6 +119,7 @@ import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.ThreadId
 import java.io.File
 import io.github.gprot42.trupost.core.safety.LinkCleaner
+import io.github.gprot42.trupost.core.safety.LinkIssue
 
 enum class ReplyKind { REPLY, REPLY_ALL, FORWARD }
 
@@ -157,7 +158,7 @@ fun ThreadRoute(
     )
     var confirmDelete by remember { mutableStateOf(false) }
     var reportFor by remember { mutableStateOf<String?>(null) }
-    var confirmLink by remember { mutableStateOf<Pair<Uri, String>?>(null) }
+    var confirmLink by remember { mutableStateOf<Pair<Uri, LinkIssue?>?>(null) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val context = LocalContext.current
     var confirmPage by remember { mutableStateOf<String?>(null) }
@@ -260,7 +261,7 @@ fun ThreadRoute(
                 // Tracking tags come off first (unless switched off), so the link opened is the cleaned one.
                 val clean = if (settings.stripLinkTracking) Uri.parse(LinkCleaner.clean(uri.toString()).url) else uri
                 if (flagged != null || sec?.warns == true) {
-                    confirmLink = clean to (flagged?.reason ?: "")
+                    confirmLink = clean to flagged
                 } else {
                     openExternally(context, clean)
                 }
@@ -304,14 +305,14 @@ fun ThreadRoute(
 
     linkMenu?.let { uri -> LinkMenu(uri, settings.stripLinkTracking, onDismiss = { linkMenu = null }) }
 
-    confirmLink?.let { (uri, reason) ->
+    confirmLink?.let { (uri, issue) ->
         AlertDialog(
             onDismissRequest = { confirmLink = null },
             title = { Text(stringResource(R.string.thread_link_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                     Text(stringResource(R.string.thread_link_body, uri.host.orEmpty()))
-                    if (reason.isNotEmpty()) Text(stringResource(R.string.thread_link_reason, reason), color = MaterialTheme.colorScheme.error)
+                    issue?.let { Text(stringResource(R.string.thread_link_reason, it.text()), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
@@ -626,7 +627,7 @@ private fun ExpandedMessage(
         // Warning first: if the sender looks fake, say so before anything else.
         security?.takeIf { it.warns }?.safety?.let { report ->
             Notice(
-                text = report.headline.orEmpty(),
+                text = report.headlineText().orEmpty(),
                 tone = if (report.level == Level.DANGER) NoticeTone.Warning else NoticeTone.Caution,
                 actionLabel = stringResource(R.string.thread_report_details),
                 onAction = onReport,

@@ -9,9 +9,32 @@ enum class Status { PASS, WARN, FAIL, INFO }
 
 enum class CheckId { AUTHENTICATION, IMPERSONATION, LOOKALIKE, LINKS, FIRST_CONTACT }
 
-data class Check(val id: CheckId, val status: Status, val detail: String)
+/**
+ * One check's result. [detail] is the English sentence; [note] and [args] say the same thing in a form the app
+ * puts into the reader's language.
+ */
+data class Check(val id: CheckId, val status: Status, val detail: String, val note: SafetyNote, val args: List<String> = emptyList())
 
-data class LinkIssue(val text: String, val actualHost: String, val reason: String)
+/** What a check found, one value per sentence the app can show. */
+enum class SafetyNote {
+    AUTH_UNKNOWN, AUTH_DMARC_FAILED, AUTH_SIGNATURES_FAILED, AUTH_VERIFIED, AUTH_PARTIAL,
+    NAME_SHOWS_OTHER_ADDRESS, NAME_SAYS_BRAND, NAME_MATCHES,
+    DOMAIN_SPECIAL_CHARACTERS, DOMAIN_IMITATES, DOMAIN_OK,
+    LINKS_OK, LINKS_MISMATCH,
+    SENDER_KNOWN, FIRST_CONTACT_PRESSURE, FIRST_CONTACT,
+}
+
+/** What is wrong with a link: where it goes, and what its text claimed ([claimed], if it named a site). */
+enum class LinkProblem { BARE_IP, LOOKALIKE_CHARACTERS, MISMATCH }
+
+data class LinkIssue(
+    val text: String,
+    val actualHost: String,
+    /** English, completing "This link …". */
+    val reason: String,
+    val problem: LinkProblem,
+    val claimed: String? = null,
+)
 
 enum class Level { OK, CAUTION, DANGER }
 
@@ -21,6 +44,8 @@ data class SafetyReport(
     val headline: String?,
     val checks: List<Check>,
     val linkIssues: List<LinkIssue>,
+    /** The check the headline is about, for saying it in another language; null when there is no headline. */
+    val headlineCheck: Check? = null,
 )
 
 data class SafetyInput(
@@ -58,12 +83,17 @@ object Safety {
             checks.any { it.status == Status.WARN } || linkCheck.status == Status.FAIL -> Level.CAUTION
             else -> Level.OK
         }
-        val headline = when (level) {
-            Level.DANGER -> "This message may not be from who it says. " + dangerous.first().detail
-            Level.CAUTION -> "Be careful with this message. " + checks.first { it.status == Status.WARN || it.status == Status.FAIL }.detail
+        val about = when (level) {
+            Level.DANGER -> dangerous.first()
+            Level.CAUTION -> checks.first { it.status == Status.WARN || it.status == Status.FAIL }
             Level.OK -> null
         }
-        return SafetyReport(level, headline, checks, issues)
+        val headline = when (level) {
+            Level.DANGER -> "This message may not be from who it says. " + about?.detail
+            Level.CAUTION -> "Be careful with this message. " + about?.detail
+            Level.OK -> null
+        }
+        return SafetyReport(level, headline, checks, issues, about)
     }
 
     // ---- Authentication (SPF / DKIM / DMARC) as reported by the receiving server ----
@@ -80,13 +110,27 @@ object Safety {
 
     private fun authentication(header: String?): Check {
         val a = parseAuth(header)
-            ?: return Check(CheckId.AUTHENTICATION, Status.INFO, "Your mail provider didn't report whether the sender is authentic.")
+            ?: return Check(CheckId.AUTHENTICATION, Status.INFO, "Your mail provider didn't report whether the sender is authentic.", SafetyNote.AUTH_UNKNOWN)
         return when {
-            a.dmarc == "fail" -> Check(CheckId.AUTHENTICATION, Status.FAIL, "The sender's domain says this message didn't come from them (DMARC failed).")
-            a.spf in FAILS && a.dkim in FAILS -> Check(CheckId.AUTHENTICATION, Status.FAIL, "Neither of the sender's signatures checks out (SPF and DKIM failed).")
-            a.dmarc == "pass" || (a.spf == "pass" && a.dkim == "pass") ->
-                Check(CheckId.AUTHENTICATION, Status.PASS, "Verified: your provider confirmed it really came from the sender's domain.")
-            else -> Check(CheckId.AUTHENTICATION, Status.INFO, "Partly verified (SPF ${a.spf ?: "none"}, DKIM ${a.dkim ?: "none"}, DMARC ${a.dmarc ?: "none"}).")
+            a.dmarc == "fail" -> Check(
+                CheckId.AUTHENTICATION, Status.FAIL, "The sender's domain says this message didn't come from them (DMARC failed).",
+                SafetyNote.AUTH_DMARC_FAILED,
+            )
+            a.spf in FAILS && a.dkim in FAILS -> Check(
+                CheckId.AUTHENTICATION, Status.FAIL, "Neither of the sender's signatures checks out (SPF and DKIM failed).",
+                SafetyNote.AUTH_SIGNATURES_FAILED,
+            )
+            a.dmarc == "pass" || (a.spf == "pass" && a.dkim == "pass") -> Check(
+                CheckId.AUTHENTICATION, Status.PASS, "Verified: your provider confirmed it really came from the sender's domain.",
+                SafetyNote.AUTH_VERIFIED,
+            )
+            else -> {
+                val (spf, dkim, dmarc) = listOf(a.spf ?: "none", a.dkim ?: "none", a.dmarc ?: "none")
+                Check(
+                    CheckId.AUTHENTICATION, Status.INFO, "Partly verified (SPF $spf, DKIM $dkim, DMARC $dmarc).",
+                    SafetyNote.AUTH_PARTIAL, listOf(spf, dkim, dmarc),
+                )
+            }
         }
     }
     private val FAILS = setOf("fail", "softfail", "none", null)
@@ -100,15 +144,21 @@ object Safety {
         emailInText.find(n)?.let { m ->
             val shown = m.groupValues[1].lowercase()
             if (Domains.registrable(shown) != Domains.registrable(fromDomain)) {
-                return Check(CheckId.IMPERSONATION, Status.FAIL, "The name shows an address at $shown, but it was sent from $fromDomain.")
+                return Check(
+                    CheckId.IMPERSONATION, Status.FAIL, "The name shows an address at $shown, but it was sent from $fromDomain.",
+                    SafetyNote.NAME_SHOWS_OTHER_ADDRESS, listOf(shown, fromDomain),
+                )
             }
         }
         // Case-sensitive on purpose: "PayPal" or "PAYPAL" is a brand; "sign-ups" is not UPS.
         val brand = Domains.BRANDS.keys.firstOrNull { b -> listOf(b, b.uppercase()).any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(n) } }
         if (brand != null && !Domains.belongsTo(fromDomain, brand)) {
-            return Check(CheckId.IMPERSONATION, Status.WARN, "The name says “$brand”, but it was sent from $fromDomain.")
+            return Check(
+                CheckId.IMPERSONATION, Status.WARN, "The name says “$brand”, but it was sent from $fromDomain.",
+                SafetyNote.NAME_SAYS_BRAND, listOf(brand, fromDomain),
+            )
         }
-        return Check(CheckId.IMPERSONATION, Status.PASS, "The sender's name matches their address.")
+        return Check(CheckId.IMPERSONATION, Status.PASS, "The sender's name matches their address.", SafetyNote.NAME_MATCHES)
     }
 
     // ---- Lookalike domains ----
@@ -116,13 +166,19 @@ object Safety {
     private fun lookalike(fromDomain: String): Check {
         if (fromDomain.split('.').any { it.startsWith("xn--") }) {
             val shown = runCatching { IDN.toUnicode(fromDomain) }.getOrDefault(fromDomain)
-            return Check(CheckId.LOOKALIKE, Status.WARN, "The sender's domain uses special characters ($shown) that can imitate other letters.")
+            return Check(
+                CheckId.LOOKALIKE, Status.WARN, "The sender's domain uses special characters ($shown) that can imitate other letters.",
+                SafetyNote.DOMAIN_SPECIAL_CHARACTERS, listOf(shown),
+            )
         }
         Domains.imitates(fromDomain)?.let { (real, strong) ->
             // Character tricks and brand-plus-word are deliberate; a one-letter difference may be a real company.
-            return Check(CheckId.LOOKALIKE, if (strong) Status.FAIL else Status.WARN, "$fromDomain looks like $real, but isn't.")
+            return Check(
+                CheckId.LOOKALIKE, if (strong) Status.FAIL else Status.WARN, "$fromDomain looks like $real, but isn't.",
+                SafetyNote.DOMAIN_IMITATES, listOf(fromDomain, real),
+            )
         }
-        return Check(CheckId.LOOKALIKE, Status.PASS, "The sender's domain doesn't imitate a well-known one.")
+        return Check(CheckId.LOOKALIKE, Status.PASS, "The sender's domain doesn't imitate a well-known one.", SafetyNote.DOMAIN_OK)
     }
 
     // ---- Links whose text says one place but go to another ----
@@ -139,12 +195,19 @@ object Safety {
             val claimed = domainInText.find(text)?.groupValues?.get(1)?.lowercase()
             val says = claimed?.let { "says $it but " }.orEmpty()
             when {
-                host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}""")) -> LinkIssue(text, host, "${says}goes to a bare IP address")
-                host.split('.').any { it.startsWith("xn--") } -> LinkIssue(text, runCatching { IDN.toUnicode(host) }.getOrDefault(host), "${says}uses look-alike characters")
+                host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}""")) ->
+                    LinkIssue(text, host, "${says}goes to a bare IP address", LinkProblem.BARE_IP, claimed)
+                host.split('.').any { it.startsWith("xn--") } -> LinkIssue(
+                    text, runCatching { IDN.toUnicode(host) }.getOrDefault(host), "${says}uses look-alike characters",
+                    LinkProblem.LOOKALIKE_CHARACTERS, claimed,
+                )
                 else -> {
                     val shown = domainInText.find(text)?.groupValues?.get(1)?.lowercase() ?: return@mapNotNull null
-                    if (Domains.registrable(shown) == Domains.registrable(host)) null
-                    else LinkIssue(text, host, "says $shown but goes to $host")
+                    if (Domains.registrable(shown) == Domains.registrable(host)) {
+                        null
+                    } else {
+                        LinkIssue(text, host, "says $shown but goes to $host", LinkProblem.MISMATCH, shown)
+                    }
                 }
             }
         }.distinctBy { it.actualHost to it.text }
@@ -180,11 +243,14 @@ object Safety {
     private fun links(html: String?): Check {
         val issues = linkIssues(html)
         return if (issues.isEmpty()) {
-            Check(CheckId.LINKS, Status.PASS, "Links go where they say.")
+            Check(CheckId.LINKS, Status.PASS, "Links go where they say.", SafetyNote.LINKS_OK)
         } else {
             // Newsletters often route links through click-trackers, so a mismatch alone is "be careful", not "danger".
             val n = issues.size
-            Check(CheckId.LINKS, Status.FAIL, "${if (n == 1) "1 link goes" else "$n links go"} somewhere other than shown: it ${issues.first().reason}.")
+            Check(
+                CheckId.LINKS, Status.FAIL, "${if (n == 1) "1 link goes" else "$n links go"} somewhere other than shown: it ${issues.first().reason}.",
+                SafetyNote.LINKS_MISMATCH, listOf(n.toString()),
+            )
         }
     }
 
@@ -195,12 +261,15 @@ object Safety {
     )
 
     private fun firstContact(input: SafetyInput): Check {
-        if (!input.firstContact) return Check(CheckId.FIRST_CONTACT, Status.PASS, "You've had mail from this sender before.")
+        if (!input.firstContact) return Check(CheckId.FIRST_CONTACT, Status.PASS, "You've had mail from this sender before.", SafetyNote.SENDER_KNOWN)
         val text = input.subject + " " + (input.plainText ?: input.html?.let { Jsoup.parse(it).text() }).orEmpty()
         return if (pressure.containsMatchIn(text)) {
-            Check(CheckId.FIRST_CONTACT, Status.WARN, "It's the first message from this sender and it asks about passwords, accounts or payments.")
+            Check(
+                CheckId.FIRST_CONTACT, Status.WARN, "It's the first message from this sender and it asks about passwords, accounts or payments.",
+                SafetyNote.FIRST_CONTACT_PRESSURE,
+            )
         } else {
-            Check(CheckId.FIRST_CONTACT, Status.INFO, "First message from this sender.")
+            Check(CheckId.FIRST_CONTACT, Status.INFO, "First message from this sender.", SafetyNote.FIRST_CONTACT)
         }
     }
 }

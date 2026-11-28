@@ -157,4 +157,35 @@
     <string name="link_copy">Copiar link</string>
     <string name="link_copied">Link copiado</string>
     <string name="link_cancel">Cancelar</string>
+    <string name="safety_auth_unknown">Seu provedor de e-mail não informou se o remetente é autêntico.</string>
+    <string name="safety_auth_dmarc_failed">O domínio do remetente diz que esta mensagem não veio dele (DMARC falhou).</string>
+    <string name="safety_auth_signatures_failed">Nenhuma das assinaturas do remetente é válida (SPF e DKIM falharam).</string>
+    <string name="safety_auth_verified">Verificado: seu provedor confirmou que veio do domínio do remetente.</string>
+    <string name="safety_auth_partial">Verificado em parte (SPF %1$s, DKIM %2$s, DMARC %3$s).</string>
+    <string name="safety_name_other_address">O nome mostra um endereço em %1$s, mas foi enviado de %2$s.</string>
+    <string name="safety_name_brand">O nome diz “%1$s”, mas foi enviado de %2$s.</string>
+    <string name="safety_name_matches">O nome do remetente corresponde ao endereço.</string>
+    <string name="safety_domain_special">O domínio do remetente usa caracteres especiais (%1$s) que podem imitar outras letras.</string>
+    <string name="safety_domain_imitates">%1$s parece %2$s, mas não é.</string>
+    <string name="safety_domain_ok">O domínio do remetente não imita nenhum conhecido.</string>
+    <string name="safety_links_ok">Os links levam aonde dizem.</string>
+    <string name="safety_sender_known">Você já recebeu e-mails deste remetente.</string>
+    <string name="safety_first_contact_pressure">É a primeira mensagem deste remetente e ela pergunta sobre senhas, contas ou pagamentos.</string>
+    <string name="safety_first_contact">Primeira mensagem deste remetente.</string>
+    <string name="safety_link_ip">leva a um endereço IP sem nome</string>
+    <string name="safety_link_says_ip">diz %1$s mas leva a um endereço IP sem nome</string>
+    <string name="safety_link_lookalike">usa caracteres que imitam outros</string>
+    <string name="safety_link_says_lookalike">diz %1$s mas usa caracteres que imitam outros</string>
+    <string name="safety_link_mismatch">diz %1$s mas leva a %2$s</string>
+    <string name="safety_headline_danger">Esta mensagem pode não ser de quem diz. %1$s</string>
+    <string name="safety_headline_caution">Cuidado com esta mensagem. %1$s</string>
+    <string name="report_status_ok">OK</string>
+    <string name="report_status_careful">Cuidado</string>
+    <string name="report_status_problem">Problema</string>
+    <string name="report_status_info">Informação</string>
+    <plurals name="safety_links_mismatch">
+        <item quantity="one">%1$d link leva a outro lugar do que mostra: %2$s.</item>
+        <item quantity="many">%1$d links levam a outros lugares do que mostram: o primeiro %2$s.</item>
+        <item quantity="other">%1$d links levam a outros lugares do que mostram: o primeiro %2$s.</item>
+    </plurals>
 </resources>

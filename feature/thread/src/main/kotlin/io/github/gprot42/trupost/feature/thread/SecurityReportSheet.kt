@@ -81,8 +81,9 @@ fun SecurityReportSheet(security: MessageSecurity, onDismiss: () -> Unit, trust:
                         CheckId.FIRST_CONTACT -> R.string.report_first
                     },
                 )
-                val extra = if (c.id == CheckId.LINKS) security.safety.linkIssues.joinToString("") { "\n• “${it.text.take(60)}” ${it.reason}" } else ""
-                ReportRow(title, c.detail + extra, c.status)
+                val issues = security.safety.linkIssues
+                val extra = if (c.id == CheckId.LINKS) issues.map { "\n• “${it.text.take(60)}” ${it.text()}" }.joinToString("") else ""
+                ReportRow(title, c.text(issues.firstOrNull()) + extra, c.status)
             }
             if (trust != null) TrustChoices(security, trust)
             Text(stringResource(R.string.report_local), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -94,10 +95,18 @@ fun SecurityReportSheet(security: MessageSecurity, onDismiss: () -> Unit, trust:
 private fun ReportRow(title: String, detail: String, status: Status) {
     val colors = MailTheme.colors
     val (tint, icon, label) = when (status) {
-        Status.PASS -> Triple(colors.protection, MailIcons.ShieldCheck, "OK")
-        Status.WARN -> Triple(colors.packages, MailIcons.Alert, "Be careful")
-        Status.FAIL -> Triple(Tint(MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer), MailIcons.Alert, "Problem")
-        Status.INFO -> Triple(Tint(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant), MailIcons.Shield, "Info")
+        Status.PASS -> Triple(colors.protection, MailIcons.ShieldCheck, stringResource(R.string.report_status_ok))
+        Status.WARN -> Triple(colors.packages, MailIcons.Alert, stringResource(R.string.report_status_careful))
+        Status.FAIL -> Triple(
+            Tint(MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer),
+            MailIcons.Alert,
+            stringResource(R.string.report_status_problem),
+        )
+        Status.INFO -> Triple(
+            Tint(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant),
+            MailIcons.Shield,
+            stringResource(R.string.report_status_info),
+        )
     }
     Row(Modifier.semantics(mergeDescendants = true) { stateDescription = label }, verticalAlignment = Alignment.Top) {
         Box(Modifier.size(36.dp).background(tint.container, CircleShape), contentAlignment = Alignment.Center) {

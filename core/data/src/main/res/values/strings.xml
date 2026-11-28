@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_snoozed">Snoozed mail</string>
+    <string name="notif_snooze_back">Snoozed conversation is back</string>
+    <string name="notif_new_message">New message</string>
+    <string name="notif_archive">Archive</string>
+    <string name="notif_mark_read">Mark read</string>
+    <string name="notif_group_mail">Mail</string>
+    <string name="notif_channel_instant">Instant notifications</string>
+    <string name="notif_instant_title">Watching for new mail</string>
+    <string name="notif_instant_text">Instant notifications are on. Turn them off in Settings → Sync and storage.</string>
+    <string name="today_arriving">Arriving %1$s</string>
+    <string name="today_on_the_way">Package on the way</string>
+    <string name="today_flight">Flight</string>
+    <string name="today_due">%1$s due</string>
+    <string name="today_due_on">due %1$s</string>
+    <string name="today_booking">Booking %1$s</string>
+    <string name="today_check_in">Check-in %1$s</string>
+    <string name="today_hotel">Hotel booking</string>
+    <string name="today_why_schema_delivery">The sender included structured delivery details.</string>
+    <string name="today_why_schema_delivery_carrier">The sender included structured delivery details from %1$s.</string>
+    <string name="today_why_schema_order">The sender included a structured order receipt.</string>
+    <string name="today_why_schema_flight">The airline included structured flight details.</string>
+    <string name="today_why_schema_hotel">The sender included a structured hotel booking.</string>
+    <string name="today_why_schema_bill">The sender included a structured bill.</string>
+    <string name="today_why_tracking">Found a %1$s tracking number (%2$s) in a shipping email.</string>
+    <string name="today_why_booking">Found a booking reference (%1$s) in a flight email.</string>
+    <string name="today_why_bill">Mentions a bill and an amount (%1$s).</string>
+    <string name="today_why_receipt">Looks like a receipt for %1$s.</string>
+    <plurals name="notif_new_conversations">
+        <item quantity="one">%d new conversation</item>
+        <item quantity="other">%d new conversations</item>
+    </plurals>
+</resources>

@@ -357,6 +357,13 @@ data class AssistantItemEntity(
     /** When the email arrived; used for "recent" when there is no event date. */
     val createdAtMillis: Long,
     val dismissed: Boolean = false,
+    /** The finding's title, reason and detail in a form that can be put into any language; see core:assistant. */
+    val label: String? = null,
+    val labelArg: String? = null,
+    val why: String? = null,
+    /** Joined with the unit separator (U+001F). */
+    val whyArgs: String? = null,
+    val plainDetail: String? = null,
 )
 
 /** Marks a message as analysed, so each body is processed once. */

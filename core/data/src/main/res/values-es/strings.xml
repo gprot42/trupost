@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_snoozed">Correo pospuesto</string>
+    <string name="notif_snooze_back">Ha vuelto una conversación pospuesta</string>
+    <string name="notif_new_message">Mensaje nuevo</string>
+    <string name="notif_archive">Archivar</string>
+    <string name="notif_mark_read">Marcar como leído</string>
+    <string name="notif_group_mail">Correo</string>
+    <string name="notif_channel_instant">Notificaciones instantáneas</string>
+    <string name="notif_instant_title">Pendiente del correo nuevo</string>
+    <string name="notif_instant_text">Las notificaciones instantáneas están activadas. Desactívalas en Ajustes → Sincronización y almacenamiento.</string>
+    <string name="today_arriving">Llega %1$s</string>
+    <string name="today_on_the_way">Paquete en camino</string>
+    <string name="today_flight">Vuelo</string>
+    <string name="today_due">%1$s a pagar</string>
+    <string name="today_due_on">vence %1$s</string>
+    <string name="today_booking">Reserva %1$s</string>
+    <string name="today_check_in">Entrada %1$s</string>
+    <string name="today_hotel">Reserva de hotel</string>
+    <string name="today_why_schema_delivery">El remitente incluyó datos de entrega estructurados.</string>
+    <string name="today_why_schema_delivery_carrier">El remitente incluyó datos de entrega estructurados de %1$s.</string>
+    <string name="today_why_schema_order">El remitente incluyó un recibo de pedido estructurado.</string>
+    <string name="today_why_schema_flight">La aerolínea incluyó datos de vuelo estructurados.</string>
+    <string name="today_why_schema_hotel">El remitente incluyó una reserva de hotel estructurada.</string>
+    <string name="today_why_schema_bill">El remitente incluyó una factura estructurada.</string>
+    <string name="today_why_tracking">Se encontró un número de seguimiento de %1$s (%2$s) en un correo de envío.</string>
+    <string name="today_why_booking">Se encontró una referencia de reserva (%1$s) en un correo de vuelo.</string>
+    <string name="today_why_bill">Menciona una factura y un importe (%1$s).</string>
+    <string name="today_why_receipt">Parece un recibo de %1$s.</string>
+    <plurals name="notif_new_conversations">
+        <item quantity="one">%d conversación nueva</item>
+        <item quantity="many">%d conversaciones nuevas</item>
+        <item quantity="other">%d conversaciones nuevas</item>
+    </plurals>
+</resources>

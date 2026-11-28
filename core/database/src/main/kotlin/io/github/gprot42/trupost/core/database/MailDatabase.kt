@@ -1,6 +1,8 @@
 package io.github.gprot42.trupost.core.database
 
 import androidx.room.AutoMigration
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
 import io.github.gprot42.trupost.core.database.dao.FolderDao
 import io.github.gprot42.trupost.core.database.entity.FolderEntity
@@ -57,14 +59,26 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         SortRuleEntity::class,
         SortRuleDoneEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
     autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14, spec = MailDatabase.RecheckTodayCards::class),
     ],
 )
 abstract class MailDatabase : RoomDatabase() {
+    /**
+     * Today cards found before version 14 have only English text; forgetting them makes the next sync look at the
+     * mail again and store them in a form that can be shown in any language.
+     */
+    class RecheckTodayCards : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DELETE FROM assistant_items")
+            db.execSQL("DELETE FROM assistant_processed")
+        }
+    }
+
     abstract fun accountDao(): AccountDao
     abstract fun accountRemovalDao(): AccountRemovalDao
     abstract fun folderDao(): FolderDao

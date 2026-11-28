@@ -154,4 +154,34 @@
     <string name="link_copy">Link kopieren</string>
     <string name="link_copied">Link kopiert</string>
     <string name="link_cancel">Abbrechen</string>
+    <string name="safety_auth_unknown">Dein E-Mail-Anbieter hat nicht gemeldet, ob der Absender echt ist.</string>
+    <string name="safety_auth_dmarc_failed">Die Domain des Absenders sagt, dass diese Nachricht nicht von ihr stammt (DMARC fehlgeschlagen).</string>
+    <string name="safety_auth_signatures_failed">Keine der Signaturen des Absenders ist gültig (SPF und DKIM fehlgeschlagen).</string>
+    <string name="safety_auth_verified">Bestätigt: Dein Anbieter hat geprüft, dass sie wirklich von der Domain des Absenders kommt.</string>
+    <string name="safety_auth_partial">Teilweise bestätigt (SPF %1$s, DKIM %2$s, DMARC %3$s).</string>
+    <string name="safety_name_other_address">Der Name zeigt eine Adresse bei %1$s, gesendet wurde aber von %2$s.</string>
+    <string name="safety_name_brand">Der Name lautet „%1$s“, gesendet wurde aber von %2$s.</string>
+    <string name="safety_name_matches">Der Name des Absenders passt zu seiner Adresse.</string>
+    <string name="safety_domain_special">Die Domain des Absenders enthält Sonderzeichen (%1$s), die andere Buchstaben nachahmen können.</string>
+    <string name="safety_domain_imitates">%1$s sieht aus wie %2$s, ist es aber nicht.</string>
+    <string name="safety_domain_ok">Die Domain des Absenders ahmt keine bekannte nach.</string>
+    <string name="safety_links_ok">Die Links führen dorthin, wo sie angeben.</string>
+    <string name="safety_sender_known">Du hast schon E-Mails von diesem Absender bekommen.</string>
+    <string name="safety_first_contact_pressure">Es ist die erste Nachricht dieses Absenders, und sie fragt nach Passwörtern, Konten oder Zahlungen.</string>
+    <string name="safety_first_contact">Erste Nachricht dieses Absenders.</string>
+    <string name="safety_link_ip">führt zu einer bloßen IP-Adresse</string>
+    <string name="safety_link_says_ip">nennt %1$s, führt aber zu einer bloßen IP-Adresse</string>
+    <string name="safety_link_lookalike">verwendet Zeichen, die andere nachahmen</string>
+    <string name="safety_link_says_lookalike">nennt %1$s, verwendet aber Zeichen, die andere nachahmen</string>
+    <string name="safety_link_mismatch">nennt %1$s, führt aber zu %2$s</string>
+    <string name="safety_headline_danger">Diese Nachricht stammt vielleicht nicht von dem, der sie zu sein vorgibt. %1$s</string>
+    <string name="safety_headline_caution">Vorsicht mit dieser Nachricht. %1$s</string>
+    <string name="report_status_ok">In Ordnung</string>
+    <string name="report_status_careful">Vorsicht</string>
+    <string name="report_status_problem">Problem</string>
+    <string name="report_status_info">Info</string>
+    <plurals name="safety_links_mismatch">
+        <item quantity="one">%1$d Link führt woandershin als angezeigt: er %2$s.</item>
+        <item quantity="other">%1$d Links führen woandershin als angezeigt: der erste %2$s.</item>
+    </plurals>
 </resources>

@@ -154,6 +154,9 @@ internal object SchemaOrg {
             url = n.str("trackingUrl") ?: tracking?.let { Tracking.urlFor(carrier, it) },
             source = Source.SCHEMA_ORG,
             reason = "The sender included structured delivery details${carrier?.let { " from $it" }.orEmpty()}.",
+            label = if (arrives != null) Label.ARRIVING else Label.ON_THE_WAY,
+            why = if (carrier != null) Why.SCHEMA_DELIVERY_CARRIER else Why.SCHEMA_DELIVERY,
+            whyArgs = listOfNotNull(carrier),
         )
     }
 
@@ -163,7 +166,7 @@ internal object SchemaOrg {
         val merchant = n.str("merchant") ?: input.fromName ?: input.fromAddress
         return Finding(
             Kind.RECEIPT, "$currency $price".trim(), merchant, input.receivedAt, n.str("orderNumber"), "$currency $price".trim(), null,
-            Source.SCHEMA_ORG, "The sender included a structured order receipt.",
+            Source.SCHEMA_ORG, "The sender included a structured order receipt.", why = Why.SCHEMA_ORDER,
         )
     }
 
@@ -182,6 +185,9 @@ internal object SchemaOrg {
             amount = null, url = null,
             source = Source.SCHEMA_ORG,
             reason = "The airline included structured flight details.",
+            label = if (from == null && to == null) Label.FLIGHT else Label.AS_IS,
+            why = Why.SCHEMA_FLIGHT,
+            plainDetail = number.orEmpty(),
         )
     }
 
@@ -191,6 +197,7 @@ internal object SchemaOrg {
         return Finding(
             Kind.HOTEL, place, checkin?.let { "Check-in ${Dates.short(it, zone)}" } ?: "Hotel booking", checkin,
             n.str("reservationNumber"), null, null, Source.SCHEMA_ORG, "The sender included a structured hotel booking.",
+            why = Why.SCHEMA_HOTEL, plainDetail = "",
         )
     }
 
@@ -203,6 +210,7 @@ internal object SchemaOrg {
         return Finding(
             Kind.BILL, "$amount due", listOfNotNull(provider, dueAt?.let { "due ${Dates.short(it, zone).substringBefore(',')}" }).joinToString(" · "),
             dueAt, n.str("accountId"), amount, null, Source.SCHEMA_ORG, "The sender included a structured bill.",
+            label = Label.DUE, labelArg = amount, why = Why.SCHEMA_BILL, plainDetail = provider,
         )
     }
 }
@@ -254,6 +262,10 @@ internal object Tracking {
                 url = urlFor(carrier, number),
                 source = Source.PATTERN,
                 reason = "Found a $carrier tracking number (${number.take(6)}…) in a shipping email.",
+                label = if (etaText != null) Label.ARRIVING_QUOTED else Label.ON_THE_WAY,
+                labelArg = etaText,
+                why = Why.TRACKING_NUMBER,
+                whyArgs = listOf(carrier, number.take(6) + "…"),
             )
         }
     }
@@ -286,6 +298,9 @@ internal object Flights {
                 amount = null, url = null,
                 source = Source.PATTERN,
                 reason = "Found a booking reference ($booking) in a flight email.",
+                why = Why.BOOKING_REFERENCE,
+                whyArgs = listOf(booking),
+                plainDetail = flight.orEmpty(),
             ),
         )
     }
@@ -313,10 +328,16 @@ internal object Money {
                 Finding(
                     Kind.BILL, "$amount due", listOfNotNull(who, due?.let { "due ${Dates.short(it, zone).substringBefore(',')}" }).joinToString(" · "),
                     due, null, amount, null, Source.PATTERN, "Mentions a bill and an amount ($amount).",
+                    label = Label.DUE, labelArg = amount, why = Why.BILL_AMOUNT, whyArgs = listOf(amount), plainDetail = who,
                 ),
             )
         } else {
-            listOf(Finding(Kind.RECEIPT, amount, who, input.receivedAt, null, amount, null, Source.PATTERN, "Looks like a receipt for $amount."))
+            listOf(
+                Finding(
+                    Kind.RECEIPT, amount, who, input.receivedAt, null, amount, null, Source.PATTERN, "Looks like a receipt for $amount.",
+                    why = Why.RECEIPT_AMOUNT, whyArgs = listOf(amount),
+                ),
+            )
         }
     }
 }

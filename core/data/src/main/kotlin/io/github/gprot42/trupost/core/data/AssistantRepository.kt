@@ -3,6 +3,10 @@ package io.github.gprot42.trupost.core.data
 import io.github.gprot42.trupost.core.assistant.Assistant
 import io.github.gprot42.trupost.core.assistant.AssistantInput
 import io.github.gprot42.trupost.core.assistant.Kind
+import io.github.gprot42.trupost.core.assistant.Label
+import io.github.gprot42.trupost.core.assistant.Why
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gprot42.trupost.core.database.dao.AssistantDao
 import io.github.gprot42.trupost.core.database.entity.AssistantItemEntity
 import io.github.gprot42.trupost.core.database.entity.AssistantProcessedEntity
@@ -34,6 +38,13 @@ data class AssistantCard(
     val fromStructuredData: Boolean,
     val threadId: ThreadId,
     val fromAddress: String,
+    val amount: String? = null,
+    val label: Label = Label.AS_IS,
+    val labelArg: String? = null,
+    val why: Why = Why.UNKNOWN,
+    val whyArgs: List<String> = emptyList(),
+    /** Null for cards stored before translation was possible; [detail] is then shown as it is. */
+    val plainDetail: String? = null,
 )
 
 /**
@@ -45,9 +56,11 @@ class AssistantRepository(
     private val dao: AssistantDao,
     /** The "Today cards" setting. While off, nothing is picked out of mail and nothing is shown. */
     private val enabled: Flow<Boolean> = flowOf(true),
+    /** Puts a card's words into the phone's language; the identity in tests. */
+    private val localize: (AssistantCard) -> AssistantCard = { it },
 ) {
-    @Inject constructor(dao: AssistantDao, settings: SettingsRepository) :
-        this(dao, settings.settings.map { it.todayCards }.distinctUntilChanged())
+    @Inject constructor(dao: AssistantDao, settings: SettingsRepository, @ApplicationContext context: Context) :
+        this(dao, settings.settings.map { it.todayCards }.distinctUntilChanged(), { AssistantText.localize(context, it) })
 
     /** Whatever [source] would show while the feature is on; nothing while it is off. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,6 +97,8 @@ class AssistantRepository(
                             fromAddress = m.fromAddress.lowercase(), kind = f.kind.name, title = f.title, detail = f.detail,
                             eventAtMillis = f.eventAt?.toEpochMilli(), reference = f.reference, amount = f.amount, url = f.url,
                             source = f.source.name, reason = f.reason, createdAtMillis = m.receivedAtMillis,
+                            label = f.label.name, labelArg = f.labelArg, why = f.why.name,
+                            whyArgs = f.whyArgs.joinToString(ARG_SEPARATOR), plainDetail = f.plainDetail,
                         )
                     }
             }
@@ -113,7 +128,9 @@ class AssistantRepository(
         dao.dismissAllFrom(card.fromAddress, card.kind.name)
     }
 
-    private fun AssistantItemEntity.toCard() = AssistantCard(
+    private fun AssistantItemEntity.toCard() = localize(card())
+
+    private fun AssistantItemEntity.card() = AssistantCard(
         id = id,
         kind = runCatching { Kind.valueOf(kind) }.getOrDefault(Kind.RECEIPT),
         title = title,
@@ -125,10 +142,17 @@ class AssistantRepository(
         fromStructuredData = source == "SCHEMA_ORG",
         threadId = ThreadId(threadId),
         fromAddress = fromAddress,
+        amount = amount,
+        label = Label.entries.firstOrNull { it.name == label } ?: Label.AS_IS,
+        labelArg = labelArg,
+        why = Why.entries.firstOrNull { it.name == why } ?: Why.UNKNOWN,
+        whyArgs = whyArgs?.split(ARG_SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty(),
+        plainDetail = plainDetail,
     )
 
     companion object {
         private const val BATCH = 100
+        private const val ARG_SEPARATOR = "\u001F"
         /** Two weeks ahead: next week's flight matters, next year's doesn't (yet). */
         const val TODAY_HORIZON_MS = 14L * 24 * 60 * 60 * 1000
     }

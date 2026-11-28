@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_snoozed">E-mails adiados</string>
+    <string name="notif_snooze_back">Uma conversa adiada voltou</string>
+    <string name="notif_new_message">Nova mensagem</string>
+    <string name="notif_archive">Arquivar</string>
+    <string name="notif_mark_read">Marcar como lida</string>
+    <string name="notif_group_mail">E-mail</string>
+    <string name="notif_channel_instant">Notificações instantâneas</string>
+    <string name="notif_instant_title">De olho em novos e-mails</string>
+    <string name="notif_instant_text">As notificações instantâneas estão ativadas. Desative em Configurações → Sincronização e armazenamento.</string>
+    <string name="today_arriving">Chega %1$s</string>
+    <string name="today_on_the_way">Pacote a caminho</string>
+    <string name="today_flight">Voo</string>
+    <string name="today_due">%1$s a pagar</string>
+    <string name="today_due_on">vence %1$s</string>
+    <string name="today_booking">Reserva %1$s</string>
+    <string name="today_check_in">Check-in %1$s</string>
+    <string name="today_hotel">Reserva de hotel</string>
+    <string name="today_why_schema_delivery">O remetente incluiu dados de entrega estruturados.</string>
+    <string name="today_why_schema_delivery_carrier">O remetente incluiu dados de entrega estruturados da %1$s.</string>
+    <string name="today_why_schema_order">O remetente incluiu um recibo de pedido estruturado.</string>
+    <string name="today_why_schema_flight">A companhia aérea incluiu dados de voo estruturados.</string>
+    <string name="today_why_schema_hotel">O remetente incluiu uma reserva de hotel estruturada.</string>
+    <string name="today_why_schema_bill">O remetente incluiu uma conta estruturada.</string>
+    <string name="today_why_tracking">Encontramos um código de rastreio da %1$s (%2$s) num e-mail de envio.</string>
+    <string name="today_why_booking">Encontramos um código de reserva (%1$s) num e-mail de voo.</string>
+    <string name="today_why_bill">Menciona uma conta e um valor (%1$s).</string>
+    <string name="today_why_receipt">Parece um recibo de %1$s.</string>
+    <plurals name="notif_new_conversations">
+        <item quantity="one">%d nova conversa</item>
+        <item quantity="many">%d novas conversas</item>
+        <item quantity="other">%d novas conversas</item>
+    </plurals>
+</resources>

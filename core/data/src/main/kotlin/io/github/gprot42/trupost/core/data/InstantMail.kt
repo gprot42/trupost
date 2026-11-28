@@ -85,16 +85,17 @@ class InstantMailService : Service() {
 
     private fun showNotification() {
         val manager = getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL) == null) {
+        val channelName = getString(R.string.notif_channel_instant)
+        if (manager.getNotificationChannel(CHANNEL)?.name != channelName) {
             // Minimum importance: no sound, no status-bar icon, folded away at the bottom of the shade.
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Instant notifications", NotificationManager.IMPORTANCE_MIN))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, channelName, NotificationManager.IMPORTANCE_MIN))
         }
         val open = packageManager.getLaunchIntentForPackage(packageName)
             ?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_email)
-            .setContentTitle("Watching for new mail")
-            .setContentText("Instant notifications are on. Turn them off in Settings → Sync.")
+            .setContentTitle(getString(R.string.notif_instant_title))
+            .setContentText(getString(R.string.notif_instant_text))
             .setOngoing(true)
             .setContentIntent(open)
             .build()
