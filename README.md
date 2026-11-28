@@ -4,6 +4,12 @@ A privacy-first Android email client. It keeps your mail on your phone: the app 
 
 See [PLAN.md](PLAN.md) for the roadmap and architecture.
 
+| Inbox | Conversation | Tokyo Midnight theme | Settings |
+|---|---|---|---|
+| ![Inbox](docs/screenshots/inbox.png) | ![Conversation](docs/screenshots/thread.png) | ![Conversation in the Tokyo Midnight theme](docs/screenshots/thread-tokyo.png) | ![Settings](docs/screenshots/settings.png) |
+
+The screenshots show the made-up mailbox of the local test server ([docs/dev-mail-server.md](docs/dev-mail-server.md)), not anyone's real mail.
+
 ## Inspired by Edison, not a clone
 
 Edison Mail showed that a free email app can sort your mail for you, with packages, travel and receipts surfaced automatically and one-tap unsubscribe. We liked that idea and asked what it would look like **without anyone else reading your mail**.
