@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.core.data"
+    namespace = "io.github.gprot42.trupost.core.data"
 }
 
 dependencies {

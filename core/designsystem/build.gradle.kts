@@ -5,5 +5,5 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.core.designsystem"
+    namespace = "io.github.gprot42.trupost.core.designsystem"
 }

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.baselineprofile"
+    namespace = "io.github.gprot42.trupost.baselineprofile"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.providers.imap"
+    namespace = "io.github.gprot42.trupost.providers.imap"
 }
 
 dependencies {
@@ -32,7 +32,7 @@ tasks.register<JavaExec>("runDevMailServer") {
     description = "Runs a local GreenMail IMAP/SMTP server with sample mail for emulator testing."
     val unitTest = tasks.named<Test>("testDebugUnitTest")
     dependsOn(unitTest.map { it.taskDependencies })
-    mainClass.set("com.example.mail.providers.imap.DevMailServer")
+    mainClass.set("io.github.gprot42.trupost.providers.imap.DevMailServer")
     classpath = files(unitTest.map { it.classpath })
     notCompatibleWithConfigurationCache("manual dev helper")
 }

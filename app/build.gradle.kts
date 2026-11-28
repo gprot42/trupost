@@ -31,7 +31,7 @@ aboutLibraries {
 }
 
 android {
-    namespace = "com.example.mail"
+    namespace = "io.github.gprot42.trupost"
 
     buildFeatures {
         buildConfig = true
@@ -39,7 +39,7 @@ android {
 
     defaultConfig {
         // Placeholder: replace before the first Play Store upload (it can never change afterwards).
-        applicationId = "com.example.mail"
+        applicationId = "io.github.gprot42.trupost"
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"${localProps.getProperty("microsoft.clientId", "")}\"")
@@ -51,7 +51,7 @@ android {
             if (googleClientId.endsWith(".apps.googleusercontent.com")) {
                 "com.googleusercontent.apps." + googleClientId.removeSuffix(".apps.googleusercontent.com")
             } else {
-                "com.example.mail.google.unset"
+                "io.github.gprot42.trupost.google.unset"
             }
         // Public URL of the hosted privacy policy (gradle.properties). Settings → About links to it when set.
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${providers.gradleProperty("mail.privacyPolicyUrl").getOrElse("")}\"")
@@ -71,11 +71,11 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            // AppAuth redirect scheme = the installed package name, e.g. com.example.mail.debug://oauth2redirect
-            manifestPlaceholders["appAuthRedirectScheme"] = "com.example.mail.debug"
+            // AppAuth redirect scheme = the installed package name, e.g. io.github.gprot42.trupost.debug://oauth2redirect
+            manifestPlaceholders["appAuthRedirectScheme"] = "io.github.gprot42.trupost.debug"
         }
         release {
-            manifestPlaceholders["appAuthRedirectScheme"] = "com.example.mail"
+            manifestPlaceholders["appAuthRedirectScheme"] = "io.github.gprot42.trupost"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

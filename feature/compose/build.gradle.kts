@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.feature.compose"
+    namespace = "io.github.gprot42.trupost.feature.compose"
 }
 
 dependencies {

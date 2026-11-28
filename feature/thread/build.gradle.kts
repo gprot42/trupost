@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.feature.thread"
+    namespace = "io.github.gprot42.trupost.feature.thread"
 }
 
 dependencies {

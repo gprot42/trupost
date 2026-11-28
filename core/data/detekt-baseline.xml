@@ -2,7 +2,7 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>Filename:Unsubscribe.kt$com.example.mail.core.data.Unsubscribe.kt</ID>
+    <ID>Filename:Unsubscribe.kt$io.github.gprot42.trupost.core.data.Unsubscribe.kt</ID>
     <ID>LongParameterList:Notifier.kt$NotifyFilter$( candidates: List&lt;MessageEntity&gt;, mode: NotifyMode, screenerEnabled: Boolean, allowed: Set&lt;String&gt;, vips: Set&lt;String&gt;, blocked: Set&lt;String&gt;, muted: Set&lt;String&gt;, ownAddresses: Set&lt;String&gt;, )</ID>
     <ID>LoopWithTooManyJumpStatements:AssistantRepository.kt$AssistantRepository$while</ID>
     <ID>LoopWithTooManyJumpStatements:MailRepository.kt$MailRepository$for</ID>

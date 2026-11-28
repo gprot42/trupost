@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.providers.gmail"
+    namespace = "io.github.gprot42.trupost.providers.gmail"
 }
 
 dependencies {

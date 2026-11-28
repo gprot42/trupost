@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.core.database"
+    namespace = "io.github.gprot42.trupost.core.database"
     // Migration tests read the exported schemas.
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 }

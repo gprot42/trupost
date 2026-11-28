@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.feature.search"
+    namespace = "io.github.gprot42.trupost.feature.search"
 }
 
 dependencies {

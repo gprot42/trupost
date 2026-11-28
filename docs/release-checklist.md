@@ -7,8 +7,9 @@ Requirements change; check each linked page for the current rules before you sta
 ## 1. Decide the things that can't change later
 - [x] **App name**: Trupost (`app_name` in `app/src/main/res/values*/strings.xml`). Still to do: a trademark
       search in the registers of the countries you will publish in, and the domain.
-- [ ] **Package ID**: replace `com.example.mail` (`app/build.gradle.kts`, `applicationId`). It can never
-      change after the first upload. Update `PACKAGE` in `baselineprofile/.../Journeys.kt` to match.
+- [ ] **Package ID**: now `io.github.gprot42.trupost`, which needs no domain. It can never change after the
+      first upload, so if you want the app's own domain in it, change it first with
+      `scripts/rename-package.sh` ([package-name.md](package-name.md)).
 - [ ] **Domain and support address**: you'll need a website you own for the privacy policy, OAuth
       verification and Microsoft publisher verification.
 

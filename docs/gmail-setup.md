@@ -25,7 +25,7 @@ March 2026. The script uses no Firebase and nothing that needs a billing account
 
 ## 3. Create an Android OAuth client
 1. Open **APIs & Services → Credentials → Create credentials → OAuth client ID → Android**.
-2. Give it a name you will recognise, such as `Android-Email` (only a label), and enter the package name `com.example.mail.debug`. Debug builds add `.debug` to the package name. Release builds use `com.example.mail`, which needs its own client.
+2. Give it a name you will recognise, such as `Android-Email` (only a label), and enter the package name `io.github.gprot42.trupost.debug`. Debug builds add `.debug` to the package name. Release builds use `io.github.gprot42.trupost`, which needs its own client. If the package name changes, this client has to change with it: see [package-name.md](package-name.md).
 3. Enter your SHA-1 certificate fingerprint. For the debug key on this machine:
 
    ```bash

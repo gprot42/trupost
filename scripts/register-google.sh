@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-PACKAGE="com.example.mail.debug"
+PACKAGE="io.github.gprot42.trupost.debug"
 APP_NAME="Trupost dev"
 SHA1=""
 DRY_RUN=0

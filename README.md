@@ -194,6 +194,9 @@ and scrolling with and without it.
 Releasing: [docs/release-checklist.md](docs/release-checklist.md) (signing, Google and Microsoft verification,
 Play Console), [docs/privacy-policy.md](docs/privacy-policy.md) and [docs/store-listing.md](docs/store-listing.md).
 
+The package name is `io.github.gprot42.trupost`; [docs/package-name.md](docs/package-name.md) explains how to change it
+and what to update at Google and Microsoft afterwards. Logo and icon files: [docs/brand](docs/brand/README.md).
+
 ## Licence
 
 [MIT](LICENSE). You may use, copy, modify and distribute this app, including commercially, as long as the copyright

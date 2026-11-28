@@ -12,7 +12,7 @@
 
     <application>
         <service
-            android:name="com.example.mail.core.data.InstantMailService"
+            android:name="io.github.gprot42.trupost.core.data.InstantMailService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -20,7 +20,7 @@
                 android:value="Keeps connections to the user's own mail servers open (IMAP IDLE) and checks for new mail, so new-mail notifications arrive promptly without any push server. Started only when the user turns on Instant notifications." />
         </service>
         <receiver
-            android:name="com.example.mail.core.data.InstantMailStarter"
+            android:name="io.github.gprot42.trupost.core.data.InstantMailStarter"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -28,7 +28,7 @@
             </intent-filter>
         </receiver>
         <receiver
-            android:name="com.example.mail.core.data.NotificationActionReceiver"
+            android:name="io.github.gprot42.trupost.core.data.NotificationActionReceiver"
             android:exported="false" />
     </application>
 </manifest>

@@ -1,0 +1,72 @@
+package io.github.gprot42.trupost.core.database
+
+import androidx.room.AutoMigration
+import androidx.room.Database
+import io.github.gprot42.trupost.core.database.dao.FolderDao
+import io.github.gprot42.trupost.core.database.entity.FolderEntity
+import androidx.room.RoomDatabase
+import io.github.gprot42.trupost.core.database.dao.AccountDao
+import io.github.gprot42.trupost.core.database.dao.AccountRemovalDao
+import io.github.gprot42.trupost.core.database.dao.DraftDao
+import io.github.gprot42.trupost.core.database.dao.AssistantDao
+import io.github.gprot42.trupost.core.database.dao.FolderStateDao
+import io.github.gprot42.trupost.core.database.dao.RulesDao
+import io.github.gprot42.trupost.core.database.dao.PendingOpDao
+import io.github.gprot42.trupost.core.database.dao.MessageDao
+import io.github.gprot42.trupost.core.database.entity.AccountEntity
+import io.github.gprot42.trupost.core.database.entity.AttachmentEntity
+import io.github.gprot42.trupost.core.database.entity.DraftAttachmentEntity
+import io.github.gprot42.trupost.core.database.entity.DraftEntity
+import io.github.gprot42.trupost.core.database.entity.FolderStateEntity
+import io.github.gprot42.trupost.core.database.entity.AssistantItemEntity
+import io.github.gprot42.trupost.core.database.entity.AssistantProcessedEntity
+import io.github.gprot42.trupost.core.database.entity.AssistantSuppressionEntity
+import io.github.gprot42.trupost.core.database.entity.MessageFts
+import io.github.gprot42.trupost.core.database.entity.MutedThreadEntity
+import io.github.gprot42.trupost.core.database.entity.SenderEntity
+import io.github.gprot42.trupost.core.database.entity.SnoozeEntity
+import io.github.gprot42.trupost.core.database.entity.PendingOpEntity
+import io.github.gprot42.trupost.core.database.entity.PendingOpMessageEntity
+import io.github.gprot42.trupost.core.database.entity.MessageBodyEntity
+import io.github.gprot42.trupost.core.database.entity.MessageEntity
+import io.github.gprot42.trupost.core.database.entity.MessageLabelEntity
+
+@Database(
+    entities = [
+        AccountEntity::class,
+        MessageEntity::class,
+        MessageLabelEntity::class,
+        MessageBodyEntity::class,
+        AttachmentEntity::class,
+        PendingOpEntity::class,
+        PendingOpMessageEntity::class,
+        DraftEntity::class,
+        DraftAttachmentEntity::class,
+        FolderStateEntity::class,
+        MessageFts::class,
+        SnoozeEntity::class,
+        SenderEntity::class,
+        MutedThreadEntity::class,
+        AssistantItemEntity::class,
+        AssistantProcessedEntity::class,
+        AssistantSuppressionEntity::class,
+        FolderEntity::class,
+    ],
+    version = 12,
+    exportSchema = true,
+    // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
+    autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
+    ],
+)
+abstract class MailDatabase : RoomDatabase() {
+    abstract fun accountDao(): AccountDao
+    abstract fun accountRemovalDao(): AccountRemovalDao
+    abstract fun folderDao(): FolderDao
+    abstract fun messageDao(): MessageDao
+    abstract fun pendingOpDao(): PendingOpDao
+    abstract fun draftDao(): DraftDao
+    abstract fun folderStateDao(): FolderStateDao
+    abstract fun rulesDao(): RulesDao
+    abstract fun assistantDao(): AssistantDao
+}

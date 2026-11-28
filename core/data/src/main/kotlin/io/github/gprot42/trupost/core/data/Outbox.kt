@@ -1,0 +1,427 @@
+package io.github.gprot42.trupost.core.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.database.dao.AccountDao
+import io.github.gprot42.trupost.core.database.dao.DraftDao
+import io.github.gprot42.trupost.core.database.dao.MessageDao
+import io.github.gprot42.trupost.core.database.entity.DraftAttachmentEntity
+import io.github.gprot42.trupost.core.database.entity.DraftEntity
+import io.github.gprot42.trupost.core.database.entity.DraftWithAttachments
+import io.github.gprot42.trupost.core.model.Account
+import io.github.gprot42.trupost.core.database.entity.toModel
+import io.github.gprot42.trupost.core.html.ComposeHtml
+import io.github.gprot42.trupost.core.html.HtmlSanitizer
+import io.github.gprot42.trupost.core.mime.ReplyBuilder
+import io.github.gprot42.trupost.core.model.AccountId
+import io.github.gprot42.trupost.core.model.Draft
+import io.github.gprot42.trupost.core.model.EmailAddress
+import io.github.gprot42.trupost.core.model.MessageId
+import io.github.gprot42.trupost.core.model.OutgoingAttachment
+import io.github.gprot42.trupost.core.model.OutgoingMessage
+import io.github.gprot42.trupost.core.model.ThreadId
+import io.github.gprot42.trupost.core.mime.MimeBuilder
+import io.github.gprot42.trupost.core.sync.PermanentFailureException
+import io.github.gprot42.trupost.core.sync.ReauthRequiredException
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class ReplyMode { REPLY, REPLY_ALL, FORWARD }
+
+sealed interface SendCheck {
+    data object Ok : SendCheck
+    data object NoRecipients : SendCheck
+    data class InvalidAddresses(val addresses: List<String>) : SendCheck
+}
+
+/**
+ * Drafts and the outbox. Sending is: validate → mark QUEUED → a worker sends after the undo delay.
+ * Undo flips QUEUED back to DRAFT atomically, so a message can never be both undone and sent.
+ */
+@Singleton
+class DraftRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val draftDao: DraftDao,
+    private val accountDao: AccountDao,
+    private val messageDao: MessageDao,
+    private val mail: MailRepository,
+    private val settings: SettingsRepository,
+    private val pgp: PgpRepository,
+    private val smime: SmimeRepository,
+    private val crypto: MailCrypto,
+) {
+    private val workManager = WorkManager.getInstance(context)
+
+    val drafts: Flow<List<Draft>> = draftDao.observeAll().map { rows -> rows.map { it.toModel() } }
+
+    suspend fun get(id: String): Draft? = draftDao.get(id)?.toModel()
+
+    /**
+     * The HTML part for [draft], or null if plain text says it all. A reply whose quote was left alone shows the
+     * original as it looked; an edited quote goes out exactly as edited.
+     */
+    /** The draft as a message ready to send, or to keep on the server as a draft. */
+    internal suspend fun outgoing(row: DraftWithAttachments, account: Account): OutgoingMessage {
+        val kept = row.draft
+        // A draft kept encrypted (to yourself) is one to send encrypted: open it, then seal the whole content,
+        // attachments included, for its recipients, with whichever standard all of them can read.
+        if (!crypto.isSealed(kept.body)) return readable(row, kept, account)
+        return try {
+            sealed(readable(row, kept.copy(body = crypto.openDraft(kept.body) ?: unreadableDraft()), account), account)
+        } catch (e: MissingPgpKeyException) {
+            // Retrying can't help: the key or certificate has to be there first.
+            throw PermanentFailureException(e.message.orEmpty(), e)
+        }
+    }
+
+    private fun unreadableDraft(): Nothing = throw MissingPgpKeyException(listOf("the encrypted draft itself"))
+
+    /** [inner] with its whole content encrypted for its recipients, by whichever standard all of them can read. */
+    private suspend fun sealed(inner: OutgoingMessage, account: Account): OutgoingMessage {
+        val everyone = (inner.to + inner.cc + inner.bcc).map { it.address }
+        val content = MimeBuilder.buildContent(inner)
+        val bare = inner.copy(body = "", html = null, attachments = emptyList())
+        return when (crypto.methodFor(account.id.value, everyone)) {
+            CryptoMethod.PGP -> bare.copy(pgpEncrypted = pgp.encryptFor(account.id.value, everyone, content))
+            CryptoMethod.SMIME -> bare.copy(smimeEncrypted = smime.sealFor(account.id.value, everyone, content))
+            null -> throw MissingPgpKeyException(crypto.missing(everyone))
+        }
+    }
+
+    /** True for a draft whose text is kept encrypted, which marks it as a message to send encrypted. */
+    internal fun isEncrypted(draft: DraftEntity): Boolean = crypto.isSealed(draft.body)
+
+    private suspend fun readable(row: DraftWithAttachments, d: DraftEntity, account: Account): OutgoingMessage {
+        return OutgoingMessage(
+            // An alias without its own name goes out under the account's name.
+            from = d.fromAlias?.let(EmailAddress::parseOne)?.let { it.copy(name = it.name ?: account.displayName) }
+                ?: EmailAddress(account.email, account.displayName),
+            to = EmailAddress.parseList(d.toLine),
+            cc = EmailAddress.parseList(d.ccLine),
+            bcc = EmailAddress.parseList(d.bccLine),
+            subject = d.subject,
+            body = d.body,
+            html = htmlFor(d),
+            inReplyTo = d.inReplyToHeader,
+            references = d.referencesHeader?.split(' ')?.filter { it.isNotBlank() }.orEmpty(),
+            threadRemoteId = d.threadRemoteId,
+            attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path) },
+        ).let { message -> message.copy(autocrypt = pgp.autocryptHeader(account, message.from.address)) }
+    }
+
+    /** Drafts open on the compose screen right now. Sync leaves them alone: the screen holds the newest text. */
+    private val editing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    fun opened(id: String) { editing += id }
+    fun closed(id: String) { editing -= id }
+    internal fun isOpen(id: String) = id in editing
+
+    internal suspend fun htmlFor(draft: DraftEntity): String? {
+        val answered = draft.inReplyToHeader?.let { messageDao.bodyByHeader(draft.accountId, it) }
+        val original = answered?.let { body ->
+            val text = body.plainText?.takeIf(String::isNotBlank) ?: body.html?.let(HtmlSanitizer::toPlainText).orEmpty()
+            ComposeHtml.Original(body.html, text.trimEnd().lines().map { "> $it" })
+        }
+        return ComposeHtml.forSending(draft.bodyHtml, draft.body, original)
+    }
+
+    suspend fun createNew(accountId: AccountId): Draft {
+        val account = checkNotNull(accountDao.get(accountId.value)) { "account gone" }
+        val draft = DraftEntity(
+            id = UUID.randomUUID().toString(),
+            accountId = account.id,
+            body = signatureBlock(account.signature),
+            updatedAtMillis = System.currentTimeMillis(),
+        )
+        draftDao.upsert(draft)
+        return checkNotNull(get(draft.id))
+    }
+
+    suspend fun createReply(messageId: MessageId, mode: ReplyMode): Draft {
+        val original = checkNotNull(messageDao.get(messageId.value)) { "message gone" }
+        val account = checkNotNull(accountDao.get(original.accountId)) { "account gone" }
+        // Quoting needs the body; fetch it if this message was never opened.
+        if (!messageDao.hasBody(original.id)) runCatching { mail.ensureBodies(ThreadId(original.threadId)) }
+        val detail = mail.messageDetail(messageId)
+        val originalText = detail?.body?.let { it.plainText?.takeIf(String::isNotBlank) ?: it.html?.let(HtmlSanitizer::toPlainText) }.orEmpty()
+        val from = EmailAddress(original.fromAddress, original.fromName)
+        val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(original.receivedAtMillis))
+        val signature = signatureBlock(account.signature)
+        val aliases = account.toModel().aliases
+        // Mail sent to one of your aliases is answered from that alias, as Gmail does.
+        val receivedAs = (EmailAddress.parseList(original.toLine) + EmailAddress.parseList(original.ccLine))
+            .firstNotNullOfOrNull { to -> aliases.firstOrNull { it.address.equals(to.address, ignoreCase = true) } }
+
+        val draft = when (mode) {
+            ReplyMode.FORWARD -> DraftEntity(
+                id = UUID.randomUUID().toString(),
+                accountId = account.id,
+                subject = ReplyBuilder.forwardSubject(original.subject),
+                body = signature + ReplyBuilder.forwardBlock(originalText, from, date, original.subject, original.toLine),
+                updatedAtMillis = System.currentTimeMillis(),
+                fromAlias = receivedAs?.format(),
+            )
+            else -> {
+                val recipients = ReplyBuilder.recipients(
+                    ReplyBuilder.Original(
+                        from = from,
+                        replyTo = EmailAddress.parseList(original.replyToLine),
+                        to = EmailAddress.parseList(original.toLine),
+                        cc = EmailAddress.parseList(original.ccLine),
+                    ),
+                    myAddresses = setOf(account.email.lowercase()) + aliases.map { it.address.lowercase() },
+                    replyAll = mode == ReplyMode.REPLY_ALL,
+                )
+                DraftEntity(
+                    id = UUID.randomUUID().toString(),
+                    accountId = account.id,
+                    toLine = recipients.to.joinToString(", ") { it.format() },
+                    ccLine = recipients.cc.joinToString(", ") { it.format() },
+                    subject = ReplyBuilder.replySubject(original.subject),
+                    body = signature + ReplyBuilder.quote(originalText, from, date),
+                    inReplyToHeader = original.messageIdHeader,
+                    referencesHeader = ReplyBuilder.references(original.referencesHeader, original.messageIdHeader).joinToString(" ").ifEmpty { null },
+                    threadRemoteId = original.threadId.removePrefix("${original.accountId}|"),
+                    updatedAtMillis = System.currentTimeMillis(),
+                    fromAlias = receivedAs?.format(),
+                )
+            }
+        }
+        draftDao.upsert(draft)
+        if (mode == ReplyMode.FORWARD) {
+            detail?.attachments?.filterNot { it.isInline }?.forEach { a ->
+                runCatching {
+                    val source = mail.attachmentFile(a.id)
+                    copyIntoDraft(draft.id, a.filename, a.mimeType) { out -> source.inputStream().use { it.copyTo(out) } }
+                }.onFailure { MailLog.w(TAG, "could not forward attachment", it) }
+            }
+        }
+        return checkNotNull(get(draft.id))
+    }
+
+    /** What's in a draft as you write it. */
+    data class Fields(
+        val to: String = "",
+        val cc: String = "",
+        val bcc: String = "",
+        val subject: String = "",
+        val body: String = "",
+        val fromAlias: EmailAddress? = null,
+        /** The body with formatting, as HTML; null for a plain-text message. */
+        val bodyHtml: String? = null,
+    )
+
+    suspend fun save(id: String, accountId: AccountId, fields: Fields) {
+        val existing = draftDao.get(id)?.draft ?: return
+        if (existing.status != DraftEntity.STATUS_DRAFT && existing.status != DraftEntity.STATUS_FAILED) return
+        draftDao.upsert(
+            existing.copy(
+                accountId = accountId.value, toLine = fields.to, ccLine = fields.cc, bccLine = fields.bcc,
+                subject = fields.subject, body = fields.body, fromAlias = fields.fromAlias?.format(),
+                bodyHtml = fields.bodyHtml,
+                updatedAtMillis = System.currentTimeMillis(),
+            ),
+        )
+        scheduleUpload(id)
+    }
+
+    /** Copies the draft to the server shortly after the last edit, so it can be finished on another device. */
+    internal fun scheduleUpload(id: String) {
+        val request = OneTimeWorkRequestBuilder<DraftUploadWorker>()
+            .setInitialDelay(UPLOAD_DELAY_SECONDS, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setInputData(workDataOf(DraftUploadWorker.KEY_DRAFT_ID to id))
+            .build()
+        workManager.enqueueUniqueWork("draft-upload-$id", ExistingWorkPolicy.REPLACE, request)
+    }
+
+    suspend fun addAttachment(draftId: String, uri: Uri) = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        var name = "attachment"
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0)?.let { name = it }
+        }
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        copyIntoDraft(draftId, name, mime) { out ->
+            checkNotNull(resolver.openInputStream(uri)) { "cannot open" }.use { it.copyTo(out) }
+        }
+    }
+
+    suspend fun removeAttachment(attachmentId: Long, path: String) {
+        draftDao.deleteAttachment(attachmentId)
+        withContext(Dispatchers.IO) { File(path).delete() }
+    }
+
+    /** Sent or discarded: the draft goes, and so does its copy on the server. */
+    suspend fun delete(id: String) {
+        val draft = draftDao.get(id)?.draft
+        deleteLocal(id)
+        val remoteId = draft?.remoteId ?: return
+        val request = OneTimeWorkRequestBuilder<DraftRemoteDeleteWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setInputData(workDataOf(DraftRemoteDeleteWorker.KEY_ACCOUNT_ID to draft.accountId, DraftRemoteDeleteWorker.KEY_REMOTE_ID to remoteId))
+            .build()
+        workManager.enqueue(request)
+    }
+
+    internal suspend fun deleteLocal(id: String) {
+        draftDao.delete(id)
+        withContext(Dispatchers.IO) { draftDir(id).deleteRecursively() }
+    }
+
+    /** Replaces a draft's attachments with ones read from its server copy. */
+    internal suspend fun replaceAttachments(draftId: String, attachments: List<io.github.gprot42.trupost.core.mime.ParsedAttachment>) {
+        draftDao.deleteAttachments(draftId)
+        withContext(Dispatchers.IO) { draftDir(draftId).deleteRecursively() }
+        attachments.forEach { a -> copyIntoDraft(draftId, a.filename, a.mimeType) { it.write(a.bytes) } }
+    }
+
+    fun check(to: String, cc: String, bcc: String): SendCheck {
+        val all = listOf(to, cc, bcc).flatMap { EmailAddress.parseList(it) }
+        if (all.isEmpty()) return SendCheck.NoRecipients
+        val bad = all.filterNot { EMAIL.matches(it.address) }.map { it.address }
+        return if (bad.isEmpty()) SendCheck.Ok else SendCheck.InvalidAddresses(bad)
+    }
+
+    /** Queues the draft; returns the undo window in seconds. */
+    suspend fun send(id: String): Int {
+        val delay = settings.current().undoSendSeconds
+        val now = System.currentTimeMillis()
+        if (draftDao.markQueued(id, now + delay * 1000L, now) == 0) return 0
+        enqueueSend(id, delay.toLong())
+        return delay
+    }
+
+    private fun enqueueSend(id: String, delaySeconds: Long) {
+        val request = OneTimeWorkRequestBuilder<SendWorker>()
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+            // No network constraint (see SyncScheduler.syncNow); offline sends retry with backoff instead.
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+            .setInputData(workDataOf(SendWorker.KEY_DRAFT_ID to id))
+            .addTag(SendWorker.TAG)
+            .build()
+        workManager.enqueueUniqueWork(workName(id), ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** Sends at [atMillis] instead of after the undo window ("send later"). */
+    suspend fun schedule(id: String, atMillis: Long) {
+        val now = System.currentTimeMillis()
+        if (draftDao.markScheduled(id, atMillis, now) == 0) return
+        enqueueSend(id, (atMillis - now).coerceAtLeast(0) / 1000)
+    }
+
+    /** Cancels a scheduled send; the message goes back to drafts. */
+    suspend fun cancelSchedule(id: String): Boolean {
+        if (draftDao.cancelScheduled(id) == 0) return false
+        workManager.cancelUniqueWork(workName(id))
+        return true
+    }
+
+    /** @return false if it is too late (already sending or sent). */
+    suspend fun undoSend(id: String): Boolean {
+        if (draftDao.cancelQueued(id) == 0) return false
+        workManager.cancelUniqueWork(workName(id))
+        return true
+    }
+
+    private suspend fun copyIntoDraft(draftId: String, filename: String, mime: String, write: (java.io.OutputStream) -> Unit) =
+        withContext(Dispatchers.IO) {
+            val dir = draftDir(draftId).apply { mkdirs() }
+            val file = File(dir, "${System.nanoTime()}-${MailRepository.safeFileName(filename)}")
+            file.outputStream().use(write)
+            draftDao.insertAttachment(DraftAttachmentEntity(draftId = draftId, filename = filename, mimeType = mime, path = file.absolutePath, sizeBytes = file.length()))
+        }
+
+    private fun draftDir(id: String) = File(context.filesDir, "outbox/$id")
+
+    private fun signatureBlock(signature: String) = if (signature.isBlank()) "" else "\n\n-- \n$signature"
+
+    private fun EmailAddress.format() = name?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
+
+    companion object {
+        private const val TAG = "Drafts"
+        private val EMAIL = Regex("""^[^@\s<>(),;:"]+@[^@\s<>(),;:"]+\.[^@\s<>(),;:"]+$""")
+        fun workName(id: String) = "send-$id"
+        private const val UPLOAD_DELAY_SECONDS = 8L
+    }
+}
+
+@HiltWorker
+class SendWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val draftDao: DraftDao,
+    private val accountDao: AccountDao,
+    private val engines: EngineRegistry,
+    private val drafts: DraftRepository,
+    private val syncScheduler: SyncScheduler,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val id = inputData.getString(KEY_DRAFT_ID) ?: return Result.failure()
+        if (draftDao.markSending(id) == 0) return Result.success() // undone, or another run took it
+        val row = draftDao.get(id) ?: return Result.success()
+        val account = accountDao.get(row.draft.accountId)?.toModel()
+            ?: return fail(id, ERROR_ACCOUNT)
+
+        val message = drafts.outgoing(row, account)
+        return try {
+            engines.forAccount(account).send(account, message)
+            drafts.delete(id)
+            syncScheduler.syncNow()
+            Result.success()
+        } catch (e: ReauthRequiredException) {
+            accountDao.setNeedsReauth(account.id.value, true)
+            fail(id, ERROR_SIGN_IN)
+        } catch (e: PermanentFailureException) {
+            MailLog.w(TAG, "send rejected", e)
+            fail(id, ERROR_REJECTED)
+        } catch (e: Exception) {
+            MailLog.w(TAG, "send failed", e)
+            if (runAttemptCount < MAX_ATTEMPTS) {
+                draftDao.setStatus(id, DraftEntity.STATUS_QUEUED, null)
+                Result.retry()
+            } else {
+                fail(id, ERROR_NETWORK)
+            }
+        }
+    }
+
+    private suspend fun fail(id: String, error: String): Result {
+        draftDao.setStatus(id, DraftEntity.STATUS_FAILED, error)
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_DRAFT_ID = "draftId"
+        const val TAG = "send"
+        const val ERROR_SIGN_IN = "SIGN_IN"
+        const val ERROR_REJECTED = "REJECTED"
+        const val ERROR_NETWORK = "NETWORK"
+        const val ERROR_ACCOUNT = "ACCOUNT"
+        /** ~8 minutes of retries (15s, 30s, 1m, 2m, 4m) before showing "Couldn't send". */
+        private const val MAX_ATTEMPTS = 6
+    }
+}

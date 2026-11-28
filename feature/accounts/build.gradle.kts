@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mail.feature.accounts"
+    namespace = "io.github.gprot42.trupost.feature.accounts"
 
     // AppAuth's manifest needs a redirect scheme even in this module's test APK; the app sets the real one.
     defaultConfig {
-        manifestPlaceholders["appAuthRedirectScheme"] = "com.example.mail.test"
+        manifestPlaceholders["appAuthRedirectScheme"] = "io.github.gprot42.trupost.test"
     }
 }
 
