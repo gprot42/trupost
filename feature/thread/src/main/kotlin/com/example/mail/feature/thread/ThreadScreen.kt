@@ -50,7 +50,6 @@ import com.example.mail.core.designsystem.component.timeOkLabel
 import com.example.mail.core.designsystem.component.timePickLabel
 import com.example.mail.core.designsystem.component.timePresetLabel
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,6 +60,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.mail.core.model.EmailAddress
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -387,9 +391,11 @@ fun ThreadScreen(
             )
         },
         bottomBar = {
-            val latest = messages?.lastOrNull()?.summary?.id
+            val last = messages?.lastOrNull()?.summary
+            val latest = last?.id
             if (latest != null) {
                 ReplyBar(
+                    others = EmailAddress.parseList(last.to).size + EmailAddress.parseList(last.cc).size > 1,
                     suggestions = suggestions,
                     onSuggestion = { text -> onSmartReply(latest, text) },
                     onReply = { kind -> actions.onReply(latest, kind) },
@@ -693,7 +699,13 @@ private fun AssistantCardView(card: AssistantCard, onTrack: (String) -> Unit, on
 
 /** Reply actions pinned to the bottom, where thumbs are. Reply is the primary action. */
 @Composable
-private fun ReplyBar(onReply: (ReplyKind) -> Unit, suggestions: List<String> = emptyList(), onSuggestion: (String) -> Unit = {}) {
+private fun ReplyBar(
+    onReply: (ReplyKind) -> Unit,
+    suggestions: List<String> = emptyList(),
+    onSuggestion: (String) -> Unit = {},
+    /** The message went to more than one person, so "Reply all" differs from "Reply". */
+    others: Boolean = true,
+) {
     val replyHint = stringResource(R.string.thread_suggestion_hint)
     Surface(color = MailTheme.colors.paper, modifier = Modifier.navigationBarsPadding()) {
         Column {
@@ -716,18 +728,35 @@ private fun ReplyBar(onReply: (ReplyKind) -> Unit, suggestions: List<String> = e
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-            Button(onClick = { onReply(ReplyKind.REPLY) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Icon(MailIcons.Reply, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.thread_reply), Modifier.padding(start = Space.s))
+            // Three named choices of equal weight. "Reply all" only appears when it would reach someone else.
+            ReplyChoice(MailIcons.Reply, stringResource(R.string.thread_reply), primary = true) { onReply(ReplyKind.REPLY) }
+            if (others) {
+                ReplyChoice(MailIcons.ReplyAll, stringResource(R.string.thread_reply_all)) { onReply(ReplyKind.REPLY_ALL) }
             }
-            OutlinedButton(onClick = { onReply(ReplyKind.REPLY_ALL) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(MailIcons.ReplyAll, stringResource(R.string.thread_reply_all), Modifier.size(18.dp))
-            }
-            OutlinedButton(onClick = { onReply(ReplyKind.FORWARD) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(MailIcons.Forward, stringResource(R.string.thread_forward), Modifier.size(18.dp))
-            }
+            ReplyChoice(MailIcons.Forward, stringResource(R.string.thread_forward)) { onReply(ReplyKind.FORWARD) }
         }
         }
+    }
+}
+
+/**
+ * One of the reply bar's buttons: the icon with its name underneath, so nobody has to guess which arrow is which.
+ * The name sits below the icon rather than beside it so three still fit on a narrow phone at a large font size.
+ */
+@Composable
+private fun RowScope.ReplyChoice(icon: ImageVector, label: String, primary: Boolean = false, onClick: () -> Unit) {
+    val content: @Composable RowScope.() -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+    val padding = PaddingValues(horizontal = Space.xs, vertical = Space.s)
+    if (primary) {
+        Button(onClick, modifier, contentPadding = padding, shape = MaterialTheme.shapes.medium, content = content)
+    } else {
+        FilledTonalButton(onClick, modifier, contentPadding = padding, shape = MaterialTheme.shapes.medium, content = content)
     }
 }
 
