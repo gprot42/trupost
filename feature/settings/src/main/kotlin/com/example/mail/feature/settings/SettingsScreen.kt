@@ -107,6 +107,7 @@ class SettingsViewModel @Inject constructor(
     fun setUndoSend(s: Int) = viewModelScope.launch { repo.setUndoSendSeconds(s) }
     fun setDefaultAccount(id: AccountId) = viewModelScope.launch { repo.setDefaultAccount(id) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { repo.setTheme(t) }
+    fun setInstantMail(on: Boolean) = viewModelScope.launch { repo.setInstantMail(on) }
     fun setPhoneContacts(on: Boolean) = viewModelScope.launch { repo.setPhoneContacts(on) }
     fun setDarkMessages(on: Boolean) = viewModelScope.launch { repo.setDarkMessages(on) }
     fun setMessageTextZoom(percent: Int) = viewModelScope.launch { repo.setMessageTextZoom(percent) }

@@ -5,7 +5,28 @@
     <!-- To download attachments ahead of time only on Wi-Fi (also added by WorkManager). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- "Instant notifications" (off by default): a foreground service that watches for new mail. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application>
+        <service
+            android:name="com.example.mail.core.data.InstantMailService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps connections to the user's own mail servers open (IMAP IDLE) and checks for new mail, so new-mail notifications arrive promptly without any push server. Started only when the user turns on Instant notifications." />
+        </service>
+        <receiver
+            android:name="com.example.mail.core.data.InstantMailStarter"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="com.example.mail.core.data.NotificationActionReceiver"
             android:exported="false" />

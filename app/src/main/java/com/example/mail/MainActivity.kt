@@ -9,6 +9,7 @@ import androidx.activity.SystemBarStyle
 import android.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
+import com.example.mail.core.data.InstantMail
 import com.example.mail.core.data.ThemeMode
 import com.example.mail.core.designsystem.theme.MailLook
 import com.example.mail.feature.settings.AccountSettingsRoute
@@ -130,6 +131,13 @@ class MainActivity : FragmentActivity() {
             settingsRepository.settings.map { it.appLockEnabled }.distinctUntilChanged().collect {
                 appLockEnabled = it
                 applySecureFlag()
+            }
+        }
+        // Instant notifications: the service can only be started while the app is on screen, so match it to the
+        // setting here, both at launch and whenever the setting changes.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                settingsRepository.settings.map { it.instantMail }.distinctUntilChanged().collect { InstantMail.apply(this@MainActivity, it) }
             }
         }
         // While the app is on screen: IMAP servers that support IDLE tell us about new mail straight away.

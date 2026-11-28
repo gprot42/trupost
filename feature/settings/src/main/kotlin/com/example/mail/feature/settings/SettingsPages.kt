@@ -121,7 +121,7 @@ internal fun SettingsPageContent(
         SettingsPage.PRIVACY -> PrivacyPage(state, viewModel, onDialog)
         SettingsPage.SENDING -> SendingPage(state, viewModel, onDialog)
         SettingsPage.AI -> AiSettingsPage()
-        SettingsPage.SYNC -> SyncPage(state, onDialog)
+        SettingsPage.SYNC -> SyncPage(state, onDialog, viewModel::setInstantMail)
         SettingsPage.ABOUT -> AboutPage(viewModel.appInfo, nav.onOpenLicences, if (viewModel.demoAvailable) ({ viewModel.loadDemo() }) else null)
     }
 }
@@ -363,7 +363,7 @@ private fun SendingPage(state: SettingsUiState, viewModel: SettingsViewModel, on
 }
 
 @Composable
-private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit) {
+private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit, onInstantMail: (Boolean) -> Unit) {
     val s = state.settings
     SettingsGroup {
         row {
@@ -379,6 +379,14 @@ private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit)
                 subtitle = stringResource(checkLabelRes(s.backgroundSyncMinutes)) + ". " +
                     stringResource(if (s.backgroundSyncMinutes > 0) R.string.settings_check_detail else R.string.settings_check_open_detail),
                 onClick = { onDialog(SettingsDialog.CHECK) },
+            )
+        }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_instant),
+                subtitle = stringResource(R.string.settings_instant_detail),
+                checked = s.instantMail,
+                onChange = onInstantMail,
             )
         }
         row {

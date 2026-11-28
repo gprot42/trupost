@@ -12,20 +12,30 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
- * New mail as it arrives, while the app is on screen: listens on every account whose server can tell us about
+ * New mail as it arrives, while the app is on screen or instant notifications are on: listens on every account whose server can tell us about
  * changes (IMAP IDLE) and syncs straight away. Other accounts keep the foreground poll.
  */
+@Singleton
 class LiveUpdates @Inject constructor(
     private val accountDao: AccountDao,
     private val engines: EngineRegistry,
     private val scheduler: SyncScheduler,
 ) {
-    /** Runs until cancelled. Collect it only while the app is visible. */
+    /**
+     * The app on screen and the instant-notifications service both ask for this; whoever comes second waits, so
+     * each mail server only ever has one listening connection.
+     */
+    private val oneAtATime = Mutex()
+
+    /** Runs until cancelled. */
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    suspend fun run() {
+    suspend fun run() = oneAtATime.withLock {
         accountDao.observeAll()
             .map { rows -> rows.filter { !it.needsReauth } }
             // The account rows change after every sync (cursor, time); only reconnect when the set of accounts, or

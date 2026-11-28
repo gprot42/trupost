@@ -84,6 +84,8 @@ data class MailSettings(
     val syncWindowDays: Int = 30,
     /** Background check interval in minutes; 0 = only while the app is open (no new-mail notifications). */
     val backgroundSyncMinutes: Int = 15,
+    /** Keep watching for new mail with a foreground service, so notifications arrive within moments. */
+    val instantMail: Boolean = false,
     val density: ListDensity = ListDensity.COMFORTABLE,
     /** Off: every message is its own row and opens on its own, and actions apply to that message only. */
     val groupConversations: Boolean = true,
@@ -136,6 +138,7 @@ class SettingsRepository @Inject constructor(
     private val attachmentDownloadKey = stringPreferencesKey("attachment_download")
     private val syncWindowKey = intPreferencesKey("sync_window_days")
     private val backgroundSyncKey = intPreferencesKey("background_sync_minutes")
+    private val instantMailKey = booleanPreferencesKey("instant_mail")
     private val densityKey = stringPreferencesKey("list_density")
     private val groupKey = booleanPreferencesKey("group_conversations")
 
@@ -161,6 +164,7 @@ class SettingsRepository @Inject constructor(
             theme = p[themeKey].toEnum<ThemeMode>() ?: defaults.theme,
             darkMessages = p[darkMessagesKey] ?: defaults.darkMessages,
             phoneContacts = p[phoneContactsKey] ?: defaults.phoneContacts,
+            instantMail = p[instantMailKey] ?: defaults.instantMail,
             messageTextZoom = (p[messageZoomKey] ?: defaults.messageTextZoom).coerceIn(MailSettings.MIN_TEXT_ZOOM, MailSettings.MAX_TEXT_ZOOM),
             remoteImages = p[remoteImagesKey].toEnum<RemoteImages>() ?: defaults.remoteImages,
             imageSenders = p[imageSendersKey] ?: defaults.imageSenders,
@@ -231,6 +235,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDefaultAccount(accountId: AccountId?) {
         context.settingsStore.edit { if (accountId == null) it.remove(defaultAccountKey) else it[defaultAccountKey] = accountId.value }
+    }
+
+    suspend fun setInstantMail(enabled: Boolean) {
+        context.settingsStore.edit { it[instantMailKey] = enabled }
     }
 
     suspend fun setPhoneContacts(enabled: Boolean) {
