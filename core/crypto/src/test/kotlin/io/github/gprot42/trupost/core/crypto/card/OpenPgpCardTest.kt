@@ -44,6 +44,24 @@ class OpenPgpCardTest {
     @Test
     fun nistP256() = roundTrip(SoftCard.p256())
 
+    /** Ed448 and X448: RFC 9580's Curve448 algorithms. */
+    @Test
+    fun curve448() = roundTrip(SoftCard.curve448())
+
+    /** A version 6 key: no fingerprint on the card, found by its public key instead. */
+    @Test
+    fun version6() = roundTrip(SoftCard.v6())
+
+    @Test
+    fun aVersion6KeyIsFoundByItsPublicKey() {
+        val made = SoftCard.v6()
+        val (_, info) = connect(made.card())
+        assertTrue(info.fingerprints.isEmpty())
+        assertEquals(setOf(CardSlot.SIGN, CardSlot.DECRYPT), info.publicKeys.keys)
+        assertNotNull(Pgp.certificateForCard(info, made.publicArmored.toByteArray()))
+        assertEquals(null, Pgp.certificateForCard(info, SoftCard.v6().publicArmored.toByteArray()))
+    }
+
     @Test
     fun nistP256WhenTheCardAnswersWithAPoint() = roundTrip(SoftCard.p256(), answerWithPoint = true)
 

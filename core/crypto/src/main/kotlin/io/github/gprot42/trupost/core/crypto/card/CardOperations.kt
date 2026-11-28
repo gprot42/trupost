@@ -9,6 +9,7 @@ import org.bouncycastle.bcpg.RSAPublicBCPGKey
 import org.bouncycastle.crypto.params.AsymmetricKeyParameter
 import org.bouncycastle.crypto.params.ECPublicKeyParameters
 import org.bouncycastle.crypto.params.X25519PublicKeyParameters
+import org.bouncycastle.crypto.params.X448PublicKeyParameters
 import org.bouncycastle.openpgp.PGPException
 import org.bouncycastle.openpgp.PGPKeyPair
 import org.bouncycastle.openpgp.PGPPrivateKey
@@ -42,6 +43,7 @@ internal class CardDecryption(private val key: PGPPublicKey, private val card: O
         override fun decrypt(algorithm: Int, peer: AsymmetricKeyParameter): ByteArray {
             val point = when (peer) {
                 is X25519PublicKeyParameters -> peer.encoded
+                is X448PublicKeyParameters -> peer.encoded
                 is ECPublicKeyParameters -> peer.q.getEncoded(false)
                 else -> throw PGPException("unsupported key type for a security key")
             }
@@ -55,8 +57,13 @@ internal class CardDecryption(private val key: PGPPublicKey, private val card: O
      * uncompressed point. Bouncy Castle wants the bare secret (the x-coordinate for NIST curves).
      */
     private fun sharedSecret(answer: ByteArray, peer: AsymmetricKeyParameter): ByteArray {
-        if (peer is X25519PublicKeyParameters) {
-            return if (answer.size == X25519_SIZE + 1 && answer[0] == PREFIX_NATIVE) answer.copyOfRange(1, answer.size) else answer
+        val native = when (peer) {
+            is X25519PublicKeyParameters -> X25519_SIZE
+            is X448PublicKeyParameters -> X448_SIZE
+            else -> null
+        }
+        if (native != null) {
+            return if (answer.size == native + 1 && answer[0] == PREFIX_NATIVE) answer.copyOfRange(1, answer.size) else answer
         }
         val size = ((peer as ECPublicKeyParameters).parameters.curve.fieldSize + 7) / 8
         return when {
@@ -68,6 +75,7 @@ internal class CardDecryption(private val key: PGPPublicKey, private val card: O
 
     private companion object {
         const val X25519_SIZE = 32
+        const val X448_SIZE = 56
         const val PREFIX_NATIVE: Byte = 0x40
         const val PREFIX_UNCOMPRESSED: Byte = 0x04
     }
@@ -115,8 +123,9 @@ internal class CardSigning(private val key: PGPPublicKey, private val card: Open
             DERSequence(arrayOf(ASN1Integer(BigInteger(1, raw.copyOfRange(0, half))), ASN1Integer(BigInteger(1, raw.copyOfRange(half, raw.size)))))
                 .encoded
         }
-        // EdDSA (the form in v4 keys): the 64-byte answer is taken as R and S by the generator.
-        PublicKeyAlgorithmTags.EDDSA_LEGACY -> card.sign(hash)
+        // EdDSA: the card signs the hash. The legacy form (v4 keys) splits the answer into R and S; Ed25519 and
+        // Ed448 (RFC 9580) keep it whole.
+        PublicKeyAlgorithmTags.EDDSA_LEGACY, PublicKeyAlgorithmTags.Ed25519, PublicKeyAlgorithmTags.Ed448 -> card.sign(hash)
         else -> throw PGPException("a security key can't sign with algorithm ${key.algorithm}")
     }
 

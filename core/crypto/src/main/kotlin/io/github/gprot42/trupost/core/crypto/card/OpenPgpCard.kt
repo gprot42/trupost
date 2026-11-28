@@ -27,10 +27,10 @@ private const val StatusWrongPin = 0x63C0
 private const val StatusBlocked = 0x6983
 
 /** The three key slots of an OpenPGP card. */
-enum class CardSlot(val fingerprintIndex: Int, val attributesTag: Int) {
-    SIGN(0, 0xC1),
-    DECRYPT(1, 0xC2),
-    AUTHENTICATE(2, 0xC3),
+enum class CardSlot(val fingerprintIndex: Int, val attributesTag: Int, val controlReference: Int) {
+    SIGN(0, 0xC1, 0xB6),
+    DECRYPT(1, 0xC2, 0xB8),
+    AUTHENTICATE(2, 0xC3, 0xA4),
 }
 
 /** What a card says about itself, read without the PIN. */
@@ -43,6 +43,12 @@ data class CardInfo(
     val algorithms: Map<CardSlot, Int>,
     /** Tries left for the user PIN before it blocks. */
     val pinTriesLeft: Int,
+    /**
+     * The public key in each slot, as the card gives it: an RSA modulus, or a curve point (raw for Curve25519 and
+     * Curve448, uncompressed for NIST and Brainpool). Matches keys whose fingerprint the card can't hold, such as
+     * version 6 keys (32-byte fingerprints; cards store 20).
+     */
+    val publicKeys: Map<CardSlot, ByteArray> = emptyMap(),
 )
 
 /**
@@ -76,7 +82,20 @@ class OpenPgpCard(private val transport: CardTransport) {
                 Tlv.find(data, slot.attributesTag)?.firstOrNull()?.let { slot to (it.toInt() and 0xFF) }
             }.toMap(),
             pinTriesLeft = pinStatus?.getOrNull(PIN_TRIES_OFFSET)?.toInt()?.and(0xFF) ?: UNKNOWN_TRIES,
+            publicKeys = listOf(CardSlot.SIGN, CardSlot.DECRYPT).mapNotNull { slot -> publicKey(slot)?.let { slot to it } }.toMap(),
         )
+    }
+
+    /**
+     * The public key in [slot] (GENERATE ASYMMETRIC KEY PAIR in its read-only mode, which changes nothing), or null
+     * for an empty slot or a card that won't say.
+     */
+    fun publicKey(slot: CardSlot): ByteArray? {
+        val template = byteArrayOf(slot.controlReference.toByte(), 0)
+        // Reading the public key needs no PIN, so any refusal means an empty slot or a card that won't say.
+        val answer = runCatching { command(INS_GENERATE, P1_READ_PUBLIC_KEY, 0, template, expectData = true) }
+            .getOrElse { if (it is CardException) return null else throw it }
+        return Tlv.find(answer, TAG_MODULUS) ?: Tlv.find(answer, TAG_POINT)
     }
 
     /** Checks the user PIN for [slot]'s use: signing (one signature) or decrypting. */
@@ -147,6 +166,10 @@ class OpenPgpCard(private val transport: CardTransport) {
         const val INS_VERIFY = 0x20
         const val INS_PSO = 0x2A
         const val INS_GET_RESPONSE = 0xC0
+        const val INS_GENERATE = 0x47
+        const val P1_READ_PUBLIC_KEY = 0x81
+        const val TAG_MODULUS = 0x81
+        const val TAG_POINT = 0x86
         const val P1_SELECT_BY_NAME = 0x04
         const val TAG_APPLICATION_DATA = 0x6E
         const val PW1_SIGN = 0x81

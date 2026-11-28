@@ -44,6 +44,8 @@ class SoftCard(
     private val chunk: Int = 100,
     /** Answer ECDH with a whole point (as some cards do) rather than the bare secret. */
     private val answerWithPoint: Boolean = false,
+    /** Leave the fingerprint slots empty, as for version 6 keys, whose fingerprints don't fit. */
+    private val withFingerprints: Boolean = true,
 ) : CardTransport {
     var triesLeft = MAX_TRIES
         private set
@@ -66,6 +68,7 @@ class SoftCard(
             0xA4 -> ok()
             0xC0 -> answer(pending)
             0xCA -> if (p2 == 0x6E) answer(applicationData()) else status(0x6A88)
+            0x47 -> if (p1 == 0x81) answer(publicKey(data)) else status(0x6982)
             0x20 -> verify(p2, data)
             0x2A -> {
                 chained.write(data)
@@ -98,9 +101,29 @@ class SoftCard(
         else -> status(0x6A86)
     }
 
+    /** 7F49 with the slot's public key: 81 modulus (and 82 exponent) for RSA, 86 point for curves. */
+    private fun publicKey(template: ByteArray): ByteArray {
+        val pair = if ((template[0].toInt() and 0xFF) == 0xB6) signing else decryption
+        val inner = when (val k = pair.publicKey.publicKeyPacket.key) {
+            is org.bouncycastle.bcpg.RSAPublicBCPGKey -> SoftTlv.encode(0x81, unsigned(k.modulus.toByteArray())) + SoftTlv.encode(0x82, unsigned(k.publicExponent.toByteArray()))
+            is org.bouncycastle.bcpg.ECPublicBCPGKey -> {
+                val point = unsigned(k.encodedPoint.toByteArray())
+                // Cards give Curve25519 points raw, without OpenPGP's 0x40 marker.
+                SoftTlv.encode(0x86, if (point.size == 33 && point[0] == 0x40.toByte()) point.copyOfRange(1, 33) else point)
+            }
+            is org.bouncycastle.bcpg.OctetArrayBCPGKey -> SoftTlv.encode(0x86, k.key)
+            else -> error("unsupported")
+        }
+        return SoftTlv.encode(0x7F49, inner)
+    }
+
+    private fun unsigned(b: ByteArray) = if (b.size > 1 && b[0] == 0.toByte()) b.copyOfRange(1, b.size) else b
+
     private fun sign(data: ByteArray): ByteArray = when (val key = private(signing)) {
         is RSAKeyParameters -> PKCS1Encoding(RSABlindedEngine()).apply { init(true, key) }.processBlock(data, 0, data.size)
         is Ed25519PrivateKeyParameters -> Ed25519Signer().run { init(true, key); update(data, 0, data.size); generateSignature() }
+        is org.bouncycastle.crypto.params.Ed448PrivateKeyParameters ->
+            org.bouncycastle.crypto.signers.Ed448Signer(ByteArray(0)).run { init(true, key); update(data, 0, data.size); generateSignature() }
         is ECPrivateKeyParameters -> {
             val (r, s) = ECDSASigner(HMacDSAKCalculator(SHA256Digest())).run { init(true, key); generateSignature(data) }.let { it[0] to it[1] }
             val size = (key.parameters.curve.fieldSize + 7) / 8
@@ -118,6 +141,13 @@ class SoftCard(
             val point = SoftTlv.find(data, 0x86)!!
             ByteArray(32).also { X25519Agreement().apply { init(key) }.calculateAgreement(X25519PublicKeyParameters(point), it, 0) }
         }
+        is org.bouncycastle.crypto.params.X448PrivateKeyParameters -> {
+            val point = SoftTlv.find(data, 0x86)!!
+            ByteArray(56).also {
+                org.bouncycastle.crypto.agreement.X448Agreement().apply { init(key) }
+                    .calculateAgreement(org.bouncycastle.crypto.params.X448PublicKeyParameters(point), it, 0)
+            }
+        }
         is ECPrivateKeyParameters -> {
             val point = key.parameters.curve.decodePoint(SoftTlv.find(data, 0x86)!!)
             if (answerWithPoint) {
@@ -134,7 +164,7 @@ class SoftCard(
 
     private fun applicationData(): ByteArray {
         val aid = byteArrayOf(0xD2.toByte(), 0x76, 0, 1, 0x24, 1, 3, 4, 0, 6, 0x12, 0x34, 0x56, 0x78, 0, 0)
-        val fingerprints = signing.publicKey.fingerprint + decryption.publicKey.fingerprint + ByteArray(20)
+        val fingerprints = if (withFingerprints) signing.publicKey.fingerprint + decryption.publicKey.fingerprint + ByteArray(20) else ByteArray(60)
         val discretionary = SoftTlv.encode(0xC1, byteArrayOf(cardAlgorithm(signing).toByte())) +
             SoftTlv.encode(0xC2, byteArrayOf(cardAlgorithm(decryption).toByte())) +
             SoftTlv.encode(0xC4, byteArrayOf(0, 127, 127, 127, triesLeft.toByte(), 0, 3)) +
@@ -146,6 +176,7 @@ class SoftCard(
         PublicKeyAlgorithmTags.RSA_GENERAL -> 1
         PublicKeyAlgorithmTags.ECDH -> 18
         PublicKeyAlgorithmTags.ECDSA -> 19
+        PublicKeyAlgorithmTags.X25519, PublicKeyAlgorithmTags.X448 -> 18
         else -> 22
     }
 
@@ -174,9 +205,9 @@ class SoftCard(
         private const val SHORT_HEADER = 5
 
         /** A certificate made the way GnuPG makes one for a card: a signing primary key and an encryption subkey. */
-        class Made(val publicArmored: String, val signing: PGPKeyPair, val decryption: PGPKeyPair) {
+        class Made(val publicArmored: String, val signing: PGPKeyPair, val decryption: PGPKeyPair, private val version: Int = 4) {
             fun card(chunk: Int = 100, answerWithPoint: Boolean = false) =
-                SoftCard(signing, decryption, chunk = chunk, answerWithPoint = answerWithPoint)
+                SoftCard(signing, decryption, chunk = chunk, answerWithPoint = answerWithPoint, withFingerprints = version == 4)
         }
 
         fun curve25519(): Made = make { it.generateLegacyEd25519KeyPair() to it.generateLegacyX25519KeyPair() }
@@ -185,8 +216,14 @@ class SoftCard(
 
         fun p256(): Made = make { it.generateNistP256ECDSAKeyPair() to it.generateNistP256ECDHKeyPair() }
 
-        private fun make(pairs: (org.bouncycastle.openpgp.operator.PGPKeyPairGenerator) -> Pair<PGPKeyPair, PGPKeyPair>): Made {
-            val (primary, subkey) = pairs(BcPGPKeyPairGeneratorProvider().get(4, Date()))
+        /** Ed448 and X448 (RFC 9580 algorithms 28 and 26) in a version 4 key. */
+        fun curve448(): Made = make { it.generateEd448KeyPair() to it.generateX448KeyPair() }
+
+        /** A version 6 key (RFC 9580) with Ed25519 and X25519. Cards can't hold its fingerprints. */
+        fun v6(): Made = make(version = 6) { it.generateEd25519KeyPair() to it.generateX25519KeyPair() }
+
+        private fun make(version: Int = 4, pairs: (org.bouncycastle.openpgp.operator.PGPKeyPairGenerator) -> Pair<PGPKeyPair, PGPKeyPair>): Made {
+            val (primary, subkey) = pairs(BcPGPKeyPairGeneratorProvider().get(version, Date()))
             val generator = PGPKeyRingGenerator(
                 PGPSignature.POSITIVE_CERTIFICATION, primary, "Card Owner <card@example.test>",
                 BcPGPDigestCalculatorProvider().get(HashAlgorithmTags.SHA1),
@@ -200,7 +237,7 @@ class SoftCard(
             )
             val certificate = generator.generatePublicKeyRing()
             val armored = ByteArrayOutputStream().also { out -> ArmoredOutputStream(out).use(certificate::encode) }.toString("US-ASCII")
-            return Made(armored, primary, subkey)
+            return Made(armored, primary, subkey, version)
         }
     }
 }

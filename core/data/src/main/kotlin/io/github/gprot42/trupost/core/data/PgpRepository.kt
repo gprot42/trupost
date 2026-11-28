@@ -91,7 +91,8 @@ class PgpRepository @Inject constructor(
     suspend fun setUpSecurityKey(account: Account): SecurityKeyRead {
         val known = all().map { it.key.armored.toByteArray() }
         val info = securityKeys.use(SecurityKeyPurpose.SET_UP, needsPin = false, accept = { true }) { _, info, _ -> info }
-        if (info.fingerprints[CardSlot.DECRYPT] == null && info.fingerprints[CardSlot.SIGN] == null) return SecurityKeyRead.Empty
+        // A card holding version 6 keys has no fingerprints (they don't fit), but does have the public keys.
+        if (info.fingerprints.isEmpty() && info.publicKeys.isEmpty()) return SecurityKeyRead.Empty
         return finishSecurityKey(account, info, known)?.let(SecurityKeyRead::Done) ?: SecurityKeyRead.NeedsCertificate(info)
     }
 

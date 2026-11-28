@@ -2,7 +2,10 @@ package io.github.gprot42.trupost.core.crypto
 
 import io.github.gprot42.trupost.core.crypto.card.CardInfo
 import io.github.gprot42.trupost.core.crypto.card.CardSlot
+import org.bouncycastle.bcpg.ECPublicBCPGKey
+import org.bouncycastle.bcpg.OctetArrayBCPGKey
 import org.bouncycastle.bcpg.PublicKeyAlgorithmTags
+import org.bouncycastle.bcpg.RSAPublicBCPGKey
 import org.bouncycastle.bcpg.sig.KeyFlags
 import org.bouncycastle.openpgp.PGPKeyRing
 import org.bouncycastle.openpgp.PGPObjectFactory
@@ -129,14 +132,39 @@ internal object PgpKeys {
     }
 
     /** The key in [ring] that sits in the card's decryption slot, if the ring holds it. */
-    fun cardDecryptionKey(ring: PGPPublicKeyRing, info: CardInfo): PGPPublicKey? =
-        keyWithFingerprint(ring, info.fingerprints[CardSlot.DECRYPT])?.takeIf { it.isEncryptionKey }
+    fun cardDecryptionKey(ring: PGPPublicKeyRing, info: CardInfo): PGPPublicKey? = cardKey(ring, info, CardSlot.DECRYPT)?.takeIf { it.isEncryptionKey }
 
     /** The key in [ring] that sits in the card's signing slot, if the ring holds it. */
-    fun cardSigningKey(ring: PGPPublicKeyRing, info: CardInfo): PGPPublicKey? = keyWithFingerprint(ring, info.fingerprints[CardSlot.SIGN])
+    fun cardSigningKey(ring: PGPPublicKeyRing, info: CardInfo): PGPPublicKey? = cardKey(ring, info, CardSlot.SIGN)
 
-    private fun keyWithFingerprint(ring: PGPPublicKeyRing, fingerprint: String?): PGPPublicKey? =
-        fingerprint?.let { fp -> ring.publicKeys.asSequence().firstOrNull { fingerprint(it) == fp } }
+    /**
+     * By fingerprint where the card holds one that fits (version 4 keys), otherwise by the public key itself, which
+     * also finds version 6 keys: their 32-byte fingerprints don't fit on a card.
+     */
+    private fun cardKey(ring: PGPPublicKeyRing, info: CardInfo, slot: CardSlot): PGPPublicKey? {
+        val keys = ring.publicKeys.asSequence().toList()
+        info.fingerprints[slot]?.let { fp -> keys.firstOrNull { fingerprint(it) == fp }?.let { return it } }
+        val material = info.publicKeys[slot]?.let(::normalised) ?: return null
+        return keys.firstOrNull { key -> keyMaterial(key)?.contentEquals(material) == true }
+    }
+
+    /** The key as a card would give it: an RSA modulus or a curve point, without OpenPGP's prefixes. */
+    private fun keyMaterial(key: PGPPublicKey): ByteArray? = when (val k = key.publicKeyPacket.key) {
+        is RSAPublicBCPGKey -> normalised(k.modulus.toByteArray())
+        is ECPublicBCPGKey -> normalised(k.encodedPoint.toByteArray())
+        is OctetArrayBCPGKey -> k.key
+        else -> null
+    }
+
+    /** No leading zero byte, and no 0x40 marker on a Curve25519 point in the older format. */
+    private fun normalised(bytes: ByteArray): ByteArray {
+        val unsigned = if (bytes.size > 1 && bytes[0] == 0.toByte()) bytes.copyOfRange(1, bytes.size) else bytes
+        val native = unsigned.size == CURVE25519_PREFIXED && unsigned[0] == NATIVE_PREFIX
+        return if (native) unsigned.copyOfRange(1, unsigned.size) else unsigned
+    }
+
+    private const val CURVE25519_PREFIXED = 33
+    private const val NATIVE_PREFIX: Byte = 0x40
 
     /** The key a signature names, with its ring, if we have it and it is entitled to sign for that ring. */
     fun verificationKey(rings: List<PGPPublicKeyRing>, keyId: Long): Pair<PGPPublicKeyRing, PGPPublicKey>? =

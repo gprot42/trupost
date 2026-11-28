@@ -75,7 +75,7 @@ switch that on, and stay on the phone.
 - Post-quantum protection for your key *(optional)*: ML-KEM-768 with X25519
 - Keys exchanged automatically with other Autocrypt mail apps (Gmail, Outlook and IMAP accounts), or saved from a message in one tap
 - Passphrase-locked key backup to a file, and restore
-- Security keys *(optional)*: keep your OpenPGP key on a YubiKey, Nitrokey or other OpenPGP card, over NFC or USB, so the secret key never sits on the phone. Opening and signing mail asks for the key's PIN; RSA, Curve25519 and NIST P-256/384 keys
+- Security keys *(optional)*: keep your OpenPGP key on a YubiKey, Nitrokey or other OpenPGP card, over NFC or USB, so the secret key never sits on the phone. Opening and signing mail asks for the key's PIN; RSA, Curve25519, Curve448 (Ed448/X448) and NIST P-256/384 keys, version 4 and version 6
 - Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
 - S/MIME with your organisation's certificate: read, sign and encrypt; signatures checked against the original message; certificates collected from signed mail
 
