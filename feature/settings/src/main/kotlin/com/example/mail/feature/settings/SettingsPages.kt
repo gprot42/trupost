@@ -286,6 +286,9 @@ private fun PeopleGroups(state: SettingsUiState, viewModel: SettingsViewModel) {
     SettingsGroup(stringResource(R.string.settings_image_senders)) {
         state.settings.imageSenders.sorted().forEach { a -> row { PersonRow(a, remove) { viewModel.forgetImageSender(a) } } }
     }
+    SettingsGroup(stringResource(R.string.settings_trusted_senders)) {
+        state.settings.trustedSenders.sorted().forEach { a -> row { PersonRow(a, remove) { viewModel.forgetTrustedSender(a) } } }
+    }
     val unblock = stringResource(R.string.settings_unblock)
     SettingsGroup(stringResource(R.string.settings_blocked)) {
         state.blocked.forEach { b -> row { PersonRow(b.address, unblock) { viewModel.unblock(b.address) } } }

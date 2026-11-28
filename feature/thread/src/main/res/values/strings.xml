@@ -55,6 +55,12 @@
     </plurals>
     <string name="thread_report_title">Privacy &amp; security</string>
     <string name="thread_report_details">Details</string>
+    <string name="report_mark_safe">This message is safe</string>
+    <string name="report_trust_sender">Trust %1$s</string>
+    <string name="report_trust_note">Trusting a sender hides “be careful” notes on their mail. A warning that a message may be forged still appears.</string>
+    <string name="report_marked_safe">You marked this message as safe, so its warning is hidden.</string>
+    <string name="report_sender_trusted">You trust %1$s, so “be careful” notes on their mail are hidden.</string>
+    <string name="report_warn_again">Show warnings again</string>
     <string name="thread_link_title">Open this link?</string>
     <string name="thread_link_body">It goes to %1$s.</string>
     <string name="thread_link_reason">This link %1$s.</string>

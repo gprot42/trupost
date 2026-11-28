@@ -108,6 +108,7 @@ class SettingsViewModel @Inject constructor(
     fun setTheme(t: ThemeMode) = viewModelScope.launch { repo.setTheme(t) }
     fun setRemoteImages(r: RemoteImages) = viewModelScope.launch { repo.setRemoteImages(r) }
     fun forgetImageSender(address: String) = viewModelScope.launch { repo.setImagesFromSender(address, false) }
+    fun forgetTrustedSender(address: String) = viewModelScope.launch { repo.setWarningsHidden(false, sender = address) }
     fun setConfirmDelete(on: Boolean) = viewModelScope.launch { repo.setConfirmDelete(on) }
     fun setAfterAction(a: AfterThreadAction) = viewModelScope.launch { repo.setAfterThreadAction(a) }
     fun setDensity(d: ListDensity) = viewModelScope.launch { repo.setListStyle(density = d) }

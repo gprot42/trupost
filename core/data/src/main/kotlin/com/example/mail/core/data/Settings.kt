@@ -63,6 +63,10 @@ data class MailSettings(
     val remoteImages: RemoteImages = RemoteImages.ASK,
     /** Senders whose remote images always load. Lower-case addresses. Known trackers stay blocked regardless. */
     val imageSenders: Set<String> = emptySet(),
+    /** Senders whose "be careful" notes are hidden. Lower-case addresses. "May be forged" warnings still show. */
+    val trustedSenders: Set<String> = emptySet(),
+    /** Message IDs whose warning you dismissed as safe. */
+    val safeMessages: Set<String> = emptySet(),
     /** Ask before deleting a conversation (toolbar or swipe). */
     val confirmDelete: Boolean = false,
     val afterThreadAction: AfterThreadAction = AfterThreadAction.LIST,
@@ -93,6 +97,7 @@ data class MailSettings(
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
+@Suppress("TooManyFunctions") // one small setter per setting; splitting them up would only scatter the keys
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -112,6 +117,8 @@ class SettingsRepository @Inject constructor(
     private val themeKey = stringPreferencesKey("theme")
     private val remoteImagesKey = stringPreferencesKey("remote_images")
     private val imageSendersKey = stringSetPreferencesKey("image_senders")
+    private val trustedSendersKey = stringSetPreferencesKey("trusted_senders")
+    private val safeMessagesKey = stringSetPreferencesKey("safe_messages")
     private val confirmDeleteKey = booleanPreferencesKey("confirm_delete")
     private val afterActionKey = stringPreferencesKey("after_thread_action")
     private val attachmentDownloadKey = stringPreferencesKey("attachment_download")
@@ -142,6 +149,8 @@ class SettingsRepository @Inject constructor(
             theme = p[themeKey].toEnum<ThemeMode>() ?: defaults.theme,
             remoteImages = p[remoteImagesKey].toEnum<RemoteImages>() ?: defaults.remoteImages,
             imageSenders = p[imageSendersKey] ?: defaults.imageSenders,
+            trustedSenders = p[trustedSendersKey] ?: defaults.trustedSenders,
+            safeMessages = p[safeMessagesKey] ?: defaults.safeMessages,
             confirmDelete = p[confirmDeleteKey] ?: defaults.confirmDelete,
             afterThreadAction = p[afterActionKey].toEnum<AfterThreadAction>() ?: defaults.afterThreadAction,
             attachmentDownload = p[attachmentDownloadKey].toEnum<AttachmentDownload>() ?: defaults.attachmentDownload,
@@ -225,6 +234,25 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Hides (or shows again) safety warnings: for everything from [sender], for the one message [messageId], or
+     * both. Old message entries are dropped so that list can't grow forever.
+     */
+    suspend fun setWarningsHidden(hidden: Boolean, sender: String? = null, messageId: String? = null) {
+        context.settingsStore.edit {
+            if (sender != null) {
+                val a = sender.trim().lowercase()
+                val current = it[trustedSendersKey].orEmpty()
+                it[trustedSendersKey] = if (hidden) current + a else current - a
+            }
+            if (messageId != null) {
+                val current = it[safeMessagesKey].orEmpty()
+                val kept = if (current.size >= MAX_SAFE_MESSAGES) current.drop(current.size / 2).toSet() else current
+                it[safeMessagesKey] = if (hidden) kept + messageId else kept - messageId
+            }
+        }
+    }
+
     suspend fun setConfirmDelete(enabled: Boolean) {
         context.settingsStore.edit { it[confirmDeleteKey] = enabled }
     }
@@ -268,6 +296,7 @@ class SettingsRepository @Inject constructor(
     private inline fun <reified E : Enum<E>> String?.toEnum(): E? = this?.let { runCatching { enumValueOf<E>(it) }.getOrNull() }
 
     private companion object {
+        const val MAX_SAFE_MESSAGES = 500
         const val ACCOUNT_NOTIFY_PREFIX = "notify_mode_account_"
     }
 }

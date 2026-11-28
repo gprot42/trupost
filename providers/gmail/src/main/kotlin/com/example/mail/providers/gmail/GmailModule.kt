@@ -19,6 +19,7 @@ object GmailNetworkModule {
     fun provideGmailApi(): GmailApi = GmailApi.create(
         // Deliberately no HTTP logging interceptor: bodies contain mail and headers contain tokens.
         OkHttpClient.Builder()
+            .addInterceptor(GmailPacing())
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build(),

@@ -19,6 +19,8 @@ import com.example.mail.core.model.SystemLabels
 import com.example.mail.core.model.MailFolder
 import com.example.mail.core.data.FolderRepository
 import com.example.mail.core.data.MailSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import com.example.mail.core.data.MailActions
@@ -120,8 +122,17 @@ class ThreadViewModel @Inject constructor(
 
     /** Privacy & security assessment per message ID, for messages whose body is loaded. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val security: StateFlow<Map<String, MessageSecurity>> = messages.filterNotNull()
-        .mapLatest { ms -> ms.filter { it.body != null }.associate { it.summary.id.value to securityRepo.assess(it) } }
+    val security: StateFlow<Map<String, MessageSecurity>> = combine(
+        messages.filterNotNull(),
+        settingsRepo.settings.map { it.trustedSenders to it.safeMessages }.distinctUntilChanged(),
+        ::Pair,
+    ).mapLatest { (ms, marks) ->
+        val (trusted, safe) = marks
+        ms.filter { it.body != null }.associate { m ->
+            val id = m.summary.id.value
+            id to securityRepo.assess(m).copy(markedSafe = id in safe, senderTrusted = m.summary.from.address.lowercase() in trusted)
+        }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val cards: StateFlow<List<AssistantCard>> =
@@ -221,6 +232,14 @@ class ThreadViewModel @Inject constructor(
 
     fun snooze(atMillis: Long) = closeAfter(moveOn = true) { rules.snooze(threadId, atMillis) }
 
+    fun markSafe(messageId: String, safe: Boolean) {
+        viewModelScope.launch { settingsRepo.setWarningsHidden(safe, messageId = messageId) }
+    }
+
+    fun trustSender(address: String, trusted: Boolean) {
+        viewModelScope.launch { settingsRepo.setWarningsHidden(trusted, sender = address) }
+    }
+
     fun alwaysLoadImagesFrom(address: String) {
         viewModelScope.launch { settingsRepo.setImagesFromSender(address, always = true) }
     }
@@ -275,9 +294,12 @@ class ThreadViewModel @Inject constructor(
     fun loadBodies() {
         _bodyLoadFailed.value = false
         viewModelScope.launch {
-            runCatching { mail.ensureBodies(threadId) }.onFailure {
-                MailLog.w(TAG, "body load failed", it)
-                _bodyLoadFailed.value = true
+            // A dropped connection or a busy server usually clears in seconds: try again quietly before saying so.
+            for (wait in BODY_RETRY_WAITS_MS) {
+                val failure = runCatching { mail.ensureBodies(threadId) }.exceptionOrNull() ?: return@launch
+                if (failure is CancellationException) throw failure
+                MailLog.w(TAG, "body load failed${if (wait > 0) "; trying again in $wait ms" else ""}", failure)
+                if (wait == 0L) _bodyLoadFailed.value = true else delay(wait)
             }
         }
     }
@@ -297,5 +319,8 @@ class ThreadViewModel @Inject constructor(
         const val ARG_THREAD_ID = "threadId"
         const val ARG_MESSAGE_ID = "messageId"
         private const val TAG = "Thread"
+
+        /** Pauses after each failed try; the last one (0) gives up and shows "Couldn't load". */
+        private val BODY_RETRY_WAITS_MS = listOf(2_000L, 5_000L, 0L)
     }
 }

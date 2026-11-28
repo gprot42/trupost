@@ -3,6 +3,7 @@ package com.example.mail.core.safety
 import org.jsoup.Jsoup
 import java.net.IDN
 import java.net.URI
+import java.net.URLDecoder
 
 enum class Status { PASS, WARN, FAIL, INFO }
 
@@ -133,7 +134,7 @@ object Safety {
         return Jsoup.parse(html).select("a[href]").mapNotNull { a ->
             val href = a.attr("href").trim()
             if (!href.startsWith("http", ignoreCase = true)) return@mapNotNull null
-            val host = runCatching { URI(href).host?.lowercase() }.getOrNull() ?: return@mapNotNull null
+            val host = destinationHost(href) ?: return@mapNotNull null
             val text = a.text().trim()
             val claimed = domainInText.find(text)?.groupValues?.get(1)?.lowercase()
             val says = claimed?.let { "says $it but " }.orEmpty()
@@ -148,6 +149,33 @@ object Safety {
             }
         }.distinctBy { it.actualHost to it.text }
     }
+
+    /**
+     * Where a link really ends up. Calendar invitations and some mail services wrap every link in their own
+     * redirect (google.com/url?q=…, Outlook "safe links"); the address inside is the real destination, and
+     * judging the wrapper would flag every such link as lying about where it goes.
+     */
+    fun destinationHost(href: String): String? {
+        var uri = runCatching { URI(href) }.getOrNull() ?: return null
+        repeat(MAX_REDIRECT_DEPTH) { uri = wrappedDestination(uri) ?: return uri.host?.lowercase() }
+        return uri.host?.lowercase()
+    }
+
+    /** The address a redirect link carries inside it, or null if [uri] isn't one of the known wrappers. */
+    private fun wrappedDestination(uri: URI): URI? {
+        val host = uri.host?.lowercase().orEmpty()
+        val names = when {
+            Domains.registrable(host) == "google.com" && uri.path == "/url" -> listOf("q", "url")
+            host.endsWith(".safelinks.protection.outlook.com") -> listOf("url")
+            else -> emptyList()
+        }
+        val inner = uri.rawQuery.orEmpty().split('&').map { it.substringBefore('=') to it.substringAfter('=', "") }
+            .firstOrNull { (name, value) -> name in names && value.isNotEmpty() }?.second
+        return inner?.let { runCatching { URI(URLDecoder.decode(it, "UTF-8")) }.getOrNull() }
+            ?.takeIf { it.host != null && it.scheme?.startsWith("http", ignoreCase = true) == true }
+    }
+
+    private const val MAX_REDIRECT_DEPTH = 3
 
     private fun links(html: String?): Check {
         val issues = linkIssues(html)

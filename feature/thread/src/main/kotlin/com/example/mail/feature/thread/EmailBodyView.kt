@@ -7,6 +7,9 @@ import android.graphics.Color
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
@@ -17,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.mail.core.html.HtmlSanitizer
 import com.example.mail.core.model.MessageBody
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -73,11 +77,48 @@ private fun createLockedDownWebView(context: android.content.Context, onLink: (U
         safeBrowsingEnabled = true
         setSupportZoom(false)
     }
+    setOnTouchListener(SidewaysScroll(ViewConfiguration.get(context).scaledTouchSlop))
     webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (request.url.scheme?.lowercase() in EXTERNAL_SCHEMES) onLink(request.url)
             return true
         }
+    }
+}
+
+/**
+ * Lets a wide email (a table, a long line) be dragged left and right. The message sits in a list that scrolls up
+ * and down, and without this the list takes every drag that isn't perfectly level. While the finger is down on a
+ * body that is wider than the screen, the list is asked to wait; once the direction is clear, a sideways drag stays
+ * with the body and anything else is handed back to the list.
+ */
+private class SidewaysScroll(private val slop: Int) : View.OnTouchListener {
+    private var startX = 0f
+    private var startY = 0f
+    private var decided = false
+
+    @SuppressLint("ClickableViewAccessibility") // Only watches the drag; never consumes it, so taps still work.
+    override fun onTouch(view: View, event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                startX = event.x
+                startY = event.y
+                decided = false
+                val wide = view.canScrollHorizontally(1) || view.canScrollHorizontally(-1)
+                view.parent?.requestDisallowInterceptTouchEvent(wide)
+            }
+            MotionEvent.ACTION_MOVE -> if (!decided) {
+                val dx = event.x - startX
+                val dy = event.y - startY
+                if (abs(dx) > slop || abs(dy) > slop) {
+                    decided = true
+                    val sideways = abs(dx) > abs(dy) && view.canScrollHorizontally(if (dx < 0) 1 else -1)
+                    view.parent?.requestDisallowInterceptTouchEvent(sideways)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return false
     }
 }
 

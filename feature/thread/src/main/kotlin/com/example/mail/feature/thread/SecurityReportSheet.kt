@@ -28,13 +28,21 @@ import com.example.mail.core.designsystem.icon.MailIcons
 import com.example.mail.core.designsystem.theme.MailTheme
 import com.example.mail.core.designsystem.theme.Space
 import com.example.mail.core.designsystem.theme.Tint
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.mail.core.safety.Level
 import com.example.mail.core.safety.CheckId
 import com.example.mail.core.safety.Status
 
 /** The full per-message report behind the privacy shield: what was blocked, and how the sender checks out. */
+/** Lets the report say "this is fine": for this one message, or for everything from [sender]. */
+class ReportTrust(val sender: String, val onSafe: (Boolean) -> Unit, val onTrust: (Boolean) -> Unit)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SecurityReportSheet(security: MessageSecurity, onDismiss: () -> Unit) {
+fun SecurityReportSheet(security: MessageSecurity, onDismiss: () -> Unit, trust: ReportTrust? = null) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter).padding(bottom = Space.xl),
@@ -76,6 +84,7 @@ fun SecurityReportSheet(security: MessageSecurity, onDismiss: () -> Unit) {
                 val extra = if (c.id == CheckId.LINKS) security.safety.linkIssues.joinToString("") { "\n• “${it.text.take(60)}” ${it.reason}" } else ""
                 ReportRow(title, c.detail + extra, c.status)
             }
+            if (trust != null) TrustChoices(security, trust)
             Text(stringResource(R.string.report_local), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -97,6 +106,43 @@ private fun ReportRow(title: String, detail: String, status: Status) {
         Column(Modifier.padding(start = Space.m)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * "This message is safe" and "Trust this sender", or the way back once either was chosen. Shown only when there
+ * is (or was) a warning to dismiss.
+ */
+@Composable
+private fun TrustChoices(security: MessageSecurity, trust: ReportTrust) {
+    val warned = security.safety.level != Level.OK
+    if (!warned && !security.markedSafe) return
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        if (security.warningHidden) {
+            Text(
+                stringResource(if (security.markedSafe) R.string.report_marked_safe else R.string.report_sender_trusted, trust.sender),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            TextButton(
+                onClick = {
+                    if (security.markedSafe) trust.onSafe(false)
+                    if (security.senderTrusted) trust.onTrust(false)
+                },
+            ) { Text(stringResource(R.string.report_warn_again)) }
+        } else {
+            OutlinedButton(onClick = { trust.onSafe(true) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.report_mark_safe))
+            }
+            // A message that may be forged can't be waved through by trusting the name it borrowed.
+            if (security.safety.level == Level.CAUTION) {
+                OutlinedButton(onClick = { trust.onTrust(true) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.report_trust_sender, trust.sender), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(stringResource(R.string.report_trust_note), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
         }
     }
 }

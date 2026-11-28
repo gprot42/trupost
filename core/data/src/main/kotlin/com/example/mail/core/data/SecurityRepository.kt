@@ -5,6 +5,7 @@ import com.example.mail.core.database.dao.RulesDao
 import com.example.mail.core.database.entity.SenderEntity
 import com.example.mail.core.html.Trackers
 import com.example.mail.core.model.MessageDetail
+import com.example.mail.core.safety.Level
 import com.example.mail.core.safety.Safety
 import com.example.mail.core.safety.SafetyInput
 import com.example.mail.core.safety.SafetyReport
@@ -19,7 +20,20 @@ data class MessageSecurity(
     /** Null for plain-text mail (no images, so nothing to track). */
     val trackers: Trackers.Report?,
     val readReceiptRequested: Boolean,
-)
+    /** You dismissed this message's warning as safe. */
+    val markedSafe: Boolean = false,
+    /** You trust this sender, which hides "be careful" notes on their mail. */
+    val senderTrusted: Boolean = false,
+) {
+    /**
+     * The warning banner stays away. Trusting a sender never hides "this may be forged": pretending to be someone
+     * you trust is exactly what such a message does. Only marking that one message safe does.
+     */
+    val warningHidden: Boolean get() = markedSafe || (senderTrusted && safety.level != Level.DANGER)
+
+    /** There is a warning and it hasn't been dismissed: show the banner, and ask before opening links. */
+    val warns: Boolean get() = safety.level != Level.OK && !warningHidden
+}
 
 @Singleton
 class SecurityRepository @Inject constructor(

@@ -139,7 +139,7 @@ fun ThreadRoute(
         date = stringResource(R.string.thread_print_date),
     )
     var confirmDelete by remember { mutableStateOf(false) }
-    var report by remember { mutableStateOf<MessageSecurity?>(null) }
+    var reportFor by remember { mutableStateOf<String?>(null) }
     var confirmLink by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val context = LocalContext.current
@@ -199,7 +199,7 @@ fun ThreadRoute(
         onTrack = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
         onWhy = { explaining = it },
         security = security,
-        onReport = { _, sec -> report = sec },
+        onReport = { message, _ -> reportFor = message.summary.id.value },
         suggestions = suggestions,
         onSmartReply = onSmartReply,
         place = place,
@@ -211,7 +211,7 @@ fun ThreadRoute(
             val host = uri.host.orEmpty()
             val flagged = sec?.safety?.linkIssues?.firstOrNull { it.actualHost.equals(host, ignoreCase = true) }
             // In suspicious mail, or for a link whose text lies, show where it really goes before leaving.
-            if (flagged != null || (sec != null && sec.safety.level != Level.OK)) {
+            if (flagged != null || sec?.warns == true) {
                 confirmLink = uri to (flagged?.reason ?: "")
             } else {
                 openExternally(context, uri)
@@ -219,7 +219,19 @@ fun ThreadRoute(
         },
     )
 
-    report?.let { SecurityReportSheet(it, onDismiss = { report = null }) }
+    reportFor?.let { id ->
+        val sec = security[id]
+        val sender = messages?.firstOrNull { it.summary.id.value == id }?.summary?.from?.address
+        if (sec == null || sender == null) {
+            reportFor = null
+        } else {
+            SecurityReportSheet(
+                sec,
+                onDismiss = { reportFor = null },
+                trust = ReportTrust(sender, onSafe = { viewModel.markSafe(id, it) }, onTrust = { viewModel.trustSender(sender, it) }),
+            )
+        }
+    }
 
     if (aiOpen) {
         ThreadAiSheet(ai, onAsk = aiViewModel::ask, onConsent = aiViewModel::consent, onDismiss = { aiViewModel.cancel(); aiOpen = false })
@@ -554,7 +566,7 @@ private fun ExpandedMessage(
         }
 
         // Warning first: if the sender looks fake, say so before anything else.
-        security?.safety?.takeIf { it.level != Level.OK }?.let { report ->
+        security?.takeIf { it.warns }?.safety?.let { report ->
             Notice(
                 text = report.headline.orEmpty(),
                 tone = if (report.level == Level.DANGER) NoticeTone.Warning else NoticeTone.Caution,
