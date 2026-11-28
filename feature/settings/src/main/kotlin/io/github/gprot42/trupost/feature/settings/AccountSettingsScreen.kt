@@ -398,7 +398,7 @@ private fun NotificationSection(
 ) {
     SettingsGroup(stringResource(R.string.account_notifications)) {
         row { SettingRow(stringResource(R.string.settings_notify_for), notifyLabel, onClick = onNotify) }
-        if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.DEMO)) {
+        if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.JMAP, Provider.DEMO)) {
             row {
                 SettingRow(stringResource(R.string.autoreply_row), stringResource(R.string.autoreply_row_detail), chevron = true, onClick = onAutoReply)
             }

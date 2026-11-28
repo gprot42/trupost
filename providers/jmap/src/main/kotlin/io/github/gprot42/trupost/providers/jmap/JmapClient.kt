@@ -111,7 +111,7 @@ class JmapClient(private val config: JmapConfig, private val secret: String, htt
     suspend fun call(vararg calls: Pair<String, JsonObject>): Map<String, JsonObject> = withContext(Dispatchers.IO) {
         val s = session()
         val request = buildJsonObject {
-            put("using", buildJsonArray { add(CORE); add(MAIL); add(SUBMISSION) }.let { it })
+            put("using", buildJsonArray { add(CORE); add(MAIL); add(SUBMISSION); add(VACATION) })
             put(
                 "methodCalls",
                 buildJsonArray {
@@ -208,6 +208,7 @@ class JmapClient(private val config: JmapConfig, private val secret: String, htt
         const val CORE = "urn:ietf:params:jmap:core"
         const val MAIL = "urn:ietf:params:jmap:mail"
         const val SUBMISSION = "urn:ietf:params:jmap:submission"
+        const val VACATION = "urn:ietf:params:jmap:vacationresponse"
         private val JSON = "application/json".toMediaType()
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403

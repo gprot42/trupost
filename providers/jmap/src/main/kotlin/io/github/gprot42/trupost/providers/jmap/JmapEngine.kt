@@ -29,7 +29,10 @@ import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.PermanentFailureException
 import io.github.gprot42.trupost.core.sync.ReauthRequiredException
+import io.github.gprot42.trupost.core.sync.AutoReply
+import io.github.gprot42.trupost.core.sync.RemoteDraft
 import io.github.gprot42.trupost.core.sync.RemoteFolder
+import io.github.gprot42.trupost.core.sync.ServerDrafts
 import io.github.gprot42.trupost.core.sync.SyncResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -63,7 +66,7 @@ class JmapEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine {
+) : MailEngine, ServerDrafts {
     override val provider = Provider.JMAP
 
     /** How a client is made; tests point it at a server that advertises an address they can't reach directly. */
@@ -432,6 +435,98 @@ class JmapEngine @Inject constructor(
 
     override suspend fun signOut(account: Account) = tokenStore.remove(account.id.value)
 
+    // ---- drafts on the server, so a message started here can be finished elsewhere ----
+
+    override suspend fun saveDraft(account: Account, message: OutgoingMessage, replaces: String?): RemoteDraft? = withClient(account) { c ->
+        val drafts = mailboxes(c).byRole["drafts"] ?: return@withClient null
+        val blob = c.upload(MimeBuilder.build(message), "message/rfc822")
+        val r = c.call(
+            "Email/import" to buildJsonObject {
+                put(
+                    "emails",
+                    buildJsonObject {
+                        put(
+                            "d",
+                            buildJsonObject {
+                                put("blobId", blob)
+                                put("mailboxIds", buildJsonObject { put(drafts, true) })
+                                put("keywords", buildJsonObject { put("\$draft", true); put("\$seen", true) })
+                            },
+                        )
+                    },
+                )
+            },
+        ).getValue("c0")
+        val id = r.obj("created")?.obj("d")?.string("id") ?: return@withClient null
+        // The new copy is saved before the old one goes, so a failure never loses the draft.
+        replaces?.takeIf { it != id }?.let { old -> runCatching { destroy(c, old) } }
+        RemoteDraft(id, blob)
+    }
+
+    override suspend fun deleteDraft(account: Account, remoteId: String) = withClient(account) { c -> destroy(c, remoteId) }
+
+    override suspend fun listDrafts(account: Account): List<RemoteDraft>? = withClient(account) { c ->
+        val drafts = mailboxes(c).byRole["drafts"] ?: return@withClient null
+        c.call(
+            "Email/query" to buildJsonObject { put("filter", buildJsonObject { put("inMailbox", drafts) }); put("limit", DRAFTS_LIMIT) },
+            "Email/get" to buildJsonObject {
+                put("#ids", buildJsonObject { put("resultOf", "c0"); put("name", "Email/query"); put("path", "/ids") })
+                put("properties", buildJsonArray { add("id"); add("blobId") })
+            },
+        ).getValue("c1").array("list").mapNotNull { it.asObject() }
+            .mapNotNull { d -> d.string("id")?.let { RemoteDraft(it, d.string("blobId").orEmpty()) } }
+    }
+
+    override suspend fun fetchDraft(account: Account, remoteId: String): ByteArray? = withClient(account) { c ->
+        val blob = c.call(
+            "Email/get" to buildJsonObject { put("ids", buildJsonArray { add(remoteId) }); put("properties", buildJsonArray { add("blobId") }) },
+        ).getValue("c0").array("list").firstOrNull()?.asObject()?.string("blobId") ?: return@withClient null
+        c.download(blob, "draft.eml", "message/rfc822")
+    }
+
+    /** Deletes an email for good (drafts don't go through Trash). Already gone is fine. */
+    private suspend fun destroy(c: JmapClient, id: String) {
+        c.call("Email/set" to buildJsonObject { put("destroy", buildJsonArray { add(id) }) })
+    }
+
+    // ---- out-of-office (JMAP's VacationResponse) ----
+
+    override suspend fun autoReply(account: Account): AutoReply = withClient(account) { c ->
+        val v = c.call("VacationResponse/get" to buildJsonObject { put("ids", buildJsonArray { add(SINGLETON) }) })
+            .getValue("c0").array("list").firstOrNull()?.asObject()
+        val ends = v?.string("toDate")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+        AutoReply(
+            enabled = (v?.get("isEnabled") as? JsonPrimitive)?.booleanOrNull == true && (ends == null || ends > System.currentTimeMillis()),
+            subject = v?.string("subject").orEmpty(),
+            message = v?.string("textBody").orEmpty(),
+            endsAtMillis = ends,
+        )
+    }
+
+    override suspend fun setAutoReply(account: Account, reply: AutoReply) = withClient(account) { c ->
+        val r = c.call(
+            "VacationResponse/set" to buildJsonObject {
+                put(
+                    "update",
+                    buildJsonObject {
+                        put(
+                            SINGLETON,
+                            buildJsonObject {
+                                put("isEnabled", reply.enabled)
+                                put("subject", reply.subject.ifBlank { null })
+                                put("textBody", reply.message)
+                                put("fromDate", JsonNull)
+                                put("toDate", reply.endsAtMillis?.let { Instant.ofEpochMilli(it).toString() })
+                            },
+                        )
+                    },
+                )
+            },
+        ).getValue("c0")
+        r.obj("notUpdated")?.takeIf { it.isNotEmpty() }?.let { throw PermanentFailureException("server refused the reply: $it") }
+        Unit
+    }
+
     // ---- connection ----
 
     @Suppress("ThrowsCount") // gone, never set up, or signed out: each one is handled differently
@@ -461,6 +556,8 @@ class JmapEngine @Inject constructor(
         private const val FULL_LIMIT = 1000
         private const val CHANGES_PAGE = 500
         private const val SEARCH_LIMIT = 50
+        private const val DRAFTS_LIMIT = 500
+        private const val SINGLETON = "singleton"
         private const val MAX_BODY_BYTES = 2_000_000
         private const val H_UNSUBSCRIBE = "header:List-Unsubscribe:asRaw"
         private const val H_UNSUBSCRIBE_POST = "header:List-Unsubscribe-Post:asRaw"

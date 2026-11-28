@@ -127,7 +127,20 @@ class JmapLiveServerTest {
         engine.send(alice, OutgoingMessage(from = EmailAddress(alice.email), to = listOf(EmailAddress(alice.email)), subject = "$subject push", body = "x"))
         pushed.await()
 
-        assertEquals(alice.email, alice.email)
+        // Drafts on the server: saved, listed, read back, replaced, deleted; never shown as mail.
+        val draft = engine.saveDraft(alice, OutgoingMessage(EmailAddress(alice.email), listOf(EmailAddress(alice.email)), subject = "Draft $tag", body = "half"), null)!!
+        assertTrue(engine.listDrafts(alice)!!.any { it.remoteId == draft.remoteId })
+        assertTrue(String(engine.fetchDraft(alice, draft.remoteId)!!).contains("Draft $tag"))
+        val second = engine.saveDraft(alice, OutgoingMessage(EmailAddress(alice.email), listOf(EmailAddress(alice.email)), subject = "Draft $tag v2", body = "more"), draft.remoteId)!!
+        assertFalse(engine.listDrafts(alice)!!.any { it.remoteId == draft.remoteId })
+        engine.deleteDraft(alice, second.remoteId)
+        assertFalse(engine.listDrafts(alice)!!.any { it.remoteId == second.remoteId })
+
+        // Out-of-office.
+        engine.setAutoReply(alice, io.github.gprot42.trupost.core.sync.AutoReply(true, "Away $tag", "Back soon.", null))
+        assertEquals("Away $tag", engine.autoReply(alice).subject)
+        engine.setAutoReply(alice, io.github.gprot42.trupost.core.sync.AutoReply(false, "", "", null))
+        assertFalse(engine.autoReply(alice).enabled)
     }
 
     private suspend fun bySubjectIn(label: String, subject: String) =

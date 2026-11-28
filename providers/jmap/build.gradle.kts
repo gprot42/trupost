@@ -27,5 +27,6 @@ dependencies {
 
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.room.runtime)
+    androidTestImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
 }
