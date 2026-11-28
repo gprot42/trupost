@@ -81,34 +81,41 @@ class AttachmentStore @Inject constructor(
      * Files of opened encrypted mail are dropped instead: they are made again when next opened.
      */
     suspend fun convertAll(encrypt: Boolean): Int = withContext(Dispatchers.IO) {
-        var converted = 0
-        for (f in messageDao.downloadedFilesBefore(Long.MAX_VALUE)) {
-            val file = File(f.path)
-            if (!file.exists() || cipher.isEncrypted(file) == encrypt) continue
-            try {
-                val target = if (encrypt) cipher.encryptedFile(file.parentFile!!, file.name) else File(file.parentFile, cipher.plainName(file))
-                if (encrypt) {
-                    file.inputStream().use { source -> cipher.write(target) { source.copyTo(it) } }
-                } else {
-                    cipher.read(file).use { source -> target.outputStream().use { source.copyTo(it) } }
-                }
-                messageDao.setAttachmentPath(f.id, target.absolutePath)
-                file.delete()
-                converted++
-            } catch (e: IOException) {
-                MailLog.w(TAG, "couldn't convert a stored attachment; it will download again", e)
-                file.delete()
-                messageDao.forgetDownloadedFiles(listOf(f.id))
-            } catch (e: GeneralSecurityException) {
-                MailLog.w(TAG, "a stored attachment didn't decrypt; it will download again", e)
-                file.delete()
-                messageDao.forgetDownloadedFiles(listOf(f.id))
-            }
-        }
+        val converted = messageDao.downloadedFilesBefore(Long.MAX_VALUE).count { convert(it.id, File(it.path), encrypt) }
         root.listFiles { f -> f.name.startsWith(OPENED_PREFIX) }.orEmpty().forEach { it.deleteRecursively() }
-        // Plain copies left behind (of mail since deleted, or that failed above) shouldn't outlive the switch.
+        // Plain copies left behind (of mail since deleted, or that failed to convert) shouldn't outlive the switch.
         if (encrypt) root.walkTopDown().filter { it.isFile && !cipher.isEncrypted(it) }.forEach { it.delete() }
         converted
+    }
+
+    /** One file into the other form; true if it was converted. A file that can't be is dropped, to download again. */
+    private suspend fun convert(id: String, file: File, encrypt: Boolean): Boolean {
+        if (!file.exists() || cipher.isEncrypted(file) == encrypt) return false
+        return try {
+            val target = if (encrypt) encryptCopy(file) else decryptCopy(file)
+            messageDao.setAttachmentPath(id, target.absolutePath)
+            file.delete()
+            true
+        } catch (e: IOException) {
+            forget(id, file, e)
+        } catch (e: GeneralSecurityException) {
+            forget(id, file, e)
+        }
+    }
+
+    private fun encryptCopy(file: File): File = cipher.encryptedFile(file.parentFile!!, file.name).also { target ->
+        file.inputStream().use { source -> cipher.write(target) { source.copyTo(it) } }
+    }
+
+    private fun decryptCopy(file: File): File = File(file.parentFile, cipher.plainName(file)).also { target ->
+        cipher.read(file).use { source -> target.outputStream().use { source.copyTo(it) } }
+    }
+
+    private suspend fun forget(id: String, file: File, cause: Exception): Boolean {
+        MailLog.w(TAG, "couldn't convert a stored attachment; it will download again", cause)
+        file.delete()
+        messageDao.forgetDownloadedFiles(listOf(id))
+        return false
     }
 
     companion object {
