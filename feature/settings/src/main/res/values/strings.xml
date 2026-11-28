@@ -408,4 +408,25 @@
         <item quantity="one">Sorted %d message</item>
         <item quantity="other">Sorted %d messages</item>
     </plurals>
+    <string name="settings_keywords_network" translatable="false">tor orbot proxy onion anonymous ip address network vpn</string>
+    <string name="net_title">Network</string>
+    <string name="net_route">Route connections through Tor</string>
+    <string name="net_mode_off">Off</string>
+    <string name="net_mode_off_detail">Connect directly. Your mail provider sees your IP address.</string>
+    <string name="net_mode_tor">Tor, through Orbot</string>
+    <string name="net_mode_tor_detail">Needs the Orbot app, running. Your mail provider and image servers see a Tor address instead of yours. Slower.</string>
+    <string name="net_mode_custom">Another proxy</string>
+    <string name="net_mode_custom_detail">An HTTP proxy that supports CONNECT, such as Tor\'s HTTP tunnel on another port or device.</string>
+    <string name="net_mode_custom_set">Through %1$s</string>
+    <string name="net_host">Proxy address</string>
+    <string name="net_port">Port</string>
+    <string name="net_save">Save</string>
+    <string name="net_cancel">Cancel</string>
+    <string name="net_check">Check the connection</string>
+    <string name="net_check_detail">Asks the Tor Project\'s check service whether connections arrive through Tor</string>
+    <string name="net_check_running">Checking…</string>
+    <string name="net_check_tor">Working: connections arrive through Tor</string>
+    <string name="net_check_not_tor">Connected through the proxy, but not through Tor</string>
+    <string name="net_check_failed">Couldn\'t connect. Is Orbot running? Nothing is sent directly meanwhile.</string>
+    <string name="net_footer">With a proxy on, every connection the app makes goes through it, and if it isn\'t running nothing goes out at all. Not covered: sign-in pages and links you open (they open in your browser), Google sign-in through Google Play services, and suggested replies, which check in with Google. For those, use Orbot\'s VPN mode or Gmail with an app password.</string>
 </resources>

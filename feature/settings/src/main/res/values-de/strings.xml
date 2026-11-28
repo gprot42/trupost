@@ -389,4 +389,24 @@
         <item quantity="one">%d Nachricht einsortiert</item>
         <item quantity="other">%d Nachrichten einsortiert</item>
     </plurals>
+    <string name="net_title">Netzwerk</string>
+    <string name="net_route">Verbindungen über Tor leiten</string>
+    <string name="net_mode_off">Aus</string>
+    <string name="net_mode_off_detail">Direkte Verbindung. Dein E-Mail-Anbieter sieht deine IP-Adresse.</string>
+    <string name="net_mode_tor">Tor, über Orbot</string>
+    <string name="net_mode_tor_detail">Braucht die laufende Orbot-App. Dein E-Mail-Anbieter und Bildserver sehen eine Tor-Adresse statt deiner. Langsamer.</string>
+    <string name="net_mode_custom">Anderer Proxy</string>
+    <string name="net_mode_custom_detail">Ein HTTP-Proxy mit CONNECT, etwa der HTTP-Tunnel von Tor auf einem anderen Port oder Gerät.</string>
+    <string name="net_mode_custom_set">Über %1$s</string>
+    <string name="net_host">Proxy-Adresse</string>
+    <string name="net_port">Port</string>
+    <string name="net_save">Speichern</string>
+    <string name="net_cancel">Abbrechen</string>
+    <string name="net_check">Verbindung prüfen</string>
+    <string name="net_check_detail">Fragt den Prüfdienst des Tor-Projekts, ob Verbindungen über Tor ankommen</string>
+    <string name="net_check_running">Wird geprüft…</string>
+    <string name="net_check_tor">Funktioniert: Verbindungen kommen über Tor an</string>
+    <string name="net_check_not_tor">Über den Proxy verbunden, aber nicht über Tor</string>
+    <string name="net_check_failed">Keine Verbindung. Läuft Orbot? Solange wird nichts direkt gesendet.</string>
+    <string name="net_footer">Mit eingeschaltetem Proxy laufen alle Verbindungen der App darüber, und läuft er nicht, geht gar nichts hinaus. Nicht abgedeckt: Anmeldeseiten und Links, die du öffnest (sie öffnen sich im Browser), die Google-Anmeldung über Google Play-Dienste und Antwortvorschläge, die sich bei Google melden. Dafür nutze den VPN-Modus von Orbot oder Gmail mit einem App-Passwort.</string>
 </resources>

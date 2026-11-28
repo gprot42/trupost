@@ -49,6 +49,7 @@ import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 /**
  * Microsoft 365 / Outlook.com via Graph. Inbox, Sent and Deleted Items are synced with delta queries;
@@ -444,7 +445,11 @@ object GraphNetworkModule {
     @Provides
     @Singleton
     fun provideGraphApi(): GraphApi = GraphApi.create(
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build(),
+        OkHttpClient.Builder()
+            .proxySelector(NetworkRoute.proxySelector)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build(),
     )
 }
 

@@ -12,6 +12,10 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import io.github.gprot42.trupost.core.common.NetworkRoute
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @HiltAndroidApp
 class MailApplication : Application(), Configuration.Provider {
@@ -27,6 +31,17 @@ class MailApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything can connect: with Tor on, not one connection may go out directly first.
+        val settings = runBlocking { settingsRepository.current() }
+        NetworkRoute.set(settings.route())
+        WebContentRoute.apply(settings.route())
+        @OptIn(DelicateCoroutinesApi::class)
+        GlobalScope.launch {
+            settingsRepository.settings.map { it.route() }.distinctUntilChanged().collect { via ->
+                NetworkRoute.set(via)
+                WebContentRoute.apply(via)
+            }
+        }
         if (BuildConfig.DEBUG) {
             MailLog.install { level, tag, message, t ->
                 when (level) {

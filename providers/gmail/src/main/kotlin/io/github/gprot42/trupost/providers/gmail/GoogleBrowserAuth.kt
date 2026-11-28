@@ -27,6 +27,7 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlin.coroutines.resumeWithException
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 /** The Google OAuth client ID, supplied by the app module (from local.properties). Blank: not set up. */
 data class GoogleOAuthConfig(val clientId: String) {
@@ -71,7 +72,7 @@ class GoogleBrowserAuth @Inject constructor(
             .setPrompt("consent")
             .apply { if (email != null) setLoginHint(email) }
             .build()
-        val service = AuthorizationService(context)
+        val service = routedAuthorizationService(context)
         return try {
             service.getAuthorizationRequestIntent(request)
         } finally {
@@ -85,7 +86,7 @@ class GoogleBrowserAuth @Inject constructor(
         val error = AuthorizationException.fromIntent(data)
         if (response == null) throw error ?: IOException("Sign-in was cancelled")
         val state = AuthState(response, error)
-        val service = AuthorizationService(context)
+        val service = routedAuthorizationService(context)
         try {
             val tokens = suspendCancellableCoroutine { cont ->
                 service.performTokenRequest(response.createTokenExchangeRequest()) { tokenResponse, ex ->
@@ -111,7 +112,7 @@ class GoogleBrowserAuth @Inject constructor(
     suspend fun accessToken(account: Account): String? {
         val json = tokenStore.get(key(account.id.value)) ?: return null
         val state = runCatching { AuthState.jsonDeserialize(json) }.getOrElse { throw ReauthRequiredException(account.id, it) }
-        val service = AuthorizationService(context)
+        val service = routedAuthorizationService(context)
         try {
             val token = suspendCancellableCoroutine { cont -> freshToken(state, service, account, cont) }
             tokenStore.put(key(account.id.value), state.jsonSerializeString())
@@ -139,7 +140,7 @@ class GoogleBrowserAuth @Inject constructor(
         tokenStore.remove(key(account.id.value))
         if (token == null) return@withContext false
         runCatching {
-            val conn = URL(REVOKE).openConnection() as HttpURLConnection
+            val conn = URL(REVOKE).openConnection(NetworkRoute.javaProxy()) as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
                 conn.connectTimeout = TIMEOUT_MS

@@ -392,4 +392,24 @@
         <item quantity="many">%d mensagens organizadas</item>
         <item quantity="other">%d mensagens organizadas</item>
     </plurals>
+    <string name="net_title">Rede</string>
+    <string name="net_route">Enviar as conexões pelo Tor</string>
+    <string name="net_mode_off">Desativado</string>
+    <string name="net_mode_off_detail">Conexão direta. Seu provedor de e-mail vê seu endereço IP.</string>
+    <string name="net_mode_tor">Tor, pelo Orbot</string>
+    <string name="net_mode_tor_detail">Precisa do app Orbot em execução. Seu provedor de e-mail e os servidores de imagens veem um endereço do Tor em vez do seu. Mais lento.</string>
+    <string name="net_mode_custom">Outro proxy</string>
+    <string name="net_mode_custom_detail">Um proxy HTTP compatível com CONNECT, como o túnel HTTP do Tor em outra porta ou dispositivo.</string>
+    <string name="net_mode_custom_set">Pelo %1$s</string>
+    <string name="net_host">Endereço do proxy</string>
+    <string name="net_port">Porta</string>
+    <string name="net_save">Salvar</string>
+    <string name="net_cancel">Cancelar</string>
+    <string name="net_check">Verificar a conexão</string>
+    <string name="net_check_detail">Pergunta ao serviço de verificação do Projeto Tor se as conexões chegam pelo Tor</string>
+    <string name="net_check_running">Verificando…</string>
+    <string name="net_check_tor">Funcionando: as conexões chegam pelo Tor</string>
+    <string name="net_check_not_tor">Conectado pelo proxy, mas não pelo Tor</string>
+    <string name="net_check_failed">Não foi possível conectar. O Orbot está em execução? Enquanto isso, nada é enviado diretamente.</string>
+    <string name="net_footer">Com um proxy ativado, todas as conexões do app passam por ele, e se ele não estiver em execução nada sai. Não incluído: páginas de login e links que você abre (abrem no navegador), o login do Google pelo Google Play Services e as respostas sugeridas, que se comunicam com o Google. Para isso, use o modo VPN do Orbot ou o Gmail com uma senha de app.</string>
 </resources>

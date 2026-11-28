@@ -37,6 +37,7 @@ import kotlin.concurrent.timerTask
 import java.io.Closeable
 import java.util.Date
 import java.util.Properties
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 data class ImapMessage(
     val uid: Long,
@@ -459,6 +460,8 @@ class ImapClient(
             }
             if (c.imapSecurity != Security.NONE) put("mail.$imap.ssl.checkserveridentity", "true")
             if (c.smtpSecurity != Security.NONE) put("mail.$smtp.ssl.checkserveridentity", "true")
+            // Through the proxy when one is set (Tor): the library asks it to CONNECT to the server by name.
+            putAll(NetworkRoute.mailProperties(listOf(imap, smtp)))
         }
     }
 }

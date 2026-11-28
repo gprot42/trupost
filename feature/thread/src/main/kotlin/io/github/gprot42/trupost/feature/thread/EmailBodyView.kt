@@ -27,6 +27,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 /** How message bodies are drawn: from the Appearance settings, provided once by the conversation screen. */
 data class BodyStyle(
@@ -54,12 +55,14 @@ fun EmailBodyView(
     /** Called for every link tap; the screen decides whether to confirm first. */
     onLink: (Uri) -> Unit = {},
 ) {
+    // While connections go through Tor, the message view may only fetch once it is confirmed to go that way too.
+    val remote = allowRemoteContent && NetworkRoute.webContentAllowed()
     val style = LocalBodyStyle.current
     val linkHandler by rememberUpdatedState(onLink)
     val zoomHandler by rememberUpdatedState(style.onTextZoom)
-    val document by produceState<String?>(null, body, allowRemoteContent, style.dark) {
+    val document by produceState<String?>(null, body, remote, style.dark) {
         value = withContext(Dispatchers.Default) {
-            body.html?.let { HtmlSanitizer.sanitizeHtml(it, allowRemoteContent, style.dark) }
+            body.html?.let { HtmlSanitizer.sanitizeHtml(it, remote, style.dark) }
                 ?: HtmlSanitizer.plainTextToHtml(body.plainText.orEmpty(), style.dark)
         }
     }
@@ -68,8 +71,8 @@ fun EmailBodyView(
         factory = { context -> createLockedDownWebView(context, onLink = { linkHandler(it) }, onZoom = { zoomHandler(it) }) },
         update = { webView ->
             val html = document ?: return@AndroidView
-            webView.settings.blockNetworkLoads = !allowRemoteContent
-            webView.settings.blockNetworkImage = !allowRemoteContent
+            webView.settings.blockNetworkLoads = !remote
+            webView.settings.blockNetworkImage = !remote
             webView.setBackgroundColor(style.background)
             if (webView.settings.textZoom != style.textZoom) webView.settings.textZoom = style.textZoom
             if (webView.tag != html) {

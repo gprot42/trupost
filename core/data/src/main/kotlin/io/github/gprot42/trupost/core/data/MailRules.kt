@@ -30,6 +30,7 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 /** What the user decided about one sender. */
 data class SenderPrefs(val address: String, val blocked: Boolean, val allowed: Boolean, val vip: Boolean, val unsubscribed: Boolean)
@@ -209,6 +210,7 @@ class Unsubscriber @Inject constructor(
     private val engines: EngineRegistry,
 ) {
     private val http = OkHttpClient.Builder()
+        .proxySelector(NetworkRoute.proxySelector)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .followRedirects(false) // a one-click endpoint must answer directly; don't follow it somewhere else

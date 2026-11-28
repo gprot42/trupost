@@ -23,6 +23,7 @@ import java.net.URL
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 /**
  * Gets Gmail access tokens through Google Play services' AuthorizationClient.
@@ -84,7 +85,7 @@ class GmailAuthorizer @Inject constructor(
         runCatching {
             val result = authorize(account.email)
             val token = result.accessToken?.takeIf { !result.hasResolution() } ?: return@runCatching false
-            val conn = URL(REVOKE_URL).openConnection() as HttpURLConnection
+            val conn = URL(REVOKE_URL).openConnection(NetworkRoute.javaProxy()) as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
                 conn.connectTimeout = TIMEOUT_MS

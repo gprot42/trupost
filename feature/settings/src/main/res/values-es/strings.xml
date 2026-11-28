@@ -392,4 +392,24 @@
         <item quantity="many">Se clasificaron %d mensajes</item>
         <item quantity="other">Se clasificaron %d mensajes</item>
     </plurals>
+    <string name="net_title">Red</string>
+    <string name="net_route">Enviar las conexiones por Tor</string>
+    <string name="net_mode_off">Desactivado</string>
+    <string name="net_mode_off_detail">Conexión directa. Tu proveedor de correo ve tu dirección IP.</string>
+    <string name="net_mode_tor">Tor, mediante Orbot</string>
+    <string name="net_mode_tor_detail">Necesita la aplicación Orbot en marcha. Tu proveedor de correo y los servidores de imágenes ven una dirección de Tor en lugar de la tuya. Más lento.</string>
+    <string name="net_mode_custom">Otro proxy</string>
+    <string name="net_mode_custom_detail">Un proxy HTTP compatible con CONNECT, como el túnel HTTP de Tor en otro puerto o dispositivo.</string>
+    <string name="net_mode_custom_set">Mediante %1$s</string>
+    <string name="net_host">Dirección del proxy</string>
+    <string name="net_port">Puerto</string>
+    <string name="net_save">Guardar</string>
+    <string name="net_cancel">Cancelar</string>
+    <string name="net_check">Comprobar la conexión</string>
+    <string name="net_check_detail">Pregunta al servicio de comprobación del Proyecto Tor si las conexiones llegan por Tor</string>
+    <string name="net_check_running">Comprobando…</string>
+    <string name="net_check_tor">Funciona: las conexiones llegan por Tor</string>
+    <string name="net_check_not_tor">Conectado mediante el proxy, pero no por Tor</string>
+    <string name="net_check_failed">No se pudo conectar. ¿Está Orbot en marcha? Mientras tanto no se envía nada directamente.</string>
+    <string name="net_footer">Con un proxy activado, todas las conexiones de la aplicación pasan por él, y si no está en marcha no sale nada. No incluye: las páginas de inicio de sesión y los enlaces que abres (se abren en el navegador), el inicio de sesión de Google mediante Google Play Services ni las respuestas sugeridas, que contactan con Google. Para eso, usa el modo VPN de Orbot o Gmail con una contraseña de aplicación.</string>
 </resources>

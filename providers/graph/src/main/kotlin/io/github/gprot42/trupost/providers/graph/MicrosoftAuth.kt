@@ -12,7 +12,6 @@ import net.openid.appauth.AuthState
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationRequest
 import net.openid.appauth.AuthorizationResponse
-import net.openid.appauth.AuthorizationService
 import net.openid.appauth.AuthorizationServiceConfiguration
 import net.openid.appauth.ResponseTypeValues
 import java.io.IOException
@@ -45,7 +44,7 @@ class MicrosoftAuth @Inject constructor(
             .setScopes(SCOPES)
             .setPrompt("select_account")
             .build()
-        val service = AuthorizationService(context)
+        val service = routedAuthorizationService(context)
         return try {
             service.getAuthorizationRequestIntent(request)
         } finally {
@@ -59,7 +58,7 @@ class MicrosoftAuth @Inject constructor(
         val error = AuthorizationException.fromIntent(data)
         if (response == null) throw error ?: IOException("Sign-in was cancelled")
         val state = AuthState(response, error)
-        val service = AuthorizationService(context)
+        val service = routedAuthorizationService(context)
         try {
             val tokens = suspendCancellableCoroutine { cont ->
                 service.performTokenRequest(response.createTokenExchangeRequest()) { tokenResponse, ex ->
@@ -77,7 +76,7 @@ class MicrosoftAuth @Inject constructor(
     suspend fun accessToken(account: Account): String {
         val json = tokenStore.get(account.id.value) ?: throw ReauthRequiredException(account.id)
         val state = runCatching { AuthState.jsonDeserialize(json) }.getOrElse { throw ReauthRequiredException(account.id, it) }
-        val service = AuthorizationService(context)
+        val service = routedAuthorizationService(context)
         try {
             val token = suspendCancellableCoroutine { cont ->
                 state.performActionWithFreshTokens(service) { accessToken, _, ex ->

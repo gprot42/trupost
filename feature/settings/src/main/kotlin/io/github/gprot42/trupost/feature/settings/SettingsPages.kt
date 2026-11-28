@@ -93,6 +93,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_app_lock, SettingsPage.PRIVACY, R.string.settings_keywords_lock),
         Entry(R.string.settings_screener_toggle, SettingsPage.PRIVACY, R.string.settings_keywords_screener),
         Entry(R.string.settings_remote_images, SettingsPage.PRIVACY, R.string.settings_keywords_images),
+        Entry(R.string.net_route, SettingsPage.PRIVACY, R.string.settings_keywords_network),
         Entry(R.string.settings_vips, SettingsPage.PRIVACY),
         Entry(R.string.settings_blocked, SettingsPage.PRIVACY),
         Entry(R.string.settings_image_senders, SettingsPage.PRIVACY),
@@ -314,6 +315,7 @@ private fun PrivacyPage(state: SettingsUiState, viewModel: SettingsViewModel, on
             )
         }
     }
+    NetworkGroup()
     PeopleGroups(state, viewModel)
 }
 

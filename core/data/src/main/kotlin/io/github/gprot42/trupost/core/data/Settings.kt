@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 enum class SwipeAction { ARCHIVE, DELETE, READ_TOGGLE, SNOOZE, NONE }
 
@@ -34,6 +35,9 @@ enum class ListDensity { COMFORTABLE, COMPACT }
 
 /** When attachments of new mail are downloaded ahead of time, so they open instantly and offline. */
 enum class AttachmentDownload { ON_TAP, WIFI, ALWAYS }
+
+/** How the app's connections leave the phone: directly, through Tor (Orbot), or through a proxy you name. */
+enum class ProxyMode { OFF, TOR, CUSTOM }
 
 data class MailSettings(
     /** Swipe from right to left (the most common, easiest one-handed gesture). */
@@ -96,13 +100,28 @@ data class MailSettings(
     val density: ListDensity = ListDensity.COMFORTABLE,
     /** Off: every message is its own row and opens on its own, and actions apply to that message only. */
     val groupConversations: Boolean = true,
+    val proxyMode: ProxyMode = ProxyMode.OFF,
+    /** For [ProxyMode.CUSTOM]: an HTTP proxy that supports CONNECT. */
+    val proxyHost: String = "",
+    val proxyPort: Int = ORBOT_HTTP_PORT,
 ) {
+    /** Where connections go with these settings; null for direct. */
+    fun route(): NetworkRoute.Via? = when (proxyMode) {
+        ProxyMode.OFF -> null
+        ProxyMode.TOR -> NetworkRoute.Via(ORBOT_HOST, ORBOT_HTTP_PORT)
+        ProxyMode.CUSTOM -> NetworkRoute.Via(proxyHost, proxyPort)
+    }
+
     fun notifyModeFor(accountId: String): NotifyMode = accountNotify[accountId] ?: notifyMode
 
     fun loadsImagesFrom(address: String): Boolean = remoteImages == RemoteImages.ALWAYS || address.lowercase() in imageSenders
 
     companion object {
         val UNDO_SEND_CHOICES = listOf(5, 10, 20, 30)
+
+        /** Orbot's HTTP tunnel (Tor's HTTPTunnelPort), on by default in Orbot. */
+        const val ORBOT_HOST = "127.0.0.1"
+        const val ORBOT_HTTP_PORT = 8118
         val TEXT_ZOOM_CHOICES = listOf(100, 125, 150, 175, 200, 250, 300)
         const val MIN_TEXT_ZOOM = 75
         const val MAX_TEXT_ZOOM = 300
@@ -151,6 +170,9 @@ class SettingsRepository @Inject constructor(
     private val instantMailKey = booleanPreferencesKey("instant_mail")
     private val densityKey = stringPreferencesKey("list_density")
     private val groupKey = booleanPreferencesKey("group_conversations")
+    private val proxyModeKey = stringPreferencesKey("proxy_mode")
+    private val proxyHostKey = stringPreferencesKey("proxy_host")
+    private val proxyPortKey = intPreferencesKey("proxy_port")
 
     val settings: Flow<MailSettings> = context.settingsStore.data.map { p ->
         val defaults = MailSettings()
@@ -189,6 +211,9 @@ class SettingsRepository @Inject constructor(
             backgroundSyncMinutes = p[backgroundSyncKey]?.takeIf { it in MailSettings.BACKGROUND_SYNC_CHOICES } ?: defaults.backgroundSyncMinutes,
             density = p[densityKey].toEnum<ListDensity>() ?: defaults.density,
             groupConversations = p[groupKey] ?: defaults.groupConversations,
+            proxyMode = p[proxyModeKey].toEnum<ProxyMode>() ?: defaults.proxyMode,
+            proxyHost = p[proxyHostKey] ?: defaults.proxyHost,
+            proxyPort = p[proxyPortKey]?.takeIf { it in 1..MAX_PORT } ?: defaults.proxyPort,
         )
     }
 
@@ -264,6 +289,16 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAttachmentKeepDays(days: Int) {
         context.settingsStore.edit { it[attachmentKeepKey] = days }
+    }
+
+    /** For [ProxyMode.CUSTOM], [host] and [port] must be set; they are kept for next time otherwise. */
+    suspend fun setProxy(mode: ProxyMode, host: String, port: Int) {
+        require(mode != ProxyMode.CUSTOM || (host.isNotBlank() && port in 1..MAX_PORT)) { "incomplete proxy" }
+        context.settingsStore.edit {
+            it[proxyModeKey] = mode.name
+            it[proxyHostKey] = host.trim()
+            it[proxyPortKey] = port
+        }
     }
 
     suspend fun setInstantMail(enabled: Boolean) {
@@ -367,5 +402,6 @@ class SettingsRepository @Inject constructor(
         const val MAX_SAFE_MESSAGES = 500
         const val ACCOUNT_NOTIFY_PREFIX = "notify_mode_account_"
         const val ALIAS_SIGNATURE_PREFIX = "alias_sig_"
+        const val MAX_PORT = 65_535
     }
 }

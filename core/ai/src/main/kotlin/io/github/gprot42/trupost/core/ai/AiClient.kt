@@ -25,6 +25,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import io.github.gprot42.trupost.core.common.NetworkRoute
 
 /** One question for a model: standing instructions plus the user's content. */
 data class AiRequest(
@@ -175,6 +176,7 @@ class AiClient(
 
         /** Heavy reasoning can think for minutes before the first byte. */
         fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
+            .proxySelector(NetworkRoute.proxySelector)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.MINUTES)
             .callTimeout(6, TimeUnit.MINUTES)
