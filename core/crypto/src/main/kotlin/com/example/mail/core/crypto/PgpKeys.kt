@@ -1,0 +1,157 @@
+package com.example.mail.core.crypto
+
+import org.bouncycastle.bcpg.sig.KeyFlags
+import org.bouncycastle.openpgp.PGPKeyRing
+import org.bouncycastle.openpgp.PGPObjectFactory
+import org.bouncycastle.openpgp.PGPPublicKey
+import org.bouncycastle.openpgp.PGPPublicKeyRing
+import org.bouncycastle.openpgp.PGPSecretKey
+import org.bouncycastle.openpgp.PGPSecretKeyRing
+import org.bouncycastle.openpgp.PGPSignature
+import org.bouncycastle.openpgp.PGPUtil
+import org.bouncycastle.openpgp.operator.bc.BcKeyFingerprintCalculator
+import org.bouncycastle.openpgp.operator.bc.BcPGPContentVerifierBuilderProvider
+import java.io.ByteArrayInputStream
+
+/** Reading, describing and making keys. A "ring" is one primary key with its user IDs and subkeys. */
+internal object PgpKeys {
+    val fingerprints = BcKeyFingerprintCalculator()
+
+    const val ENCRYPT = KeyFlags.ENCRYPT_COMMS or KeyFlags.ENCRYPT_STORAGE
+    private val emailInBrackets = Regex("<([^<>\\s]+@[^<>\\s]+)>")
+    private val bareEmail = Regex("[^<>\\s]+@[^<>\\s]+")
+
+    // ---- reading ----
+
+    /** Public keys in the data; a secret key counts as its public part. Unreadable input gives nothing. */
+    fun publicRings(data: ByteArray): List<PGPPublicKeyRing> = rings(data).mapNotNull {
+        when (it) {
+            is PGPPublicKeyRing -> it
+            is PGPSecretKeyRing -> it.toCertificate()
+            else -> null
+        }
+    }
+
+    fun secretRings(data: ByteArray): List<PGPSecretKeyRing> = rings(data).filterIsInstance<PGPSecretKeyRing>()
+
+    /** The first secret key in the text, or the given failure when there is none. */
+    fun secretRing(armored: String, failure: (String, Throwable?) -> PgpException): PGPSecretKeyRing =
+        secretRings(armored.toByteArray()).firstOrNull() ?: throw failure("No readable secret key", null)
+
+    /**
+     * Armored input is cut into its blocks first: the armor reader stops at the end of the first block, and
+     * key files made by concatenating exports hold several.
+     */
+    private fun rings(data: ByteArray): List<PGPKeyRing> {
+        val text = String(data, Charsets.ISO_8859_1)
+        val blocks = PgpArmor.blocks(text, PgpArmor.PUBLIC_KEY) + PgpArmor.blocks(text, PgpArmor.PRIVATE_KEY)
+        val inputs = if (blocks.isEmpty()) listOf(data) else blocks.map { it.toByteArray(Charsets.ISO_8859_1) }
+        return inputs.flatMap(::ringsIn)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Bouncy Castle throws all kinds of runtime exceptions on corrupt input
+    private fun ringsIn(data: ByteArray): List<PGPKeyRing> {
+        val found = ArrayList<PGPKeyRing>()
+        try {
+            val factory = PGPObjectFactory(PGPUtil.getDecoderStream(ByteArrayInputStream(data)), fingerprints)
+            while (true) {
+                val next = factory.nextObject() ?: break
+                if (next is PGPKeyRing) found += next
+            }
+        } catch (ignored: Exception) {
+            // Keep the keys read before the damage.
+        }
+        return found
+    }
+
+    // ---- describing ----
+
+    fun public(ring: PGPPublicKeyRing): PgpPublicKey =
+        PgpPublicKey(info(ring, isSecret = false), String(PgpArmor.write(ring::encode), Charsets.US_ASCII))
+
+    fun info(ring: PGPPublicKeyRing, isSecret: Boolean): PgpKeyInfo {
+        val primary = ring.publicKey
+        val userIds = userIds(primary)
+        return PgpKeyInfo(
+            fingerprint = fingerprint(primary),
+            keyId = primary.keyID,
+            userIds = userIds,
+            emails = userIds.mapNotNull(::emailIn).distinct(),
+            createdAtMillis = primary.creationTime.time,
+            canEncrypt = encryptionKey(ring) != null,
+            isSecret = isSecret,
+        )
+    }
+
+    fun fingerprint(key: PGPPublicKey): String = key.fingerprint.joinToString("") { "%02X".format(it) }
+
+    /** Decoded leniently: old keys carry Latin-1 names, and one bad byte shouldn't hide the key. */
+    fun userIds(key: PGPPublicKey): List<String> = key.rawUserIDs.asSequence().map { String(it, Charsets.UTF_8) }.toList()
+
+    private fun emailIn(userId: String): String? {
+        val address = emailInBrackets.find(userId)?.groupValues?.get(1) ?: userId.trim().takeIf(bareEmail::matches)
+        return address?.lowercase()
+    }
+
+    // ---- choosing a key for a job ----
+
+    /** The newest key in the ring that may encrypt and is neither revoked nor expired, if any. */
+    fun encryptionKey(ring: PGPPublicKeyRing): PGPPublicKey? {
+        val primary = ring.publicKey
+        if (!isLive(primary)) return null
+        return ring.publicKeys.asSequence()
+            .filter { it.isEncryptionKey && isLive(it) && allows(primary, it, ENCRYPT) }
+            .maxByOrNull { it.creationTime }
+    }
+
+    /** The first key we hold the private half of that may sign: normally the primary. */
+    fun signingKey(ring: PGPSecretKeyRing): PGPSecretKey? {
+        val primary = ring.publicKey
+        if (!isLive(primary)) return null
+        return ring.secretKeys.asSequence().firstOrNull {
+            it.isSigningKey && !it.isPrivateKeyEmpty && isLive(it.publicKey) && allows(primary, it.publicKey, KeyFlags.SIGN_DATA)
+        }
+    }
+
+    /** The key a signature names, with its ring, if we have it and it is entitled to sign for that ring. */
+    fun verificationKey(rings: List<PGPPublicKeyRing>, keyId: Long): Pair<PGPPublicKeyRing, PGPPublicKey>? =
+        rings.firstNotNullOfOrNull { ring ->
+            val primary = ring.publicKey
+            val key = ring.getPublicKey(keyId)
+            val usable = key != null && !primary.hasRevocation() && !key.hasRevocation() && allows(primary, key, KeyFlags.SIGN_DATA)
+            if (usable) ring to key else null
+        }
+
+    private fun isLive(key: PGPPublicKey): Boolean {
+        val validSeconds = key.validSeconds
+        val expired = validSeconds > 0 && key.creationTime.time + validSeconds * 1000 < System.currentTimeMillis()
+        return !key.hasRevocation() && !expired
+    }
+
+    /** Keys that don't say what they are for (old ones) may do whatever their algorithm can. */
+    private fun allows(primary: PGPPublicKey, key: PGPPublicKey, flags: Int): Boolean {
+        val declared = keyFlags(primary, key) ?: return false
+        return declared == 0 || declared and flags != 0
+    }
+
+    /**
+     * The uses the owner gave this key, 0 if unstated, null if the key isn't theirs at all. A subkey counts
+     * only with a binding signature from the primary that verifies: anyone can staple their own subkey onto
+     * somebody's public key, hoping mail gets encrypted to it.
+     */
+    private fun keyFlags(primary: PGPPublicKey, key: PGPPublicKey): Int? {
+        val own = key.getSignaturesForKeyID(primary.keyID).asSequence().toList()
+        if (key.keyID == primary.keyID) {
+            val selfSignatures = own.filter { it.isCertification || it.signatureType == PGPSignature.DIRECT_KEY }
+            return selfSignatures.maxByOrNull { it.creationTime }?.hashedSubPackets?.keyFlags ?: 0
+        }
+        val bindings = own.filter { it.signatureType == PGPSignature.SUBKEY_BINDING && bindingVerifies(it, primary, key) }
+        val newest = bindings.maxByOrNull { it.creationTime } ?: return null
+        return newest.hashedSubPackets?.keyFlags ?: 0
+    }
+
+    private fun bindingVerifies(signature: PGPSignature, primary: PGPPublicKey, subkey: PGPPublicKey): Boolean = runCatching {
+        signature.init(BcPGPContentVerifierBuilderProvider(), primary)
+        signature.verifyCertification(primary, subkey)
+    }.getOrDefault(false)
+}

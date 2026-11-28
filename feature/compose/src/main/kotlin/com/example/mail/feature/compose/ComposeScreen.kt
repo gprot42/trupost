@@ -51,6 +51,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,6 +133,7 @@ fun ComposeRoute(
             onShowCcBcc = viewModel::showCcBcc,
             onRemoveAttachment = viewModel::removeAttachment,
             onDiscard = viewModel::discard,
+            onEncrypt = viewModel::onEncrypt,
             onDismissError = viewModel::dismissError,
         ),
     )
@@ -170,6 +174,7 @@ data class ComposeActions(
     val onShowCcBcc: () -> Unit = {},
     val onRemoveAttachment: (DraftAttachment) -> Unit = {},
     val onDiscard: () -> Unit = {},
+    val onEncrypt: (Boolean) -> Unit = {},
     val onDismissError: () -> Unit = {},
 )
 
@@ -266,6 +271,26 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
 }
 
 /** Any error, then From, To, Cc/Bcc and Subject. */
+/** Offered when the sending account has an OpenPGP key: send this message so only its recipients can read it. */
+@Composable
+private fun EncryptRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(horizontal = Space.gutter, vertical = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.compose_encrypt), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                stringResource(if (on) R.string.compose_encrypt_on else R.string.compose_encrypt_off),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
+    }
+    ListDivider()
+}
+
 @Composable
 private fun Headers(state: ComposeUiState, actions: ComposeActions, toFocus: FocusRequester) {
     state.error?.let { error ->
@@ -280,6 +305,7 @@ private fun Headers(state: ComposeUiState, actions: ComposeActions, toFocus: Foc
         FromRow(state, actions.onFrom)
         ListDivider()
     }
+    if (state.canEncrypt) EncryptRow(state.encrypt, actions.onEncrypt)
     RecipientInput(
         label = stringResource(R.string.compose_to),
         value = state.to,
@@ -466,6 +492,7 @@ private fun errorText(error: ComposeError): String = when (error) {
     is ComposeError.InvalidAddresses -> stringResource(R.string.compose_error_invalid, error.addresses.joinToString(", "))
     ComposeError.AttachFailed -> stringResource(R.string.compose_error_attach)
     ComposeError.LoadFailed -> stringResource(R.string.compose_error_load)
+    is ComposeError.NoKeys -> stringResource(R.string.compose_error_no_keys, error.addresses.joinToString(", "))
 }
 
 private fun ComposeMode.titleRes() = when (this) {

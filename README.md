@@ -26,9 +26,9 @@ that library can contact Google. Contacts are read only if you switch that on, a
 
 See [PLAN.md](PLAN.md) for the roadmap and architecture.
 
-| Inbox | Conversation | Tokyo Midnight theme | Settings |
-|---|---|---|---|
-| ![Inbox](docs/screenshots/inbox.png) | ![Conversation](docs/screenshots/thread.png) | ![Conversation in the Tokyo Midnight theme](docs/screenshots/thread-tokyo.png) | ![Settings](docs/screenshots/settings.png) |
+| Inbox | Conversation | Tokyo Midnight theme | Encrypted mail | Settings |
+|---|---|---|---|---|
+| ![Inbox](docs/screenshots/inbox.png) | ![Conversation](docs/screenshots/thread.png) | ![Conversation in the Tokyo Midnight theme](docs/screenshots/thread-tokyo.png) | ![An encrypted message, opened](docs/screenshots/encrypted.png) | ![Settings](docs/screenshots/settings.png) |
 
 The screenshots show the made-up mailbox of the local test server ([docs/dev-mail-server.md](docs/dev-mail-server.md)), not anyone's real mail.
 
@@ -52,6 +52,7 @@ This project is not a copy of Edison:
 | **AI with your own key** *(built, optional)* | Summarise a conversation, ask a question about it, or draft and rewrite messages with Grok (including Heavy thinking), Gemini or OpenRouter. Off by default. This is the one feature that sends mail text off the phone: only the conversation or draft you use it on, only when you tap, straight to the provider you chose with your own API key (for Grok, optionally your SuperGrok or SuperGrok Heavy sign-in instead of a key). The app asks before the first send to each provider. |
 | **Formatted writing and drafts everywhere** *(built)* | Bold, italic, underline, lists and links when you write. Unfinished messages are saved to your mail account's own Drafts folder, so you can finish them in any mail app, and drafts started elsewhere appear here. |
 | **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. Suggesting recipients from the phone's contacts is a separate switch, off by default. |
+| **Encrypted mail (OpenPGP)** *(built)* | Create or import a key per account, save the public keys people send you, and send mail only its recipients can read. Encrypted messages you receive open in place, with the signer shown. Works with GnuPG and other OpenPGP mail apps; keys never leave the phone. |
 | **Themes and readable mail** *(built)* | Light, Dark and Tokyo Midnight. Messages can be shown dark too, and pinching a message (or a setting) enlarges its text for easier reading. |
 | **Instant notifications without a push server** *(built, optional)* | A small service on the phone listens to IMAP servers and checks Gmail and Outlook every minute, so new mail arrives promptly with no server of ours involved. Off by default, because it uses more battery. |
 | **Storage in your hands** *(built)* | See how much space the app uses, choose how long downloaded attachments are kept, and clear them in one tap. |

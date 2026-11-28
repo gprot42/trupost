@@ -38,6 +38,26 @@ object MimeBuilder {
         message.inReplyTo?.let { mime.setHeader("In-Reply-To", it) }
         if (message.references.isNotEmpty()) mime.setHeader("References", message.references.joinToString(" "))
 
+        val encrypted = message.pgpEncrypted
+        if (encrypted != null) mime.setContent(pgpMime(encrypted)) else setContent(mime, message)
+        mime.saveChanges()
+        return ByteArrayOutputStream().also { mime.writeTo(it) }.toByteArray()
+    }
+
+    /**
+     * Only the content of [message] (text, formatting, attachments) as a MIME entity: its Content-* headers and
+     * body, with no sender, recipients, subject or date. This is what gets encrypted for PGP/MIME.
+     */
+    fun buildContent(message: OutgoingMessage): ByteArray {
+        val mime = MimeMessage(session)
+        setContent(mime, message)
+        mime.saveChanges()
+        val keep = setOf("content-type", "content-transfer-encoding", "content-disposition", "mime-version")
+        val drop = mime.allHeaders.toList().map { it.name }.filter { it.lowercase() !in keep }.distinct().toTypedArray()
+        return ByteArrayOutputStream().also { mime.writeTo(it, drop) }.toByteArray()
+    }
+
+    private fun setContent(mime: MimeMessage, message: OutgoingMessage) {
         val rich = alternative(message)
         if (message.attachments.isEmpty()) {
             if (rich == null) mime.setText(message.body, "UTF-8", "plain") else mime.setContent(rich)
@@ -54,8 +74,26 @@ object MimeBuilder {
             }
             mime.setContent(multipart)
         }
-        mime.saveChanges()
-        return ByteArrayOutputStream().also { mime.writeTo(it) }.toByteArray()
+    }
+
+    /** PGP/MIME (RFC 3156): a control part saying "Version: 1", then the armoured ciphertext. */
+    private fun pgpMime(armored: String): MimeMultipart {
+        val parts = MimeMultipart("encrypted; protocol=\"application/pgp-encrypted\"")
+        parts.addBodyPart(
+            MimeBodyPart().apply {
+                dataHandler = DataHandler(ByteArrayDataSource("Version: 1\r\n".toByteArray(Charsets.US_ASCII), "application/pgp-encrypted"))
+                setHeader("Content-Description", "PGP/MIME version identification")
+            },
+        )
+        parts.addBodyPart(
+            MimeBodyPart().apply {
+                dataHandler = DataHandler(ByteArrayDataSource(armored.toByteArray(Charsets.US_ASCII), "application/octet-stream; name=\"encrypted.asc\""))
+                setHeader("Content-Description", "OpenPGP encrypted message")
+                setHeader("Content-Disposition", "inline; filename=\"encrypted.asc\"")
+                setHeader("Content-Transfer-Encoding", "7bit")
+            },
+        )
+        return parts
     }
 
     private fun plainPart(message: OutgoingMessage) = MimeBodyPart().apply { setText(message.body, "UTF-8", "plain") }

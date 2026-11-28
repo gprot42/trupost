@@ -65,6 +65,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.mail.core.model.EmailAddress
+import androidx.compose.runtime.compositionLocalOf
+import com.example.mail.core.data.OpenedMail
+import com.example.mail.core.data.OpenedFile
+import com.example.mail.core.crypto.Pgp
+import com.example.mail.core.crypto.PgpSignature
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -157,6 +162,11 @@ fun ThreadRoute(
         viewModel.events.collect { event ->
             when (event) {
                 is ThreadEvent.OpenFile -> openFile(context, event.file, event.mimeType)
+                is ThreadEvent.KeysSaved -> {
+                    val who = event.addresses.joinToString(", ")
+                    val text = if (who.isEmpty()) context.getString(R.string.pgp_key_none) else context.getString(R.string.pgp_key_saved, who)
+                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                }
                 ThreadEvent.AttachmentFailed ->
                     Toast.makeText(context, R.string.thread_attachment_failed, Toast.LENGTH_SHORT).show()
                 is ThreadEvent.InviteAnswered ->
@@ -182,7 +192,10 @@ fun ThreadRoute(
         textZoom = settings.messageTextZoom,
         onTextZoom = viewModel::setMessageTextZoom,
     )
-    CompositionLocalProvider(LocalBodyStyle provides bodyStyle) {
+    val opened by viewModel.opened.collectAsStateWithLifecycle()
+    val offeredKeys by viewModel.offeredKeys.collectAsStateWithLifecycle()
+    val pgp = PgpNotes(opened, offeredKeys, onOpenFile = viewModel::openDecryptedFile, onSaveKey = viewModel::saveKey)
+    CompositionLocalProvider(LocalBodyStyle provides bodyStyle, LocalPgpNotes provides pgp) {
         ThreadScreen(
             messages = messages,
             bodyLoadFailed = failed,
@@ -624,6 +637,8 @@ private fun ExpandedMessage(
             }
         }
 
+        PgpNotice(s.id.value)
+
         // The message itself sits on a white "sheet": emails are authored for white backgrounds.
         Box(
             Modifier
@@ -634,6 +649,8 @@ private fun ExpandedMessage(
         ) {
             EmailBodyView(body, allowRemote, Modifier.fillMaxWidth(), onLink = onLink)
         }
+
+        PgpFiles(s.id.value)
 
         val files = message.attachments.filterNot { it.isInline }
         if (files.isNotEmpty()) {
@@ -864,3 +881,64 @@ private fun InviteAnswer.subjectRes() = when (this) {
 
 /** Below this background brightness a theme counts as dark. */
 private const val DarkLuminance = 0.5f
+
+/** What the conversation knows about OpenPGP in its messages, and the two things that can be done about it. */
+class PgpNotes(
+    val opened: Map<String, OpenedMail> = emptyMap(),
+    val offersKey: Set<String> = emptySet(),
+    val onOpenFile: (String, OpenedFile) -> Unit = { _, _ -> },
+    val onSaveKey: (String) -> Unit = {},
+)
+
+val LocalPgpNotes = compositionLocalOf { PgpNotes() }
+
+/** Above an encrypted message: whether it could be read and who signed it. Also offers to save a key it carries. */
+@Composable
+private fun PgpNotice(messageId: String) {
+    val notes = LocalPgpNotes.current
+    notes.opened[messageId]?.let { mail ->
+        val (text, tone) = when (mail.outcome) {
+            OpenedMail.Outcome.READ -> when (val sig = mail.signature) {
+                is PgpSignature.Good -> stringResource(R.string.pgp_read_signed, sig.userId ?: Pgp.formatFingerprint(sig.fingerprint)) to NoticeTone.Info
+                is PgpSignature.UnknownKey -> stringResource(R.string.pgp_read_unknown_signer) to NoticeTone.Info
+                PgpSignature.Bad -> stringResource(R.string.pgp_read_bad_signature) to NoticeTone.Warning
+                PgpSignature.None -> stringResource(R.string.pgp_read_unsigned) to NoticeTone.Info
+            }
+            OpenedMail.Outcome.NO_KEY -> stringResource(R.string.pgp_no_key) to NoticeTone.Caution
+            OpenedMail.Outcome.NOT_FOR_YOU -> stringResource(R.string.pgp_not_for_you) to NoticeTone.Caution
+            OpenedMail.Outcome.BROKEN -> stringResource(R.string.pgp_broken) to NoticeTone.Warning
+        }
+        Notice(text = text, tone = tone)
+    }
+    if (messageId in notes.offersKey) {
+        Notice(
+            text = stringResource(R.string.pgp_key_offered),
+            tone = NoticeTone.Info,
+            actionLabel = stringResource(R.string.pgp_key_save),
+            onAction = { notes.onSaveKey(messageId) },
+        )
+    }
+}
+
+/** Files that were inside an encrypted message. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PgpFiles(messageId: String) {
+    val notes = LocalPgpNotes.current
+    val files = notes.opened[messageId]?.files.orEmpty()
+    if (files.isEmpty()) return
+    val context = LocalContext.current
+    FlowRow(
+        Modifier.padding(horizontal = Space.l, vertical = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        files.forEach { f ->
+            AttachmentTile(
+                name = f.name,
+                detail = Formatter.formatShortFileSize(context, f.bytes.size.toLong()),
+                onClick = { notes.onOpenFile(messageId, f) },
+            )
+        }
+    }
+}

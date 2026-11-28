@@ -171,6 +171,8 @@ fun AccountSettingsRoute(
                 onSound = { runCatching { context.startActivity(viewModel.soundSettings(account)) } },
             )
 
+            PgpSection(account)
+
             if (account.provider == Provider.IMAP) {
                 SettingsGroup(stringResource(R.string.account_connection)) {
                     row {

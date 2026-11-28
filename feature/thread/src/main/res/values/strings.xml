@@ -55,6 +55,17 @@
     </plurals>
     <string name="thread_report_title">Privacy &amp; security</string>
     <string name="thread_report_details">Details</string>
+    <string name="pgp_read_signed">Encrypted. Opened with your key; signed by %1$s.</string>
+    <string name="pgp_read_unknown_signer">Encrypted. Opened with your key. It is signed, but you don\'t have the signer\'s key to check it.</string>
+    <string name="pgp_read_bad_signature">Encrypted, but its signature does not match: it may have been altered, or not sent by who it says.</string>
+    <string name="pgp_read_unsigned">Encrypted. Opened with your key. It is not signed, so the sender can\'t be confirmed.</string>
+    <string name="pgp_no_key">This message is encrypted. Create or import your OpenPGP key in Settings → Privacy and security to read encrypted mail.</string>
+    <string name="pgp_not_for_you">This message is encrypted for a key that isn\'t on this phone.</string>
+    <string name="pgp_broken">This encrypted message couldn\'t be opened: it is damaged or was altered.</string>
+    <string name="pgp_key_offered">This message includes an OpenPGP public key.</string>
+    <string name="pgp_key_save">Save key</string>
+    <string name="pgp_key_saved">Saved the key for %1$s. You can now send them encrypted mail.</string>
+    <string name="pgp_key_none">No OpenPGP key was found in it.</string>
     <string name="report_mark_safe">This message is safe</string>
     <string name="report_trust_sender">Trust %1$s</string>
     <string name="report_trust_note">Trusting a sender hides “be careful” notes on their mail. A warning that a message may be forged still appears.</string>

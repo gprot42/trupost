@@ -88,6 +88,15 @@ class DraftSync @Inject constructor(
         if (d.status != DraftEntity.STATUS_DRAFT || !d.isAheadOfServer) return@withLock
         val account = accountDao.get(d.accountId)?.toModel()?.takeUnless { it.needsReauth } ?: return@withLock
         val engine = engines.forAccount(account) as? ServerDrafts ?: return@withLock
+        if (drafts.isEncrypted(d)) {
+            // An encrypted message is never put on the server before it is sealed for its recipients. If an
+            // earlier, unencrypted version was uploaded, take that copy down.
+            d.remoteId?.let { old ->
+                runCatching { engine.deleteDraft(account, old) }
+                draftDao.setRemote(draftId, null, null, d.updatedAtMillis)
+            }
+            return@withLock
+        }
         val saved = engine.saveDraft(account, drafts.outgoing(row, account), replaces = d.remoteId) ?: return@withLock
         // Discarded or sent while it uploaded: don't leave the copy behind.
         if (draftDao.setRemote(draftId, saved.remoteId, saved.version, d.updatedAtMillis) == 0) {

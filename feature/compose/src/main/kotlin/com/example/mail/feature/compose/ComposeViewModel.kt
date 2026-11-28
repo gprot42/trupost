@@ -10,6 +10,7 @@ import com.example.mail.core.html.ComposeHtml
 import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.model.EmailAddress
+import com.example.mail.core.data.PgpRepository
 import com.example.mail.core.data.RecipientSuggestions
 import com.example.mail.core.data.RecipientMatcher
 import com.example.mail.core.data.Contact
@@ -44,6 +45,9 @@ sealed interface ComposeError {
     data class InvalidAddresses(val addresses: List<String>) : ComposeError
     data object AttachFailed : ComposeError
     data object LoadFailed : ComposeError
+
+    /** Encryption is on, but there is no OpenPGP key for these recipients. */
+    data class NoKeys(val addresses: List<String>) : ComposeError
 }
 
 data class ComposeUiState(
@@ -71,6 +75,10 @@ data class ComposeUiState(
     /** Address suggestions for the name being typed in [suggestFor]. */
     val suggestions: List<Contact> = emptyList(),
     val suggestFor: RecipientField? = null,
+    /** Send this message encrypted with OpenPGP (and keep the draft encrypted, on this phone only). */
+    val encrypt: Boolean = false,
+    /** The sending account has an OpenPGP key, so encryption can be offered. */
+    val canEncrypt: Boolean = false,
 )
 
 sealed interface ComposeEvent {
@@ -86,6 +94,7 @@ class ComposeViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     private val recipients: RecipientSuggestions,
+    private val pgp: PgpRepository,
 ) : ViewModel() {
     /** Loaded once per compose screen; the list doesn't change while you type. */
     private var contacts: List<Contact> = emptyList()
@@ -132,6 +141,8 @@ class ComposeViewModel @Inject constructor(
                     }
                 }
             }
+            val canEncrypt = pgp.ownKey(draft.accountId.value) != null
+            val opened = openEncrypted(draft.body, canEncrypt)
             draftId = draft.id
             drafts.opened(draft.id)
             savedStateHandle[ARG_DRAFT_ID] = draft.id // survive process death without creating a second draft
@@ -145,8 +156,10 @@ class ComposeViewModel @Inject constructor(
                 cc = draft.cc,
                 bcc = draft.bcc,
                 subject = draft.subject,
-                body = draft.body,
+                body = opened.first,
                 bodyHtml = draft.bodyHtml,
+                encrypt = opened.second,
+                canEncrypt = canEncrypt,
                 bodyCursor = savedStateHandle.get<String>(ARG_BODY)?.takeIf { it.isNotBlank() && mode != ComposeMode.DRAFT }?.length ?: 0,
                 showCcBcc = draft.cc.isNotBlank() || draft.bcc.isNotBlank(),
                 attachments = draft.attachments,
@@ -215,7 +228,14 @@ class ComposeViewModel @Inject constructor(
         copy(body = updated, bodyHtml = null, bodyCursor = text.trim().length.coerceAtMost(updated.length), bodyRevision = bodyRevision + 1)
     }
     fun onBody(text: String, html: String?) = edit { copy(body = text, bodyHtml = html) }
-    fun onFrom(id: AccountId, alias: EmailAddress? = null) = edit { copy(from = id, fromAlias = alias) }
+    fun onFrom(id: AccountId, alias: EmailAddress? = null) {
+        edit { copy(from = id, fromAlias = alias) }
+        // Encryption needs the sending account's own key; another account may not have one.
+        viewModelScope.launch {
+            val has = pgp.ownKey(id.value) != null
+            _state.update { it.copy(canEncrypt = has, encrypt = it.encrypt && has) }
+        }
+    }
     fun showCcBcc() = _state.update { it.copy(showCcBcc = true) }
     fun dismissError() = _state.update { it.copy(error = null) }
 
@@ -244,6 +264,28 @@ class ComposeViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The text to edit and whether encryption starts on. A draft kept encrypted is opened with your key. A reply to
+     * an encrypted message starts encrypted too, without the unreadable block it would otherwise quote.
+     */
+    private suspend fun openEncrypted(body: String, canEncrypt: Boolean): Pair<String, Boolean> {
+        if (body.trimStart().startsWith(ARMOR_START)) {
+            val plain = runCatching { pgp.decrypt(body.toByteArray()).plain.toString(Charsets.UTF_8) }
+                .onFailure { MailLog.w(TAG, "couldn't open the encrypted draft", it) }.getOrNull()
+            return (plain ?: body) to (plain != null)
+        }
+        val quoted = body.lines()
+        val first = quoted.indexOfFirst { it.trimStart('>', ' ').startsWith(ARMOR_START) && it.startsWith(">") }
+        val last = quoted.indexOfLast { it.trimStart('>', ' ').startsWith(ARMOR_END) && it.startsWith(">") }
+        if (first < 0 || last < first) return body to false
+        return (quoted.take(first) + quoted.drop(last + 1)).joinToString("\n") to canEncrypt
+    }
+
+    fun onEncrypt(on: Boolean) {
+        _state.update { it.copy(encrypt = on && it.canEncrypt, error = null) }
+        edits.tryEmit(Unit)
+    }
+
     fun send() = sendAt(null)
 
     /** Send later: same checks as Send, then the outbox holds it until [atMillis]. */
@@ -256,6 +298,14 @@ class ComposeViewModel @Inject constructor(
             SendCheck.NoRecipients -> _state.update { it.copy(error = ComposeError.NoRecipients) }
             is SendCheck.InvalidAddresses -> _state.update { it.copy(error = ComposeError.InvalidAddresses(check.addresses)) }
             SendCheck.Ok -> viewModelScope.launch {
+                if (s.encrypt) {
+                    val everyone = (EmailAddress.parseList(s.to) + EmailAddress.parseList(s.cc) + EmailAddress.parseList(s.bcc)).map { it.address }
+                    val missing = pgp.missingKeys(everyone)
+                    if (missing.isNotEmpty()) {
+                        _state.update { it.copy(error = ComposeError.NoKeys(missing)) }
+                        return@launch
+                    }
+                }
                 _state.update { it.copy(sending = true) }
                 save()
                 if (atMillis == null) drafts.send(id) else drafts.schedule(id, atMillis)
@@ -300,7 +350,10 @@ class ComposeViewModel @Inject constructor(
         val from = s.from ?: return
         // Plain messages stay plain: the HTML is kept only when it carries formatting.
         val html = s.bodyHtml?.takeIf(ComposeHtml::hasFormatting)
-        drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, s.body, s.fromAlias, bodyHtml = html))
+        // An encrypted message is kept encrypted (to yourself) while it is a draft. That is also what tells the
+        // rest of the app to keep it off the server's Drafts folder and to encrypt it when it is sent.
+        val body = if (s.encrypt) pgp.encryptToSelf(from.value, s.body) ?: s.body else s.body
+        drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, body, s.fromAlias, bodyHtml = html))
     }
 
     private suspend fun refreshAttachments() {
@@ -324,5 +377,7 @@ class ComposeViewModel @Inject constructor(
         const val ARG_BODY = "body"
         private const val AUTOSAVE_MS = 600L
         private const val TAG = "Compose"
+        private const val ARMOR_START = "-----BEGIN PGP MESSAGE-----"
+        private const val ARMOR_END = "-----END PGP MESSAGE-----"
     }
 }

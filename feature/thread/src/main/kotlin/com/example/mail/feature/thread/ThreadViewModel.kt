@@ -8,6 +8,11 @@ import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.AssistantCard
 import com.example.mail.core.data.AssistantRepository
 import com.example.mail.core.data.MessageSecurity
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
+import com.example.mail.core.data.OpenedFile
+import com.example.mail.core.data.OpenedMail
+import com.example.mail.core.data.PgpMail
 import com.example.mail.core.data.SecurityRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.OpenedFromList
@@ -72,6 +77,9 @@ sealed interface ThreadEvent {
     data class OpenFile(val file: File, val mimeType: String) : ThreadEvent
     data object AttachmentFailed : ThreadEvent
 
+    /** Public keys were saved for these addresses (none: the file held no key). */
+    data class KeysSaved(val addresses: List<String>) : ThreadEvent
+
     /**
      * The thread left the inbox (archived/deleted/marked unread): go back, where the inbox offers Undo, or open
      * [next] when the "after archiving or deleting" setting asks for the neighbouring conversation.
@@ -87,6 +95,7 @@ sealed interface ThreadEvent {
     data class OpenUnsubscribePage(val url: String) : ThreadEvent
 }
 
+@Suppress("LongParameterList") // one collaborator per thing a conversation can do
 @HiltViewModel
 class ThreadViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -102,6 +111,7 @@ class ThreadViewModel @Inject constructor(
     private val openedFrom: OpenedFromList,
     private val folderRepo: FolderRepository,
     private val invites: Invites,
+    private val pgpMail: PgpMail,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
@@ -116,9 +126,60 @@ class ThreadViewModel @Inject constructor(
         get() = onlyMessage?.let { MailSelection(messages = listOf(it)) } ?: MailSelection(threads = listOf(threadId))
 
     /** Null while loading; empty if the thread was deleted on the server. */
-    val messages: StateFlow<List<MessageDetail>?> = mail.observeThread(threadId)
+    private val stored = mail.observeThread(threadId)
         .map { list -> if (onlyMessage == null) list else list.filter { it.summary.id == onlyMessage } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Encrypted messages in this conversation, opened with your key. Kept here only: the readable text is never
+     * written to the phone's storage and is gone when the conversation closes.
+     */
+    private val _opened = MutableStateFlow<Map<String, OpenedMail>>(emptyMap())
+    val opened: StateFlow<Map<String, OpenedMail>> = _opened.asStateFlow()
+
+    /** Messages that carry a public key which could be saved. */
+    val offeredKeys: StateFlow<Set<String>> = stored
+        .map { list -> list.filter { it.body != null && pgpMail.offersKey(it) }.map { it.summary.id.value }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Null while loading; empty if the thread was deleted on the server. Encrypted messages appear opened. */
+    val messages: StateFlow<List<MessageDetail>?> = combine(stored, _opened) { list, opened ->
+        list.map { m ->
+            val read = opened[m.summary.id.value]?.takeIf { it.outcome == OpenedMail.Outcome.READ } ?: return@map m
+            m.copy(body = read.body, attachments = pgpMail.visibleAttachments(m))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        // Open each encrypted message once, as its body arrives.
+        viewModelScope.launch {
+            stored.collect { list ->
+                list.filter { it.body != null && it.summary.id.value !in _opened.value && pgpMail.looksEncrypted(it) }.forEach { m ->
+                    val result = pgpMail.open(m)
+                    _opened.update { it + (m.summary.id.value to result) }
+                }
+            }
+        }
+    }
+
+    /** Opens a file that was inside an encrypted message. */
+    fun openDecryptedFile(messageId: String, file: OpenedFile) {
+        viewModelScope.launch {
+            runCatching { pgpMail.fileFor(messageId, file) }
+                .onSuccess { _events.send(ThreadEvent.OpenFile(it, file.mimeType)) }
+                .onFailure { _events.send(ThreadEvent.AttachmentFailed) }
+        }
+    }
+
+    /** Saves the public key a message carries, so mail to that person can be encrypted. */
+    fun saveKey(messageId: String) {
+        viewModelScope.launch {
+            val message = stored.first().firstOrNull { it.summary.id.value == messageId } ?: return@launch
+            val saved = runCatching { pgpMail.saveKeys(message) }.getOrDefault(emptyList())
+            _events.send(ThreadEvent.KeysSaved(saved.flatMap { it.info.emails }.distinct()))
+            // A message that couldn't be checked before may verify now.
+            _opened.update { it - messageId }
+        }
+    }
 
     /** Privacy & security assessment per message ID, for messages whose body is loaded. */
     @OptIn(ExperimentalCoroutinesApi::class)

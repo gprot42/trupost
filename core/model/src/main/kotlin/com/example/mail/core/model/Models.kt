@@ -169,6 +169,11 @@ data class OutgoingMessage(
     val html: String? = null,
     /** An iCalendar REPLY (accept/decline) to send as a `text/calendar; method=REPLY` part. */
     val calendarReply: String? = null,
+    /**
+     * The whole content (text, formatting, attachments) already encrypted with OpenPGP, as ASCII armour. When set
+     * the message goes out as PGP/MIME and [body], [html] and [attachments] are not sent: they are inside.
+     */
+    val pgpEncrypted: String? = null,
 )
 
 enum class DraftStatus { DRAFT, QUEUED, SCHEDULED, SENDING, FAILED }

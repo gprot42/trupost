@@ -22,6 +22,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.datastore.preferences)
     implementation(projects.core.mime)
+    api(projects.core.crypto)
+    implementation(projects.core.security)
     implementation(libs.okhttp)
     implementation(libs.androidx.core.ktx)
 

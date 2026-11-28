@@ -30,6 +30,7 @@ import com.example.mail.core.model.MessageId
 import com.example.mail.core.model.OutgoingAttachment
 import com.example.mail.core.model.OutgoingMessage
 import com.example.mail.core.model.ThreadId
+import com.example.mail.core.mime.MimeBuilder
 import com.example.mail.core.sync.PermanentFailureException
 import com.example.mail.core.sync.ReauthRequiredException
 import dagger.assisted.Assisted
@@ -67,6 +68,7 @@ class DraftRepository @Inject constructor(
     private val messageDao: MessageDao,
     private val mail: MailRepository,
     private val settings: SettingsRepository,
+    private val pgp: PgpRepository,
 ) {
     private val workManager = WorkManager.getInstance(context)
 
@@ -80,7 +82,26 @@ class DraftRepository @Inject constructor(
      */
     /** The draft as a message ready to send, or to keep on the server as a draft. */
     internal suspend fun outgoing(row: DraftWithAttachments, account: Account): OutgoingMessage {
-        val d = row.draft
+        val kept = row.draft
+        // A draft kept encrypted (to yourself) is one to send encrypted: open it, then seal the whole content,
+        // attachments included, for its recipients.
+        if (!isEncrypted(kept)) return readable(row, kept, account)
+        val text = runCatching { pgp.decrypt(kept.body.toByteArray()).plain.toString(Charsets.UTF_8) }
+            .getOrElse { throw PermanentFailureException("couldn't open the encrypted draft", it) }
+        val inner = readable(row, kept.copy(body = text), account)
+        val everyone = (inner.to + inner.cc + inner.bcc).map { it.address }
+        val sealed = try {
+            pgp.encryptFor(account.id.value, everyone, MimeBuilder.buildContent(inner))
+        } catch (e: MissingPgpKeyException) {
+            throw PermanentFailureException(e.message.orEmpty(), e)
+        }
+        return inner.copy(body = "", html = null, attachments = emptyList(), pgpEncrypted = sealed)
+    }
+
+    /** True for a draft whose text is kept encrypted, which marks it as a message to send encrypted. */
+    internal fun isEncrypted(draft: DraftEntity): Boolean = draft.body.trimStart().startsWith("-----BEGIN PGP MESSAGE-----")
+
+    private suspend fun readable(row: DraftWithAttachments, d: DraftEntity, account: Account): OutgoingMessage {
         return OutgoingMessage(
             // An alias without its own name goes out under the account's name.
             from = d.fromAlias?.let(EmailAddress::parseOne)?.let { it.copy(name = it.name ?: account.displayName) }
