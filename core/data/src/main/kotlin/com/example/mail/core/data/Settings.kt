@@ -60,6 +60,11 @@ data class MailSettings(
     /** Account that new messages are written from when there's more than one. Null: the first account. */
     val defaultAccountId: String? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /**
+     * "Today cards": pick flights, parcels, bills and events out of mail (on this phone) and show them above the
+     * inbox. Off by default: many people would rather their mail app didn't read into their mail at all.
+     */
+    val todayCards: Boolean = false,
     /** Suggest recipients from the phone's contacts as well as from mail history. Needs Android's permission. */
     val phoneContacts: Boolean = false,
     /** In a dark theme, show messages light-on-dark too (their colours are flipped; pictures are left alone). */
@@ -131,6 +136,7 @@ class SettingsRepository @Inject constructor(
     private val themeKey = stringPreferencesKey("theme")
     private val darkMessagesKey = booleanPreferencesKey("dark_messages")
     private val phoneContactsKey = booleanPreferencesKey("phone_contacts")
+    private val todayCardsKey = booleanPreferencesKey("today_cards")
     private val messageZoomKey = intPreferencesKey("message_text_zoom")
     private val remoteImagesKey = stringPreferencesKey("remote_images")
     private val imageSendersKey = stringSetPreferencesKey("image_senders")
@@ -168,6 +174,7 @@ class SettingsRepository @Inject constructor(
             theme = p[themeKey].toEnum<ThemeMode>() ?: defaults.theme,
             darkMessages = p[darkMessagesKey] ?: defaults.darkMessages,
             phoneContacts = p[phoneContactsKey] ?: defaults.phoneContacts,
+            todayCards = p[todayCardsKey] ?: defaults.todayCards,
             instantMail = p[instantMailKey] ?: defaults.instantMail,
             messageTextZoom = (p[messageZoomKey] ?: defaults.messageTextZoom).coerceIn(MailSettings.MIN_TEXT_ZOOM, MailSettings.MAX_TEXT_ZOOM),
             remoteImages = p[remoteImagesKey].toEnum<RemoteImages>() ?: defaults.remoteImages,
@@ -248,6 +255,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setInstantMail(enabled: Boolean) {
         context.settingsStore.edit { it[instantMailKey] = enabled }
+    }
+
+    suspend fun setTodayCards(enabled: Boolean) {
+        context.settingsStore.edit { it[todayCardsKey] = enabled }
     }
 
     suspend fun setPhoneContacts(enabled: Boolean) {

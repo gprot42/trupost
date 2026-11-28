@@ -641,6 +641,19 @@ interface RulesDao {
 
 @Dao
 interface AssistantDao {
+    @Query("DELETE FROM assistant_items")
+    suspend fun deleteAllItems()
+
+    @Query("DELETE FROM assistant_processed")
+    suspend fun deleteAllProcessed()
+
+    /** Removes everything found in mail and the record of what was looked at. Your "don't show this" choices stay. */
+    @Transaction
+    suspend fun forgetEverything() {
+        deleteAllItems()
+        deleteAllProcessed()
+    }
+
     @Query(
         """
         SELECT m.*, b.html AS html, b.plainText AS plainText FROM messages m

@@ -9,7 +9,12 @@ import com.example.mail.core.database.entity.AssistantProcessedEntity
 import com.example.mail.core.database.entity.AssistantSuppressionEntity
 import com.example.mail.core.model.ThreadId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -36,10 +41,32 @@ data class AssistantCard(
  * results. Nothing leaves the phone: no server, no model download, no third-party API.
  */
 @Singleton
-class AssistantRepository @Inject constructor(private val dao: AssistantDao) {
+class AssistantRepository(
+    private val dao: AssistantDao,
+    /** The "Today cards" setting. While off, nothing is picked out of mail and nothing is shown. */
+    private val enabled: Flow<Boolean> = flowOf(true),
+) {
+    @Inject constructor(dao: AssistantDao, settings: SettingsRepository) :
+        this(dao, settings.settings.map { it.todayCards }.distinctUntilChanged())
+
+    /** Whatever [source] would show while the feature is on; nothing while it is off. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> whenEnabled(source: () -> Flow<List<T>>): Flow<List<T>> =
+        enabled.flatMapLatest { on -> if (on) source() else flowOf(emptyList()) }
+
+    /**
+     * Switching the feature off also throws away what was found so far, so nothing picked out of mail stays on
+     * the phone. Mail is looked at again from scratch if it is switched back on.
+     */
+    suspend fun forgetEverything() = dao.forgetEverything()
 
     /** Analyses every cached body not seen before. Returns how many items were found. */
     suspend fun processPending(): Int = withContext(Dispatchers.Default) {
+        if (!enabled.first()) {
+            // Also covers phones where it ran before it became optional: nothing found earlier is kept.
+            dao.forgetEverything()
+            return@withContext 0
+        }
         var found = 0
         val suppressed = dao.suppressions().toSet()
         while (true) {
@@ -69,13 +96,13 @@ class AssistantRepository @Inject constructor(private val dao: AssistantDao) {
     }
 
     fun observeToday(now: Long = System.currentTimeMillis()): Flow<List<AssistantCard>> =
-        dao.observeToday(now, TODAY_HORIZON_MS).map { rows -> rows.map { it.toCard() } }
+        whenEnabled { dao.observeToday(now, TODAY_HORIZON_MS).map { rows -> rows.map { it.toCard() } } }
 
     fun observe(kinds: Set<Kind>): Flow<List<AssistantCard>> =
-        dao.observeKinds(kinds.map { it.name }).map { rows -> rows.map { it.toCard() } }
+        whenEnabled { dao.observeKinds(kinds.map { it.name }).map { rows -> rows.map { it.toCard() } } }
 
     fun observeThread(threadId: ThreadId): Flow<List<AssistantCard>> =
-        dao.observeThread(threadId.value).map { rows -> rows.map { it.toCard() } }
+        whenEnabled { dao.observeThread(threadId.value).map { rows -> rows.map { it.toCard() } } }
 
     /** Hide one card. */
     suspend fun hide(card: AssistantCard) = dao.dismiss(card.id)

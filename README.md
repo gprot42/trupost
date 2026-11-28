@@ -44,7 +44,7 @@ This project is not a copy of Edison:
 |---|---|
 | **On-device everything** | Sorting, search and extraction run on the phone. There is no account with us and nothing to opt out of. |
 | **Privacy report on every message** *(built)* | A small shield on each email shows how many trackers were blocked, whether the sender passed authentication (SPF/DKIM/DMARC), and any suspicious links. |
-| **Today strip** *(built)* | Packages arriving, flights, bills due and events show as cards at the top of the inbox, instead of in a separate tab. |
+| **Today cards** *(built, optional)* | Packages arriving, flights, bills due and events shown as cards at the top of the inbox. Off by default: the app does not read into your mail unless you ask it to, and switching it off erases anything it found. |
 | **Sender screener** *(built)* | First-time senders wait in a screener until you allow them. Blocked senders never reach the inbox. |
 | **"Why is this here?"** *(built)* | Every automatic category or importance decision can be explained and corrected in one tap. |
 | **Undo for everything** *(built)* | Archive, delete and send can all be undone. Sending waits 5–30 seconds (you choose) before anything leaves your phone. |

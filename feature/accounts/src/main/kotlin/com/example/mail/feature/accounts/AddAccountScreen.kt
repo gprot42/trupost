@@ -51,16 +51,27 @@ fun AddAccountRoute(
     val microsoft = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         viewModel.onMicrosoftResult(result.resultCode, result.data)
     }
+    val googleBrowser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        viewModel.onGoogleBrowserResult(result.resultCode, result.data)
+    }
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is AddAccountEvent.LaunchConsent -> consent.launch(IntentSenderRequest.Builder(event.intentSender).build())
                 is AddAccountEvent.LaunchMicrosoft -> microsoft.launch(event.intent)
+                is AddAccountEvent.LaunchGoogleBrowser -> googleBrowser.launch(event.intent)
                 AddAccountEvent.Done -> onDone()
             }
         }
     }
-    AddAccountScreen(state, onBack, onGoogle = viewModel::addGmail, onMicrosoft = viewModel::addMicrosoft, onImap = onImap, onOpenSettings = onOpenSettings)
+    AddAccountScreen(
+        state, onBack,
+        onGoogle = viewModel::addGmail,
+        onGoogleBrowser = { viewModel.addGmailInBrowser() },
+        onMicrosoft = viewModel::addMicrosoft,
+        onImap = onImap,
+        onOpenSettings = onOpenSettings,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +81,7 @@ fun AddAccountScreen(
     onBack: () -> Unit,
     onGoogle: () -> Unit,
     onMicrosoft: () -> Unit = {},
+    onGoogleBrowser: () -> Unit = {},
     onImap: (String) -> Unit = {},
     onOpenSettings: (() -> Unit)? = null,
 ) {
@@ -108,7 +120,11 @@ fun AddAccountScreen(
             ListRow(
                 title = stringResource(R.string.accounts_gmail),
                 subtitle = stringResource(
-                    if (state.googleAvailable) R.string.accounts_gmail_subtitle else R.string.accounts_gmail_no_play_subtitle,
+                    when {
+                        state.googleAvailable -> R.string.accounts_gmail_subtitle
+                        state.googleInBrowser -> R.string.accounts_gmail_browser_subtitle
+                        else -> R.string.accounts_gmail_no_play_subtitle
+                    },
                 ),
                 leading = { InitialBadge("G") },
                 trailing = if (state.working) {
@@ -119,6 +135,16 @@ fun AddAccountScreen(
                 enabled = !state.working,
                 onClick = onGoogle,
             )
+            // With Play services the first row is the one-tap route; this one is the same sign-in in the browser.
+            if (state.googleInBrowser && state.googleAvailable) {
+                ListRow(
+                    title = stringResource(R.string.accounts_gmail_browser),
+                    subtitle = stringResource(R.string.accounts_gmail_browser_subtitle),
+                    leading = { InitialBadge("G") },
+                    enabled = !state.working,
+                    onClick = onGoogleBrowser,
+                )
+            }
             ListRow(
                 title = stringResource(R.string.accounts_gmail_password),
                 subtitle = stringResource(R.string.accounts_gmail_password_subtitle),

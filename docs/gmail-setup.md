@@ -33,6 +33,27 @@ March 2026. The script uses no Firebase and nothing that needs a billing account
    ```
 4. Save. It can take a few minutes before the client works.
 
+## 3b. Optional: Google sign-in in the browser (phones without Google Play services)
+
+The steps above are enough on phones with Google Play services. To let Google sign-in also work without them
+(GrapheneOS without sandboxed Play, other de-Googled Android), the app can sign in on Google's page in the browser
+instead, using the same Android client:
+
+1. In the console, open the Android client from step 3, expand **Advanced settings**, tick
+   **Enable custom URI scheme** and save. Without this Google refuses the browser sign-in.
+2. Copy the client's **Client ID** (it ends in `.apps.googleusercontent.com`) into `local.properties`, which is
+   never committed:
+
+   ```properties
+   google.clientId=1234567890-abcdefg.apps.googleusercontent.com
+   ```
+3. Rebuild. **Add account** then shows **Google (in your browser)**, and on a phone without Play services the
+   **Google** row uses the browser by itself.
+
+The client ID is an identifier, not a secret. With this route the app keeps the sign-in (a refresh token) itself,
+encrypted on the phone, instead of Google Play services keeping it. It asks for the same two permissions (mail, and
+the out-of-office setting) once, at sign-in.
+
 ## 4. Try it
 Install the debug build, tap **Add account → Continue with Google**, pick a test user and approve access. The inbox should fill within a minute.
 

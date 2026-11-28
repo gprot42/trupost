@@ -21,6 +21,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.jsoup)
     api(libs.play.services.auth)
+    api(libs.appauth)
+    implementation(projects.core.security)
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.okhttp.mockwebserver)

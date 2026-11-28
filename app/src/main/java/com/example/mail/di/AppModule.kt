@@ -2,6 +2,7 @@ package com.example.mail.di
 
 import com.example.mail.core.data.AppInfo
 import com.example.mail.BuildConfig
+import com.example.mail.providers.gmail.GoogleOAuthConfig
 import com.example.mail.providers.graph.MicrosoftOAuthConfig
 import dagger.Module
 import dagger.Provides
@@ -16,6 +17,9 @@ object AppModule {
         clientId = BuildConfig.MICROSOFT_CLIENT_ID,
         redirectUri = "${BuildConfig.APPLICATION_ID}://oauth2redirect",
     )
+
+    @Provides
+    fun provideGoogleOAuthConfig(): GoogleOAuthConfig = GoogleOAuthConfig(BuildConfig.GOOGLE_CLIENT_ID)
 
     @Provides
     fun provideAppInfo(): AppInfo = AppInfo(

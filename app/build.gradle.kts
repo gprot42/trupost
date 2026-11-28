@@ -43,6 +43,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"${localProps.getProperty("microsoft.clientId", "")}\"")
+        // Google sign-in in the browser (phones without Play services). Blank leaves that route switched off.
+        val googleClientId = localProps.getProperty("google.clientId", "").trim()
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+        // Google sends the browser back to the client ID turned around; an unused scheme when not set up.
+        manifestPlaceholders["googleRedirectScheme"] =
+            if (googleClientId.endsWith(".apps.googleusercontent.com")) {
+                "com.googleusercontent.apps." + googleClientId.removeSuffix(".apps.googleusercontent.com")
+            } else {
+                "com.example.mail.google.unset"
+            }
         // Public URL of the hosted privacy policy (gradle.properties). Settings → About links to it when set.
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${providers.gradleProperty("mail.privacyPolicyUrl").getOrElse("")}\"")
     }

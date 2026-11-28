@@ -52,6 +52,8 @@ import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.SwipeAction
 import com.example.mail.core.data.SyncSettings
 import com.example.mail.core.data.ThemeMode
+import com.example.mail.core.data.SyncScheduler
+import com.example.mail.core.data.AssistantRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.mail.core.data.StorageUsage
 import com.example.mail.core.data.StorageRepository
@@ -91,7 +93,15 @@ class SettingsViewModel @Inject constructor(
     val appInfo: AppInfo,
     private val demo: Optional<DemoMailbox>,
     private val storage: StorageRepository,
+    private val assistant: AssistantRepository,
+    private val scheduler: SyncScheduler,
 ) : ViewModel() {
+    /** Off: also forgets what was found. On: a sync follows, which looks through the mail on the phone. */
+    fun setTodayCards(on: Boolean) = viewModelScope.launch {
+        repo.setTodayCards(on)
+        if (on) scheduler.syncNow() else assistant.forgetEverything()
+    }
+
     private val usage = MutableStateFlow<StorageUsage?>(null)
 
     /** Measures the space used. Called when the storage page opens and after anything is removed. */

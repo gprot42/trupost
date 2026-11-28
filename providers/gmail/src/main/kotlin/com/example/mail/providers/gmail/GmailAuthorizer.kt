@@ -34,6 +34,8 @@ import javax.inject.Singleton
 @Singleton
 class GmailAuthorizer @Inject constructor(
     @ApplicationContext context: Context,
+    /** Accounts that signed in through the browser keep their own tokens; they are asked first everywhere below. */
+    private val browser: GoogleBrowserAuth,
 ) {
     private val client = Identity.getAuthorizationClient(context)
 
@@ -54,6 +56,8 @@ class GmailAuthorizer @Inject constructor(
      * [MorePermissionNeededException] with the consent screen to launch if the user hasn't granted them yet.
      */
     suspend fun accessTokenWith(account: Account, extra: List<Scope>): String {
+        // The browser route asked for every scope at sign-in.
+        browser.accessToken(account)?.let { return it }
         val result = authorizeQuietly(account, SCOPES + extra)
         val pending = result.pendingIntent
         if (result.hasResolution() && pending != null) throw MorePermissionNeededException(pending.intentSender)
@@ -64,6 +68,7 @@ class GmailAuthorizer @Inject constructor(
 
     /** Background-safe: throws [ReauthRequiredException] instead of showing UI. */
     suspend fun accessToken(account: Account): String {
+        browser.accessToken(account)?.let { return it }
         val result = authorizeQuietly(account, SCOPES)
         if (result.hasResolution()) throw ReauthRequiredException(account.id)
         return result.accessToken ?: throw ReauthRequiredException(account.id)
@@ -75,6 +80,7 @@ class GmailAuthorizer @Inject constructor(
      * removal dialog says.
      */
     suspend fun revoke(account: Account): Boolean = withContext(Dispatchers.IO) {
+        if (browser.owns(account)) return@withContext browser.revoke(account)
         runCatching {
             val result = authorize(account.email)
             val token = result.accessToken?.takeIf { !result.hasResolution() } ?: return@runCatching false

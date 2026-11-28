@@ -91,5 +91,17 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Google sign-in in the browser comes back here (AppAuth's receiver; its other scheme is Microsoft's). -->
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${googleRedirectScheme}" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

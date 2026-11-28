@@ -12,6 +12,8 @@ import com.example.mail.providers.gmail.GmailAccountSetup
 import com.example.mail.providers.graph.GraphAccountSetup
 import com.example.mail.providers.graph.MicrosoftAuth
 import com.example.mail.providers.gmail.GmailAuthorizer
+import com.example.mail.providers.gmail.GoogleBrowserAuth
+import net.openid.appauth.AuthorizationException
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -36,11 +38,14 @@ data class AddAccountUiState(
     val detail: String? = null,
     /** False on phones without Google Play services, where one-tap Google sign-in can't work. */
     val googleAvailable: Boolean = true,
+    /** Google sign-in in the browser is set up for this build, so Google works without Play services too. */
+    val googleInBrowser: Boolean = false,
 )
 
 sealed interface AddAccountEvent {
     data class LaunchConsent(val intentSender: IntentSender) : AddAccountEvent
     data class LaunchMicrosoft(val intent: Intent) : AddAccountEvent
+    data class LaunchGoogleBrowser(val intent: Intent) : AddAccountEvent
     data object Done : AddAccountEvent
 }
 
@@ -51,23 +56,48 @@ class AddAccountViewModel @Inject constructor(
     private val scheduler: SyncScheduler,
     private val microsoft: MicrosoftAuth,
     private val graphSetup: GraphAccountSetup,
+    private val googleBrowser: GoogleBrowserAuth,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AddAccountUiState(googleAvailable = authorizer.isAvailable))
+    private val _state = MutableStateFlow(fresh())
     val state: StateFlow<AddAccountUiState> = _state.asStateFlow()
 
     private val _events = Channel<AddAccountEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    private fun fresh() = AddAccountUiState(googleAvailable = authorizer.isAvailable)
+    private fun fresh() = AddAccountUiState(googleAvailable = authorizer.isAvailable, googleInBrowser = googleBrowser.isConfigured)
 
     fun addGmail() {
         if (!authorizer.isAvailable) {
             MailLog.i(TAG, "google: no Google Play services on this phone")
-            _state.value = fresh().copy(error = AddAccountError.NO_PLAY_SERVICES)
+            // Without Play services the browser is the way in, if this build has it set up.
+            if (googleBrowser.isConfigured) addGmailInBrowser() else _state.value = fresh().copy(error = AddAccountError.NO_PLAY_SERVICES)
             return
         }
         signInWithGoogle()
+    }
+
+    /** Google's sign-in page in the phone's browser: works with or without Google Play services. */
+    fun addGmailInBrowser() = launchWorking("google browser") {
+        MailLog.i(TAG, "google: opening the browser sign-in")
+        _events.send(AddAccountEvent.LaunchGoogleBrowser(googleBrowser.signInIntent()))
+    }
+
+    fun onGoogleBrowserResult(resultCode: Int, data: Intent?) {
+        MailLog.i(TAG, "google: browser sign-in closed; resultCode=$resultCode hasData=${data != null}")
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            _state.value = fresh()
+            return
+        }
+        launchWorking("google browser") {
+            val session = googleBrowser.completeSignIn(data)
+            MailLog.i(TAG, "google: browser sign-in approved; reading the Gmail profile")
+            val accountId = setup.complete(googleBrowser.accessTokenOf(session))
+            googleBrowser.save(accountId.value, session)
+            scheduler.syncNow()
+            _state.value = fresh()
+            _events.send(AddAccountEvent.Done)
+        }
     }
 
     private fun signInWithGoogle() = launchWorking("google") {
@@ -159,6 +189,7 @@ class AddAccountViewModel @Inject constructor(
             is ApiException ->
                 "Google Play services status ${e.statusCode} (${CommonStatusCodes.getStatusCodeString(e.statusCode)})" +
                     e.status.statusMessage?.let { ": $it" }.orEmpty()
+            is AuthorizationException -> "Google sign-in error ${e.code} (${e.error ?: "no code"}): ${e.errorDescription ?: e.message}"
             is HttpException -> {
                 val reply = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
                 "HTTP ${e.code()} from ${e.response()?.raw()?.request?.url?.host}: ${reply.replace(Regex("\\s+"), " ")}"

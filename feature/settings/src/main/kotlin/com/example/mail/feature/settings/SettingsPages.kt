@@ -276,6 +276,16 @@ private fun PrivacyPage(state: SettingsUiState, viewModel: SettingsViewModel, on
             )
         }
     }
+    SettingsGroup {
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_today_cards),
+                subtitle = stringResource(R.string.settings_today_cards_detail),
+                checked = s.todayCards,
+                onChange = { viewModel.setTodayCards(it) },
+            )
+        }
+    }
     SettingsGroup(stringResource(R.string.settings_group_senders)) {
         row {
             SwitchRow(

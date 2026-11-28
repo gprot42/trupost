@@ -22,7 +22,7 @@ All of this stays on your phone, in the app's private storage:
 | Your messages, attachments you open, drafts | So you can read and write mail, including offline. Drafts are also saved to the Drafts folder of your own mail account (at your provider, not with us) so you can finish them on another device; sending or discarding a draft removes that copy. |
 | Account sign-in tokens or passwords | To connect to your provider. Gmail tokens are held by Google Play services. Other credentials are encrypted with a key kept in the phone's secure hardware. |
 | Your settings, VIPs, blocked senders, screener decisions, snoozes | So the app behaves the way you set it up |
-| Items the Assistant finds (deliveries, trips, bills) | To show them in the Today strip. Worked out on the phone from mail already there. |
+| Items the optional "Today cards" feature finds (deliveries, trips, bills) | To show them above the inbox. Off by default; worked out on the phone from mail already there, and erased when the feature is switched off. |
 
 **Phone contacts (optional).** If you switch on "Suggest people from this phone's contacts", the app reads the names
 and email addresses in your phone's contacts when you write a message, to suggest recipients. They are read on the

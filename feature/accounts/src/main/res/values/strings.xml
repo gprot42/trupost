@@ -6,6 +6,8 @@
     <string name="accounts_available">Available</string>
     <string name="accounts_gmail">Google</string>
     <string name="accounts_gmail_subtitle">Gmail and Google Workspace</string>
+    <string name="accounts_gmail_browser">Google (in your browser)</string>
+    <string name="accounts_gmail_browser_subtitle">Sign in on Google\'s page; no Google Play services needed</string>
     <string name="accounts_gmail_password">Gmail (app password)</string>
     <string name="accounts_gmail_password_subtitle">Works without Google sign-in</string>
     <string name="imap_app_password_open">Open the app password page</string>
