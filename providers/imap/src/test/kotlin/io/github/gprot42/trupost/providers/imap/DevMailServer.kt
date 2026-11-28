@@ -60,13 +60,19 @@ object DevMailServer {
                 .apply { setHeader("List-Unsubscribe", "<mailto:unsub@local.test?subject=unsubscribe>") },
         )
 
+        // http://localhost:8091/dav/ is a small CardDAV address book (any user name and password) with two contacts;
         // http://localhost:8091/deliver?from=a@b&name=A&subject=S&body=B[&html=H][&inReplyTo=<id>][&autocrypt=V] injects a new message;
         // http://localhost:8091/last shows the newest message sent through this server, raw.
         val http = java.net.ServerSocket(8091, 50, java.net.InetAddress.getByName("127.0.0.1"))
         Thread {
             while (true) {
                 http.accept().use { socket ->
-                    val requestLine = socket.getInputStream().bufferedReader().readLine().orEmpty() // GET /deliver?... HTTP/1.1
+                    val reader = socket.getInputStream().bufferedReader()
+                    val requestLine = reader.readLine().orEmpty() // GET /deliver?... HTTP/1.1
+                    if (requestLine.contains(" /dav/")) {
+                        socket.getOutputStream().write(addressBook(requestLine, reader))
+                        return@use
+                    }
                     val q = requestLine.split(' ').getOrElse(1) { "" }.substringAfter('?', "").split('&').filter { '=' in it }
                         .associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
                     if (requestLine.contains(" /last")) {
@@ -109,6 +115,30 @@ object DevMailServer {
             }
             Thread.sleep(2000)
         }
+    }
+
+    /** Answers CardDAV requests for one address book at /dav/ with two cards, as a real server would. */
+    private fun addressBook(requestLine: String, reader: java.io.BufferedReader): ByteArray {
+        val headers = generateSequence { reader.readLine()?.takeIf { it.isNotEmpty() } }.toList()
+        val length = headers.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }?.substringAfter(':')?.trim()?.toInt() ?: 0
+        repeat(length) { reader.read() }
+        if (headers.none { it.startsWith("Authorization:", ignoreCase = true) }) {
+            return "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"dev\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()
+        }
+        val cards = mapOf(
+            "rosa" to "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Rosa Lindqvist\r\nEMAIL:rosa@club.test\r\nEND:VCARD\r\n",
+            "kai" to "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Kai Nakamura\r\nEMAIL;TYPE=work:kai.nakamura@studio.test\r\nEND:VCARD\r\n",
+        )
+        fun response(href: String, props: String) =
+            "<d:response><d:href>$href</d:href><d:propstat><d:prop>$props</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+        val body = when {
+            requestLine.startsWith("REPORT") ->
+                cards.map { (n, v) -> response("/dav/$n.vcf", "<d:getetag>\"$n-1\"</d:getetag><c:address-data>$v</c:address-data>") }.joinToString("")
+            else -> response("/dav/", "<d:resourcetype><d:collection/><c:addressbook/></d:resourcetype><d:displayname>Climbing club</d:displayname>") +
+                cards.keys.joinToString("") { n -> response("/dav/$n.vcf", "<d:getetag>\"$n-1\"</d:getetag><d:resourcetype/>") }
+        }
+        val xml = """<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav">$body</d:multistatus>""".toByteArray()
+        return "HTTP/1.1 207 Multi-Status\r\nContent-Type: application/xml\r\nContent-Length: ${xml.size}\r\nConnection: close\r\n\r\n".toByteArray() + xml
     }
 
     /** A made-up picture (sky, a grey wall, a red climber), written as a PNG by hand: no desktop imaging here. */

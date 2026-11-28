@@ -13,6 +13,12 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
+import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.sync.SyncCompanion
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -28,12 +34,14 @@ class SyncWorker @AssistedInject constructor(
     private val syncer: Syncer,
     private val draftSync: DraftSync,
     private val storage: StorageRepository,
+    private val companions: Set<@JvmSuppressWildcards SyncCompanion>,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val shouldRetry = syncer.syncAll()
         draftSync.pullAll()
         storage.tidy()
+        companions.forEach { task -> runCatching { task.run() }.onFailure { MailLog.w("SyncWorker", "${task.javaClass.simpleName} failed", it) } }
         return if (shouldRetry && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }
 
@@ -99,4 +107,12 @@ class SyncScheduler @Inject constructor(
         const val NOW = "sync-now-v2"
         const val LEGACY_NOW = "sync-now"
     }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SyncCompanionModule {
+    /** None is fine: the set is filled by the modules that have work to add. */
+    @Multibinds
+    abstract fun companions(): Set<SyncCompanion>
 }

@@ -154,6 +154,7 @@ dependencies {
     implementation(projects.providers.imap)
     implementation(projects.providers.graph)
     implementation(projects.providers.jmap)
+    implementation(projects.providers.carddav)
     implementation(projects.feature.search)
     implementation(projects.feature.inbox)
     implementation(projects.feature.thread)

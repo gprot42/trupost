@@ -158,3 +158,11 @@ sealed interface PendingOp {
     data class Trash(override val messageIds: List<MessageId>) : PendingOp
     data class Untrash(override val messageIds: List<MessageId>) : PendingOp
 }
+
+/**
+ * Work that rides along with each background sync, such as updating address books. Each task decides for itself
+ * whether it is due; a failure in one never fails the sync.
+ */
+interface SyncCompanion {
+    suspend fun run()
+}

@@ -1,5 +1,11 @@
 package io.github.gprot42.trupost.core.database
 
+import io.github.gprot42.trupost.core.database.dao.AddressBookDao
+
+import io.github.gprot42.trupost.core.database.entity.AddressBookCardEntity
+
+import io.github.gprot42.trupost.core.database.entity.AddressBookEntity
+
 import androidx.room.AutoMigration
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -58,13 +64,16 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         FolderEntity::class,
         SortRuleEntity::class,
         SortRuleDoneEntity::class,
+        AddressBookEntity::class,
+        AddressBookCardEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
     autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14, spec = MailDatabase.RecheckTodayCards::class),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 abstract class MailDatabase : RoomDatabase() {
@@ -89,4 +98,5 @@ abstract class MailDatabase : RoomDatabase() {
     abstract fun rulesDao(): RulesDao
     abstract fun sortRuleDao(): SortRuleDao
     abstract fun assistantDao(): AssistantDao
+    abstract fun addressBookDao(): AddressBookDao
 }

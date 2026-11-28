@@ -105,6 +105,17 @@ class PgpRepository @Inject constructor(
         return setup
     }
 
+    /** Each account's security key (serial and public certificate; nothing secret), for the settings backup. */
+    suspend fun exportSecurityKeys(): Map<String, String> =
+        accountDao.getAll().mapNotNull { a -> tokenStore.get(cardSlot(a.id))?.let { a.id to it } }.toMap()
+
+    /** Puts back a security key recorded by [exportSecurityKeys]; ignored if it doesn't read as one. */
+    suspend fun restoreSecurityKey(accountId: String, stored: String) {
+        val certificate = Pgp.readPublicKeys(stored.substringAfter('\n').toByteArray()).firstOrNull() ?: return
+        tokenStore.put(cardSlot(accountId), stored)
+        importPublic(certificate.armored.toByteArray())
+    }
+
     /** The account goes back to the key on the phone, if it has one. The security key itself is untouched. */
     suspend fun stopUsingSecurityKey(accountId: String) = tokenStore.remove(cardSlot(accountId))
 

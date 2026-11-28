@@ -1,6 +1,7 @@
 package io.github.gprot42.trupost.core.data
 
 import io.github.gprot42.trupost.core.database.dao.AccountDao
+import io.github.gprot42.trupost.core.database.dao.AddressBookDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
 import io.github.gprot42.trupost.core.model.EmailAddress
 import kotlinx.coroutines.flow.first
@@ -9,19 +10,27 @@ import javax.inject.Inject
 /** Someone you could write to: from the mail on this phone and, if you allow it, from the phone's contacts. */
 data class Contact(val address: String, val name: String?, val score: Int)
 
-/** Address suggestions while writing: people you write to first, then people who write to you. */
+/**
+ * Address suggestions while writing: people you write to first, then people who write to you, then your contacts
+ * (the phone's, if allowed, and your CardDAV address books).
+ */
 class RecipientSuggestions @Inject constructor(
     private val messageDao: MessageDao,
     private val accountDao: AccountDao,
     private val phoneContacts: PhoneContacts,
     private val settings: SettingsRepository,
+    private val addressBooks: AddressBookDao,
 ) {
     suspend fun contacts(): List<Contact> = RecipientMatcher.rank(
         received = messageDao.observePeople().first().map { Triple(it.address, it.name, it.messageCount) },
         sentLines = messageDao.sentRecipientLines(SENT_LIMIT),
         own = accountDao.getAll().map { it.email.lowercase() }.toSet(),
-        phone = if (settings.current().phoneContacts) phoneContacts.emails() else emptyList(),
+        phone = cardContacts() + if (settings.current().phoneContacts) phoneContacts.emails() else emptyList(),
     )
+
+    /** Everyone in the CardDAV address books, one entry per address. */
+    private suspend fun cardContacts(): List<Pair<String, String?>> =
+        addressBooks.everyone().flatMap { card -> card.emails.lines().filter { it.isNotBlank() }.map { it to card.name } }
 
     private companion object {
         const val SENT_LIMIT = 1_000

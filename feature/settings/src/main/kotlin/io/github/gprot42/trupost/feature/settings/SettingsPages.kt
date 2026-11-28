@@ -350,6 +350,7 @@ private fun PeopleGroups(state: SettingsUiState, viewModel: SettingsViewModel) {
             )
         }
     }
+    AddressBookGroup(state.accounts)
     SettingsGroup(stringResource(R.string.settings_vips)) {
         state.vips.forEach { v -> row { PersonRow(v.address, remove) { viewModel.removeVip(v.address) } } }
     }

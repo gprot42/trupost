@@ -175,8 +175,8 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabl
 
 /** A removable entry in a list of people (VIPs, blocked senders, trusted image senders). */
 @Composable
-internal fun PersonRow(address: String, actionLabel: String, onAction: () -> Unit) {
-    SettingRow(title = address, trailing = { TextButton(onClick = onAction) { Text(actionLabel) } })
+internal fun PersonRow(address: String, actionLabel: String, subtitle: String? = null, onAction: () -> Unit) {
+    SettingRow(title = address, subtitle = subtitle, trailing = { TextButton(onClick = onAction) { Text(actionLabel) } })
 }
 
 @Composable

@@ -497,4 +497,29 @@
     <string name="enc_attachments_off">Desactivado. Los archivos que abres o que se descargan por adelantado se guardan tal cual, protegidos por el cifrado de Android mientras el teléfono está bloqueado.</string>
     <string name="enc_attachments_on">Activado. Los adjuntos de este teléfono se guardan cifrados con una clave del hardware seguro del teléfono, y solo se descifran mientras una app los lee.</string>
     <string name="enc_attachments_working">Convirtiendo los adjuntos que ya están en este teléfono…</string>
+    <string name="carddav_title">Libretas de direcciones (CardDAV)</string>
+    <string name="carddav_footer">Los contactos de la libreta de tu proveedor de correo (Fastmail, iCloud, Nextcloud, mailbox.org y otros) se sugieren mientras escribes. Se leen, nunca se cambian, y se guarda una copia en este teléfono para que las sugerencias funcionen sin conexión.</string>
+    <string name="carddav_add">Añadir una libreta de direcciones</string>
+    <string name="carddav_add_detail">De una de tus cuentas, o de cualquier servidor CardDAV</string>
+    <string name="carddav_sync">Actualizar las libretas ahora</string>
+    <string name="carddav_syncing">Actualizando…</string>
+    <string name="carddav_from_account">Rellenar desde una cuenta</string>
+    <string name="carddav_server">Servidor</string>
+    <string name="carddav_username">Nombre de usuario</string>
+    <string name="carddav_password">Contraseña o contraseña de aplicación</string>
+    <string name="carddav_password_from_account">Déjalo vacío para usar la contraseña de la cuenta</string>
+    <string name="carddav_add_button">Añadir</string>
+    <string name="carddav_adding">Buscando…</string>
+    <string name="carddav_wrong_password">El servidor no aceptó el nombre de usuario o la contraseña. Algunos proveedores piden una contraseña de aplicación para los contactos.</string>
+    <string name="carddav_none_found">El servidor respondió, pero no tiene libretas de direcciones para este usuario.</string>
+    <string name="carddav_failed">No se pudo acceder a la libreta: %1$s</string>
+    <string name="carddav_sync_failed">La última actualización falló: %1$s</string>
+    <string name="carddav_not_synced">Aún sin actualizar</string>
+    <plurals name="carddav_cards">
+        <item quantity="one">%1$d contacto · %2$s</item>
+        <item quantity="many">%1$d contactos · %2$s</item>
+        <item quantity="other">%1$d contactos · %2$s</item>
+    </plurals>
+    <string name="carddav_save">Guardar</string>
+    <string name="carddav_needs_password">El servidor no aceptó la contraseña, o necesita una tras restaurar. Toca para escribirla.</string>
 </resources>

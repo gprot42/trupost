@@ -492,4 +492,28 @@
     <string name="enc_attachments_off">Aus. Dateien, die du öffnest oder die vorab geladen werden, bleiben wie sie sind, geschützt durch Androids eigene Verschlüsselung, solange das Telefon gesperrt ist.</string>
     <string name="enc_attachments_on">An. Anhänge auf diesem Telefon werden mit einem Schlüssel in der sicheren Hardware des Telefons verschlüsselt gespeichert und nur entschlüsselt, während eine App sie liest.</string>
     <string name="enc_attachments_working">Die Anhänge auf diesem Telefon werden umgewandelt …</string>
+    <string name="carddav_title">Adressbücher (CardDAV)</string>
+    <string name="carddav_footer">Kontakte aus dem Adressbuch deines Mail-Anbieters (Fastmail, iCloud, Nextcloud, mailbox.org und andere) werden beim Schreiben vorgeschlagen. Sie werden nur gelesen, nie geändert, und eine Kopie bleibt auf diesem Telefon, damit Vorschläge auch offline funktionieren.</string>
+    <string name="carddav_add">Adressbuch hinzufügen</string>
+    <string name="carddav_add_detail">Von einem deiner Konten oder einem beliebigen CardDAV-Server</string>
+    <string name="carddav_sync">Adressbücher jetzt aktualisieren</string>
+    <string name="carddav_syncing">Wird aktualisiert …</string>
+    <string name="carddav_from_account">Von einem Konto übernehmen</string>
+    <string name="carddav_server">Server</string>
+    <string name="carddav_username">Benutzername</string>
+    <string name="carddav_password">Passwort oder App-Passwort</string>
+    <string name="carddav_password_from_account">Leer lassen, um das Passwort des Kontos zu verwenden</string>
+    <string name="carddav_add_button">Hinzufügen</string>
+    <string name="carddav_adding">Wird gesucht …</string>
+    <string name="carddav_wrong_password">Der Server hat Benutzername oder Passwort nicht akzeptiert. Manche Anbieter verlangen für Kontakte ein App-Passwort.</string>
+    <string name="carddav_none_found">Der Server hat geantwortet, hat aber keine Adressbücher für diesen Benutzer.</string>
+    <string name="carddav_failed">Adressbuch nicht erreichbar: %1$s</string>
+    <string name="carddav_sync_failed">Letzte Aktualisierung fehlgeschlagen: %1$s</string>
+    <string name="carddav_not_synced">Noch nicht aktualisiert</string>
+    <plurals name="carddav_cards">
+        <item quantity="one">%1$d Kontakt · %2$s</item>
+        <item quantity="other">%1$d Kontakte · %2$s</item>
+    </plurals>
+    <string name="carddav_save">Speichern</string>
+    <string name="carddav_needs_password">Der Server hat das Passwort nicht akzeptiert, oder nach einer Wiederherstellung fehlt es. Tippe, um es einzugeben.</string>
 </resources>

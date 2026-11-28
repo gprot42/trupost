@@ -41,6 +41,7 @@ sources and compares the two. Trupost is not a copy of Edison: its name, design 
 | Remote images in a message | The sites that host them | Only when you choose to load them |
 | An unsubscribe request | The mailing list, at the web or email address it gives for unsubscribing | Only when you tap Unsubscribe |
 | Text you hand to the AI assistant | The AI provider you chose, with your own key | Only when you use it; off by default |
+| Your address book user name and password | The CardDAV server you added | Only if you add an address book; the app only reads from it |
 | A connection check | The Tor Project's check service | Only when you tap "Check the connection" |
 | Anything else | Nobody | The app has no servers, trackers or crash reporters |
 
@@ -94,6 +95,7 @@ switch that on, and stay on the phone.
 - Drafts kept in your mail account's own Drafts folder, so you can finish them anywhere
 - Send-as addresses, with a signature for each account and each address
 - Recipient suggestions from your mail and, if you allow it, your phone's contacts
+- Address books on CardDAV servers (Fastmail, iCloud, Nextcloud, mailbox.org and others) for suggestions, kept on the phone so they work offline; read-only
 
 **Staying up to date**
 - New mail checked in the background, or instant notifications without any push server *(optional)*

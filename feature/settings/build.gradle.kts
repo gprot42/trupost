@@ -10,6 +10,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.providers.carddav)
     implementation(projects.core.sync)
     implementation(projects.core.ai)
     implementation(projects.core.security)

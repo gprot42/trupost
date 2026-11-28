@@ -514,3 +514,34 @@ fun DraftWithAttachments.toModel() = Draft(
     fromAlias = draft.fromAlias?.let { EmailAddress.parseOne(it) },
     bodyHtml = draft.bodyHtml,
 )
+
+/**
+ * An address book on a CardDAV server, read for address suggestions. The password is in the TokenStore under
+ * "carddav:<id>". [accountId] is set when it was added from a mail account (for its name, and removed with it).
+ */
+@Entity(tableName = "address_books")
+data class AddressBookEntity(
+    @PrimaryKey val id: String,
+    val url: String,
+    val username: String,
+    val displayName: String?,
+    val accountId: String? = null,
+    val lastSyncAtMillis: Long? = null,
+    /** Why the last sync failed (shown in Settings); null when it worked. */
+    val lastError: String? = null,
+)
+
+/** One card of an address book: its version tag (to see what changed), the name and addresses on it. */
+@Entity(
+    tableName = "address_book_cards",
+    primaryKeys = ["bookId", "url"],
+    foreignKeys = [ForeignKey(entity = AddressBookEntity::class, parentColumns = ["id"], childColumns = ["bookId"], onDelete = ForeignKey.CASCADE)],
+)
+data class AddressBookCardEntity(
+    val bookId: String,
+    val url: String,
+    val etag: String?,
+    val name: String?,
+    /** Lower-case addresses, one per line. */
+    val emails: String,
+)

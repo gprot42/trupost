@@ -1,6 +1,8 @@
 package io.github.gprot42.trupost.core.database.dao
 
 import androidx.room.Dao
+import io.github.gprot42.trupost.core.database.entity.AddressBookCardEntity
+import io.github.gprot42.trupost.core.database.entity.AddressBookEntity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -943,3 +945,45 @@ interface SortRuleDao {
     )
     suspend fun inbox(): List<MessageEntity>
 }
+
+@Dao
+interface AddressBookDao {
+    @Query("SELECT * FROM address_books ORDER BY displayName")
+    fun observe(): Flow<List<AddressBookEntity>>
+
+    @Query("SELECT * FROM address_books")
+    suspend fun all(): List<AddressBookEntity>
+
+    @Query("SELECT * FROM address_books WHERE id = :id")
+    suspend fun get(id: String): AddressBookEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(book: AddressBookEntity): Long
+
+    @Query("DELETE FROM address_books WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE address_books SET lastSyncAtMillis = :at, lastError = :error WHERE id = :id")
+    suspend fun synced(id: String, at: Long, error: String?)
+
+    @Query("SELECT url, etag FROM address_book_cards WHERE bookId = :bookId")
+    suspend fun etags(bookId: String): List<CardTag>
+
+    @Upsert
+    suspend fun upsertCards(cards: List<AddressBookCardEntity>)
+
+    @Query("DELETE FROM address_book_cards WHERE bookId = :bookId AND url IN (:urls)")
+    suspend fun deleteCards(bookId: String, urls: List<String>)
+
+    @Query("SELECT name, emails FROM address_book_cards")
+    suspend fun everyone(): List<CardPeople>
+
+    @Query("SELECT bookId, COUNT(*) AS count FROM address_book_cards GROUP BY bookId")
+    fun observeCounts(): Flow<List<BookCount>>
+}
+
+data class CardTag(val url: String, val etag: String?)
+
+data class CardPeople(val name: String?, val emails: String)
+
+data class BookCount(val bookId: String, val count: Int)

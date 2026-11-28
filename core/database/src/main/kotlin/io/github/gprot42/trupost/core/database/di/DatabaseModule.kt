@@ -1,5 +1,7 @@
 package io.github.gprot42.trupost.core.database.di
 
+import io.github.gprot42.trupost.core.database.dao.AddressBookDao
+
 import android.content.Context
 import androidx.room.Room
 import io.github.gprot42.trupost.core.database.MailDatabase
@@ -66,4 +68,7 @@ object DatabaseModule {
 
     @Provides
     fun provideAssistantDao(db: MailDatabase): AssistantDao = db.assistantDao()
+
+    @Provides
+    fun provideAddressBookDao(db: MailDatabase): AddressBookDao = db.addressBookDao()
 }

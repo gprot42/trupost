@@ -497,4 +497,29 @@
     <string name="enc_attachments_off">Desligado. Os arquivos que você abre ou que são baixados com antecedência ficam como estão, protegidos pela criptografia do Android enquanto o celular está bloqueado.</string>
     <string name="enc_attachments_on">Ligado. Os anexos neste celular ficam criptografados com uma chave no hardware seguro do celular e só são descriptografados enquanto um app os lê.</string>
     <string name="enc_attachments_working">Convertendo os anexos que já estão neste celular…</string>
+    <string name="carddav_title">Catálogos de endereços (CardDAV)</string>
+    <string name="carddav_footer">Os contatos do catálogo do seu provedor de e-mail (Fastmail, iCloud, Nextcloud, mailbox.org e outros) são sugeridos enquanto você escreve. Eles são lidos, nunca alterados, e uma cópia fica neste celular para que as sugestões funcionem sem conexão.</string>
+    <string name="carddav_add">Adicionar um catálogo de endereços</string>
+    <string name="carddav_add_detail">De uma das suas contas, ou de qualquer servidor CardDAV</string>
+    <string name="carddav_sync">Atualizar os catálogos agora</string>
+    <string name="carddav_syncing">Atualizando…</string>
+    <string name="carddav_from_account">Preencher a partir de uma conta</string>
+    <string name="carddav_server">Servidor</string>
+    <string name="carddav_username">Nome de usuário</string>
+    <string name="carddav_password">Senha ou senha de app</string>
+    <string name="carddav_password_from_account">Deixe vazio para usar a senha da conta</string>
+    <string name="carddav_add_button">Adicionar</string>
+    <string name="carddav_adding">Procurando…</string>
+    <string name="carddav_wrong_password">O servidor não aceitou o nome de usuário ou a senha. Alguns provedores exigem uma senha de app para os contatos.</string>
+    <string name="carddav_none_found">O servidor respondeu, mas não tem catálogos de endereços para este usuário.</string>
+    <string name="carddav_failed">Não foi possível acessar o catálogo: %1$s</string>
+    <string name="carddav_sync_failed">A última atualização falhou: %1$s</string>
+    <string name="carddav_not_synced">Ainda não atualizado</string>
+    <plurals name="carddav_cards">
+        <item quantity="one">%1$d contato · %2$s</item>
+        <item quantity="many">%1$d contatos · %2$s</item>
+        <item quantity="other">%1$d contatos · %2$s</item>
+    </plurals>
+    <string name="carddav_save">Salvar</string>
+    <string name="carddav_needs_password">O servidor não aceitou a senha, ou precisa de uma após restaurar. Toque para digitá-la.</string>
 </resources>

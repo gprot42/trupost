@@ -6,6 +6,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gprot42.trupost.core.crypto.PgpException
 import io.github.gprot42.trupost.core.crypto.PgpPassphrase
 import io.github.gprot42.trupost.core.database.dao.AccountDao
+import io.github.gprot42.trupost.core.database.dao.AddressBookDao
+import io.github.gprot42.trupost.core.database.entity.AddressBookEntity
+import io.github.gprot42.trupost.core.security.TokenStore
 import io.github.gprot42.trupost.core.database.dao.RulesDao
 import io.github.gprot42.trupost.core.database.dao.SortRuleDao
 import io.github.gprot42.trupost.core.database.entity.SenderEntity
@@ -23,7 +26,8 @@ import javax.inject.Inject
  * made decisions about, each account's name, signature and send-as addresses, and the public keys and
  * certificates collected from other people. Optionally your own encryption keys too.
  *
- * Never in it: passwords and sign-in tokens, and mail. After restoring you sign in to each account again, and
+ * Also which accounts use a security key (the key's serial and public certificate), and the address books
+ * (server, user name and name). Never in it: passwords and sign-in tokens, and mail. After restoring you sign in to each account again, and
  * what belongs to an account is put back once that account is on the phone; restore again after adding more.
  *
  * The file is an OpenPGP message encrypted with the passphrase (`gpg --decrypt` opens it), holding JSON.
@@ -36,6 +40,8 @@ class SetupBackup @Inject constructor(
     private val sortRuleDao: SortRuleDao,
     private val pgp: PgpRepository,
     private val smime: SmimeRepository,
+    private val addressBooks: AddressBookDao,
+    private val tokens: TokenStore,
 ) {
     /** What a restore did: accounts whose details came back, and those in the backup that aren't on this phone. */
     data class Restored(val accounts: List<String>, val missingAccounts: List<String>, val keys: Int)
@@ -85,6 +91,16 @@ class SetupBackup @Inject constructor(
         root.put("sortRules", JSONArray(sortRuleDao.all().map(::ruleJson)))
         root.put("publicKeys", JSONArray(pgp.exportKnown().map { (armored, auto) -> JSONObject().put("armored", armored).put("automatic", auto) }))
         root.put("certificates", JSONArray(smime.exportCertificates().map { Base64.getEncoder().encodeToString(it) }))
+        root.put("securityKeys", JSONObject(pgp.exportSecurityKeys()))
+        root.put(
+            "addressBooks",
+            JSONArray(
+                addressBooks.all().map { b ->
+                    JSONObject().put("url", b.url).put("username", b.username).put("name", b.displayName ?: JSONObject.NULL)
+                        .put("accountId", b.accountId ?: JSONObject.NULL)
+                },
+            ),
+        )
         if (includeOwnKeys) {
             root.put(
                 "ownKeys",
@@ -125,6 +141,8 @@ class SetupBackup @Inject constructor(
         pgp.restoreKnown(json.optJSONArray("publicKeys").objects().map { it.getString("armored") to it.optBoolean("automatic") })
         smime.restoreCertificates(json.optJSONArray("certificates").strings().mapNotNull { runCatching { Base64.getDecoder().decode(it) }.getOrNull() })
         val keys = json.optJSONObject("ownKeys")?.let { restoreOwnKeys(it, here) } ?: 0
+        json.optJSONObject("securityKeys")?.let { k -> k.keys().asSequence().filter { it in here }.forEach { pgp.restoreSecurityKey(it, k.getString(it)) } }
+        restoreAddressBooks(json.optJSONArray("addressBooks").objects(), here)
         return Restored(restored, missing, keys)
     }
 
@@ -192,6 +210,26 @@ class SetupBackup @Inject constructor(
         return count
     }
 
+    /**
+     * Address books come back without passwords. One added from a mail account that is signed in here again uses
+     * that account's password; the others ask for theirs in Settings.
+     */
+    private suspend fun restoreAddressBooks(books: List<JSONObject>, here: Set<String>) {
+        val known = addressBooks.all().map { it.url }.toSet()
+        for (b in books.filter { it.getString("url") !in known }) {
+            val id = java.util.UUID.randomUUID().toString()
+            val account = b.optStringOrNull("accountId")?.takeIf { it in here }
+            val password = account?.let { tokens.get(it) }
+            if (password != null) tokens.put("carddav:$id", password)
+            addressBooks.insert(
+                AddressBookEntity(
+                    id, b.getString("url"), b.getString("username"), b.optStringOrNull("name"), account,
+                    lastSyncAtMillis = null, lastError = if (password == null) NEEDS_PASSWORD else null,
+                ),
+            )
+        }
+    }
+
     private fun untyped(o: JSONObject?): Any? = when {
         o == null -> null
         o.has("b") -> o.getBoolean("b")
@@ -214,5 +252,8 @@ class SetupBackup @Inject constructor(
     private companion object {
         const val FORMAT = "trupost-backup"
         const val VERSION = 1
+
+        /** Matches AddressBooks.WRONG_PASSWORD: Settings asks for the password. */
+        const val NEEDS_PASSWORD = "wrong-password"
     }
 }

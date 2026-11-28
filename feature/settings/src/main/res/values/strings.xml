@@ -515,4 +515,28 @@
     <string name="enc_attachments_off">Off. Files you open or that download ahead of time are kept as they are, protected by Android\'s own encryption while the phone is locked.</string>
     <string name="enc_attachments_on">On. Attachments on this phone are stored encrypted with a key in the phone\'s secure hardware, and decrypted only as an app reads them.</string>
     <string name="enc_attachments_working">Converting the attachments already on this phone…</string>
+    <string name="carddav_title">Address books (CardDAV)</string>
+    <string name="carddav_footer">Contacts from your mail provider\'s address book (Fastmail, iCloud, Nextcloud, mailbox.org and others) are suggested while you write. They are read, never changed, and a copy is kept on this phone so suggestions work offline.</string>
+    <string name="carddav_add">Add an address book</string>
+    <string name="carddav_add_detail">From one of your accounts, or any CardDAV server</string>
+    <string name="carddav_sync">Update address books now</string>
+    <string name="carddav_syncing">Updating…</string>
+    <string name="carddav_from_account">Fill in from an account</string>
+    <string name="carddav_server">Server</string>
+    <string name="carddav_username">User name</string>
+    <string name="carddav_password">Password or app password</string>
+    <string name="carddav_password_from_account">Leave empty to use the account\'s password</string>
+    <string name="carddav_add_button">Add</string>
+    <string name="carddav_adding">Looking…</string>
+    <string name="carddav_wrong_password">The server didn\'t accept the user name or password. Some providers need an app password for contacts.</string>
+    <string name="carddav_none_found">The server answered, but has no address books for this user.</string>
+    <string name="carddav_failed">Couldn\'t reach the address book: %1$s</string>
+    <string name="carddav_sync_failed">Last update failed: %1$s</string>
+    <string name="carddav_not_synced">Not updated yet</string>
+    <plurals name="carddav_cards">
+        <item quantity="one">%1$d contact · %2$s</item>
+        <item quantity="other">%1$d contacts · %2$s</item>
+    </plurals>
+    <string name="carddav_save">Save</string>
+    <string name="carddav_needs_password">The server didn\'t accept the password, or it needs one after a restore. Tap to enter it.</string>
 </resources>
