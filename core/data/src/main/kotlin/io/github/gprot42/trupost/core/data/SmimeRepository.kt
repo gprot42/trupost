@@ -99,6 +99,21 @@ class SmimeRepository @Inject constructor(
 
     private fun inDate(cert: SmimeCert): Boolean = System.currentTimeMillis() in cert.info.notBeforeMillis..cert.info.notAfterMillis
 
+    // ---- Backup ----
+
+    /** Every collected certificate (DER). */
+    suspend fun exportCertificates(): List<ByteArray> = withContext(Dispatchers.IO) { all().map { it.der } }
+
+    suspend fun restoreCertificates(der: List<ByteArray>) = withContext(Dispatchers.IO) {
+        der.flatMap { runCatching { Smime.readCertificates(it) }.getOrDefault(emptyList()) }.forEach(::save)
+    }
+
+    /** Own identities by account, exactly as stored (the .p12 and its password): only for an encrypted backup. */
+    suspend fun exportOwnIdentities(): Map<String, String> =
+        accountDao.getAll().mapNotNull { a -> tokenStore.get(slot(a.id))?.let { a.id to it } }.toMap()
+
+    suspend fun restoreOwnIdentity(accountId: String, stored: String) = tokenStore.put(slot(accountId), stored)
+
     private fun save(cert: SmimeCert) {
         dir.mkdirs()
         // The name is hex digits only, so it can't point outside the folder.

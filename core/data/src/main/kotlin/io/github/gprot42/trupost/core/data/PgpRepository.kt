@@ -131,6 +131,33 @@ class PgpRepository @Inject constructor(
     private fun isPostQuantum(file: File): Boolean =
         runCatching { Pgp.readPublicKeys(file.readBytes()) }.getOrDefault(emptyList()).any { it.info.postQuantum }
 
+    // ---- Backup ----
+
+    /** Every public key on the phone, as stored, and whether it arrived by Autocrypt. */
+    suspend fun exportKnown(): List<Pair<String, Boolean>> = withContext(Dispatchers.IO) {
+        dir.listFiles { f -> f.name.endsWith(MANUAL) }.orEmpty().map { it.readText() to it.name.endsWith(AUTOMATIC) }
+    }
+
+    /** Puts public keys from a backup back; a key already saved by hand stays saved by hand. */
+    suspend fun restoreKnown(keys: List<Pair<String, Boolean>>) = withContext(Dispatchers.IO) {
+        dir.mkdirs()
+        keys.mapNotNull { (armored, automatic) -> Pgp.readPublicKeys(armored.toByteArray()).firstOrNull()?.let { it to automatic } }
+            .filterNot { (key, automatic) -> automatic && File(dir, "${key.info.fingerprint}$MANUAL").exists() }
+            .forEach { (key, automatic) -> File(dir, key.info.fingerprint + if (automatic) AUTOMATIC else MANUAL).writeText(key.armored) }
+        reload()
+        Unit
+    }
+
+    /** Own secret keys by account, unprotected: only ever written into an encrypted backup. */
+    suspend fun exportOwnSecrets(): Map<String, String> =
+        accountDao.getAll().mapNotNull { a -> tokenStore.get(secretSlot(a.id))?.let { a.id to it } }.toMap()
+
+    suspend fun restoreOwnSecret(accountId: String, armored: String) {
+        val key = Pgp.importSecret(armored, null)
+        tokenStore.put(secretSlot(accountId), key.secretArmored)
+        importPublic(key.publicArmored.toByteArray())
+    }
+
     suspend fun forget(fingerprint: String) = withContext(Dispatchers.IO) {
         // The name is built from hex digits only, so it can't point outside the folder.
         val name = fingerprint.filter { it.isLetterOrDigit() }

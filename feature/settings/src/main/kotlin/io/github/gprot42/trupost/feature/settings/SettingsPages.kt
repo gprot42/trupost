@@ -104,6 +104,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_smart_replies, SettingsPage.SENDING, R.string.settings_keywords_replies),
         Entry(R.string.settings_page_ai, SettingsPage.AI, R.string.settings_keywords_ai),
         Entry(R.string.settings_keep_mail, SettingsPage.SYNC, R.string.settings_keywords_window),
+        Entry(R.string.backup_title, SettingsPage.SYNC, R.string.settings_keywords_backup),
         Entry(R.string.settings_check_mail, SettingsPage.SYNC, R.string.settings_keywords_check),
         Entry(R.string.settings_download_attachments, SettingsPage.SYNC, R.string.settings_keywords_attachments),
         Entry(R.string.settings_version, SettingsPage.ABOUT),
@@ -437,6 +438,7 @@ private fun SyncPage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit,
         }
     }
     StorageGroup(state, onDialog, viewModel)
+    BackupGroup()
 }
 
 /** How much space the app uses, and the two ways to get some back. */

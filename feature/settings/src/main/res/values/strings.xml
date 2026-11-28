@@ -467,4 +467,33 @@
         <item quantity="one">%d message couldn\'t be fetched from the server and was left out.</item>
         <item quantity="other">%d messages couldn\'t be fetched from the server and were left out.</item>
     </plurals>
+    <string name="settings_keywords_backup" translatable="false">backup restore export import move phone new settings</string>
+    <string name="backup_group">Backup</string>
+    <string name="backup_title">Back up settings to a file</string>
+    <string name="backup_detail">Settings, sorting rules, senders, signatures and the keys you collected, in one passphrase-locked file</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="backup_restore_detail">Put a backup\'s settings back on this phone</string>
+    <string name="backup_footer">A backup never contains passwords, sign-in tokens or mail. After restoring, add your accounts again; what belongs to an account comes back when that account is on the phone, so restore again after adding more. The file is OpenPGP: GnuPG can open it too.</string>
+    <string name="backup_passphrase_help">Choose a passphrase of at least 8 characters. Without it the backup can\'t be read, by you or anyone else.</string>
+    <string name="backup_passphrase">Passphrase</string>
+    <string name="backup_passphrase_again">Passphrase again</string>
+    <string name="backup_mismatch">The two passphrases are different.</string>
+    <string name="backup_include_keys">Include my own encryption keys (OpenPGP and S/MIME). Anyone with the file and the passphrase could then read your encrypted mail.</string>
+    <string name="backup_save">Choose where to save</string>
+    <string name="backup_cancel">Cancel</string>
+    <string name="backup_restore_help">The passphrase the backup was saved with.</string>
+    <string name="backup_restore_go">Restore</string>
+    <string name="backup_working">Working…</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_saved_detail">Keep the file somewhere other than this phone, and remember the passphrase: it can\'t be recovered.</string>
+    <string name="backup_restored">Restored</string>
+    <string name="backup_restored_detail">Settings, sorting rules, senders and collected keys are back.</string>
+    <string name="backup_restored_accounts">Name, signature and send-as addresses restored for: %1$s.</string>
+    <string name="backup_restored_keys">Your own encryption keys are back.</string>
+    <string name="backup_missing_accounts">Not on this phone yet: %1$s. Add those accounts, then restore again to bring back what belongs to them.</string>
+    <string name="backup_failed">Couldn\'t restore</string>
+    <string name="backup_wrong_passphrase">That passphrase doesn\'t open this backup.</string>
+    <string name="backup_not_a_backup">This file isn\'t a Trupost backup.</string>
+    <string name="backup_error">Something went wrong reading or writing the file. Nothing was changed.</string>
+    <string name="backup_ok">OK</string>
 </resources>

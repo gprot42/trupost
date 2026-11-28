@@ -445,4 +445,32 @@
         <item quantity="one">%d Nachricht konnte nicht vom Server geholt werden und fehlt.</item>
         <item quantity="other">%d Nachrichten konnten nicht vom Server geholt werden und fehlen.</item>
     </plurals>
+    <string name="backup_group">Sicherung</string>
+    <string name="backup_title">Einstellungen in eine Datei sichern</string>
+    <string name="backup_detail">Einstellungen, Sortierregeln, Absender, Signaturen und die gesammelten Schlüssel, in einer passwortgeschützten Datei</string>
+    <string name="backup_restore">Aus einer Datei wiederherstellen</string>
+    <string name="backup_restore_detail">Die Einstellungen einer Sicherung auf dieses Telefon zurückholen</string>
+    <string name="backup_footer">Eine Sicherung enthält nie Passwörter, Anmelde-Tokens oder E-Mails. Füge nach dem Wiederherstellen deine Konten neu hinzu; was zu einem Konto gehört, kommt zurück, sobald das Konto auf dem Telefon ist. Stelle also nach dem Hinzufügen weiterer Konten erneut wieder her. Die Datei ist OpenPGP: GnuPG kann sie auch öffnen.</string>
+    <string name="backup_passphrase_help">Wähle ein Passwort mit mindestens 8 Zeichen. Ohne es kann niemand die Sicherung lesen, auch du nicht.</string>
+    <string name="backup_passphrase">Passwort</string>
+    <string name="backup_passphrase_again">Passwort wiederholen</string>
+    <string name="backup_mismatch">Die beiden Passwörter stimmen nicht überein.</string>
+    <string name="backup_include_keys">Meine eigenen Verschlüsselungsschlüssel einschließen (OpenPGP und S/MIME). Wer die Datei und das Passwort hat, könnte dann deine verschlüsselten E-Mails lesen.</string>
+    <string name="backup_save">Speicherort wählen</string>
+    <string name="backup_cancel">Abbrechen</string>
+    <string name="backup_restore_help">Das Passwort, mit dem die Sicherung gespeichert wurde.</string>
+    <string name="backup_restore_go">Wiederherstellen</string>
+    <string name="backup_working">Wird bearbeitet…</string>
+    <string name="backup_saved">Sicherung gespeichert</string>
+    <string name="backup_saved_detail">Bewahre die Datei nicht nur auf diesem Telefon auf und merke dir das Passwort: Es lässt sich nicht wiederherstellen.</string>
+    <string name="backup_restored">Wiederhergestellt</string>
+    <string name="backup_restored_detail">Einstellungen, Sortierregeln, Absender und gesammelte Schlüssel sind zurück.</string>
+    <string name="backup_restored_accounts">Name, Signatur und Absenderadressen wiederhergestellt für: %1$s.</string>
+    <string name="backup_restored_keys">Deine eigenen Verschlüsselungsschlüssel sind zurück.</string>
+    <string name="backup_missing_accounts">Noch nicht auf diesem Telefon: %1$s. Füge diese Konten hinzu und stelle dann erneut wieder her, um zurückzuholen, was zu ihnen gehört.</string>
+    <string name="backup_failed">Wiederherstellen fehlgeschlagen</string>
+    <string name="backup_wrong_passphrase">Dieses Passwort öffnet diese Sicherung nicht.</string>
+    <string name="backup_not_a_backup">Diese Datei ist keine Trupost-Sicherung.</string>
+    <string name="backup_error">Beim Lesen oder Schreiben der Datei ist etwas schiefgegangen. Nichts wurde geändert.</string>
+    <string name="backup_ok">OK</string>
 </resources>

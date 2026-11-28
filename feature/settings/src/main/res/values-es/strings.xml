@@ -450,4 +450,32 @@
         <item quantity="many">%d mensajes no se pudieron descargar del servidor y se omitieron.</item>
         <item quantity="other">%d mensajes no se pudieron descargar del servidor y se omitieron.</item>
     </plurals>
+    <string name="backup_group">Copia de seguridad</string>
+    <string name="backup_title">Guardar los ajustes en un archivo</string>
+    <string name="backup_detail">Ajustes, reglas de clasificación, remitentes, firmas y las claves que has reunido, en un archivo protegido con contraseña</string>
+    <string name="backup_restore">Restaurar desde un archivo</string>
+    <string name="backup_restore_detail">Devolver a este teléfono los ajustes de una copia</string>
+    <string name="backup_footer">Una copia nunca contiene contraseñas, tokens de inicio de sesión ni correo. Después de restaurar, vuelve a añadir tus cuentas; lo que pertenece a una cuenta vuelve cuando esa cuenta está en el teléfono, así que restaura de nuevo tras añadir más. El archivo es OpenPGP: GnuPG también puede abrirlo.</string>
+    <string name="backup_passphrase_help">Elige una contraseña de al menos 8 caracteres. Sin ella nadie puede leer la copia, ni tú ni nadie.</string>
+    <string name="backup_passphrase">Contraseña</string>
+    <string name="backup_passphrase_again">Repite la contraseña</string>
+    <string name="backup_mismatch">Las dos contraseñas no coinciden.</string>
+    <string name="backup_include_keys">Incluir mis propias claves de cifrado (OpenPGP y S/MIME). Quien tenga el archivo y la contraseña podría leer tu correo cifrado.</string>
+    <string name="backup_save">Elegir dónde guardar</string>
+    <string name="backup_cancel">Cancelar</string>
+    <string name="backup_restore_help">La contraseña con la que se guardó la copia.</string>
+    <string name="backup_restore_go">Restaurar</string>
+    <string name="backup_working">Trabajando…</string>
+    <string name="backup_saved">Copia guardada</string>
+    <string name="backup_saved_detail">Guarda el archivo fuera de este teléfono y recuerda la contraseña: no se puede recuperar.</string>
+    <string name="backup_restored">Restaurado</string>
+    <string name="backup_restored_detail">Los ajustes, las reglas, los remitentes y las claves reunidas han vuelto.</string>
+    <string name="backup_restored_accounts">Nombre, firma y direcciones de envío restaurados para: %1$s.</string>
+    <string name="backup_restored_keys">Tus propias claves de cifrado han vuelto.</string>
+    <string name="backup_missing_accounts">Aún no están en este teléfono: %1$s. Añade esas cuentas y vuelve a restaurar para recuperar lo que les pertenece.</string>
+    <string name="backup_failed">No se pudo restaurar</string>
+    <string name="backup_wrong_passphrase">Esa contraseña no abre esta copia.</string>
+    <string name="backup_not_a_backup">Este archivo no es una copia de Trupost.</string>
+    <string name="backup_error">Algo falló al leer o escribir el archivo. No se cambió nada.</string>
+    <string name="backup_ok">Aceptar</string>
 </resources>

@@ -673,6 +673,10 @@ interface RulesDao {
     @Query("SELECT address FROM senders WHERE decision = 'BLOCKED'")
     suspend fun blockedAddresses(): List<String>
 
+    /** Senders you made a decision about yourself (not the screener's automatic ones), for a backup. */
+    @Query("SELECT * FROM senders WHERE automatic = 0 AND (decision IS NOT NULL OR vip = 1 OR unsubscribedAtMillis IS NOT NULL)")
+    suspend fun chosenSenders(): List<SenderEntity>
+
     @Query("SELECT * FROM senders WHERE decision = 'BLOCKED' ORDER BY address")
     fun observeBlocked(): Flow<List<SenderEntity>>
 

@@ -450,4 +450,32 @@
         <item quantity="many">%d mensagens não puderam ser baixadas do servidor e ficaram de fora.</item>
         <item quantity="other">%d mensagens não puderam ser baixadas do servidor e ficaram de fora.</item>
     </plurals>
+    <string name="backup_group">Backup</string>
+    <string name="backup_title">Fazer backup das configurações</string>
+    <string name="backup_detail">Configurações, regras de organização, remetentes, assinaturas e as chaves reunidas, num arquivo protegido por senha</string>
+    <string name="backup_restore">Restaurar de um arquivo</string>
+    <string name="backup_restore_detail">Trazer de volta a este telefone as configurações de um backup</string>
+    <string name="backup_footer">Um backup nunca contém senhas, tokens de login nem e-mails. Depois de restaurar, adicione suas contas de novo; o que pertence a uma conta volta quando essa conta está no telefone, então restaure de novo após adicionar mais. O arquivo é OpenPGP: o GnuPG também consegue abri-lo.</string>
+    <string name="backup_passphrase_help">Escolha uma senha com pelo menos 8 caracteres. Sem ela ninguém consegue ler o backup, nem você.</string>
+    <string name="backup_passphrase">Senha</string>
+    <string name="backup_passphrase_again">Repita a senha</string>
+    <string name="backup_mismatch">As duas senhas são diferentes.</string>
+    <string name="backup_include_keys">Incluir minhas próprias chaves de criptografia (OpenPGP e S/MIME). Quem tiver o arquivo e a senha poderia ler seus e-mails criptografados.</string>
+    <string name="backup_save">Escolher onde salvar</string>
+    <string name="backup_cancel">Cancelar</string>
+    <string name="backup_restore_help">A senha com que o backup foi salvo.</string>
+    <string name="backup_restore_go">Restaurar</string>
+    <string name="backup_working">Trabalhando…</string>
+    <string name="backup_saved">Backup salvo</string>
+    <string name="backup_saved_detail">Guarde o arquivo fora deste telefone e lembre a senha: ela não pode ser recuperada.</string>
+    <string name="backup_restored">Restaurado</string>
+    <string name="backup_restored_detail">As configurações, regras, remetentes e chaves reunidas voltaram.</string>
+    <string name="backup_restored_accounts">Nome, assinatura e endereços de envio restaurados para: %1$s.</string>
+    <string name="backup_restored_keys">Suas próprias chaves de criptografia voltaram.</string>
+    <string name="backup_missing_accounts">Ainda não estão neste telefone: %1$s. Adicione essas contas e restaure de novo para trazer o que pertence a elas.</string>
+    <string name="backup_failed">Não foi possível restaurar</string>
+    <string name="backup_wrong_passphrase">Essa senha não abre este backup.</string>
+    <string name="backup_not_a_backup">Este arquivo não é um backup do Trupost.</string>
+    <string name="backup_error">Algo deu errado ao ler ou gravar o arquivo. Nada foi alterado.</string>
+    <string name="backup_ok">OK</string>
 </resources>

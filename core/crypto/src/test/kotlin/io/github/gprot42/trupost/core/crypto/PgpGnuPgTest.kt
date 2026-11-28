@@ -99,6 +99,20 @@ class PgpGnuPgTest {
         assertEquals(PgpSignature.None, opened.signature)
     }
 
+    /** Backups are `gpg --symmetric` files: GnuPG opens ours, and we open GnuPG's. */
+    @Test
+    fun passphraseFilesWorkBothWays() {
+        val ours = file("backup.asc", PgpPassphrase.encrypt(text, "a long passphrase".toCharArray()).toByteArray())
+        val opened = File(home, "opened.txt")
+        val result = gpg("--output", opened.path, "--decrypt", ours.path, passphrase = "a long passphrase")
+        assertEquals(result.output, 0, result.exit)
+        assertArrayEquals(text, opened.readBytes())
+
+        val theirs = File(home, "theirs.asc")
+        gpgSetUp("--armor", "--symmetric", "--cipher-algo", "AES256", "--output", theirs.path, file("plain.txt", text).path, passphrase = "another one")
+        assertArrayEquals(text, PgpPassphrase.decrypt(theirs.readBytes(), "another one".toCharArray()))
+    }
+
     /**
      * GnuPG doesn't know OpenPGP's post-quantum algorithm (it has its own, different one). A key with the
      * post-quantum subkey must still import there and be encrypted to the old way, and that mail must open.

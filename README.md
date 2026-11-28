@@ -103,6 +103,7 @@ switch that on, and stay on the phone.
 **Your phone, your rules**
 - See how much storage the app uses; choose how long downloaded attachments are kept
 - Choose how far back mail is kept on the phone
+- Back up the app's setup (settings, rules, senders, signatures, collected keys, and optionally your own keys) to one passphrase-encrypted file, and restore it on another phone; GnuPG can open it too
 - Export mail to an mbox file (all of it, or one folder), fetched from the server exactly as stored there, for Thunderbird, Apple Mail and others
 - Tablets and foldables: list and conversation side by side
 - English, Spanish, Portuguese and German

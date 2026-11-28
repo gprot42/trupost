@@ -223,6 +223,28 @@ class SettingsRepository @Inject constructor(
 
     suspend fun current(): MailSettings = settings.first()
 
+    /** Every setting as stored, for a backup; leaves out bookkeeping that belongs to this install only. */
+    suspend fun exportRaw(): Map<String, Any> = context.settingsStore.data.first().asMap()
+        .mapKeys { it.key.name }
+        .filterKeys { !it.startsWith(NOTIFIED_PREFIX) }
+
+    /** Puts settings from a backup back; unknown names are kept too, so a newer backup loses nothing. */
+    suspend fun importRaw(values: Map<String, Any>) {
+        context.settingsStore.edit { prefs ->
+            values.filterKeys { !it.startsWith(NOTIFIED_PREFIX) }.forEach { (name, value) ->
+                @Suppress("UNCHECKED_CAST")
+                when (value) {
+                    is Boolean -> prefs[booleanPreferencesKey(name)] = value
+                    is Int -> prefs[intPreferencesKey(name)] = value
+                    is Long -> prefs[longPreferencesKey(name)] = value
+                    is Float -> prefs[androidx.datastore.preferences.core.floatPreferencesKey(name)] = value
+                    is String -> prefs[stringPreferencesKey(name)] = value
+                    is Set<*> -> prefs[stringSetPreferencesKey(name)] = value as Set<String>
+                }
+            }
+        }
+    }
+
     suspend fun setSwipeLeft(action: SwipeAction) {
         context.settingsStore.edit { it[swipeLeftKey] = action.name }
     }
@@ -410,6 +432,7 @@ class SettingsRepository @Inject constructor(
         const val MAX_SAFE_MESSAGES = 500
         const val ACCOUNT_NOTIFY_PREFIX = "notify_mode_account_"
         const val ALIAS_SIGNATURE_PREFIX = "alias_sig_"
+        const val NOTIFIED_PREFIX = "notified_"
         const val MAX_PORT = 65_535
     }
 }
