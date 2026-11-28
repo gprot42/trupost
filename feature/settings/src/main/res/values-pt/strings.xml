@@ -427,4 +427,27 @@
     <string name="enc_working_detail">O app reinicia quando terminar.</string>
     <string name="settings_strip_links">Remover rastreamento dos links</string>
     <string name="settings_strip_links_detail">Tira marcações como utm_source e fbclid dos links antes de abri-los, para que o site não saiba em qual e-mail você clicou. Toque e segure um link para abri-lo sem mudanças.</string>
+    <string name="export_group">Seus e-mails</string>
+    <string name="export_title">Exportar e-mails para um arquivo</string>
+    <string name="export_detail">Um arquivo mbox, que o Thunderbird, o Apple Mail e a maioria dos programas de e-mail conseguem importar. Inclui os e-mails guardados neste telefone, baixados do servidor exatamente como estão lá.</string>
+    <string name="export_which">O que exportar</string>
+    <string name="export_all">Todos os e-mails deste telefone</string>
+    <string name="export_inbox">Caixa de entrada</string>
+    <string name="export_sent">Enviados</string>
+    <string name="export_running">Exportando</string>
+    <string name="export_progress">%1$d de %2$d mensagens</string>
+    <string name="export_cancel">Parar</string>
+    <string name="export_done">Exportação concluída</string>
+    <string name="export_ok">OK</string>
+    <string name="export_error">Não foi possível gravar o arquivo. Nada foi exportado.</string>
+    <plurals name="export_written">
+        <item quantity="one">%d mensagem salva.</item>
+        <item quantity="many">%d mensagens salvas.</item>
+        <item quantity="other">%d mensagens salvas.</item>
+    </plurals>
+    <plurals name="export_failed">
+        <item quantity="one">%d mensagem não pôde ser baixada do servidor e ficou de fora.</item>
+        <item quantity="many">%d mensagens não puderam ser baixadas do servidor e ficaram de fora.</item>
+        <item quantity="other">%d mensagens não puderam ser baixadas do servidor e ficaram de fora.</item>
+    </plurals>
 </resources>

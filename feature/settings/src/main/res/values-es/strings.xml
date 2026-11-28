@@ -427,4 +427,27 @@
     <string name="enc_working_detail">La aplicación se reinicia al terminar.</string>
     <string name="settings_strip_links">Quitar el seguimiento de los enlaces</string>
     <string name="settings_strip_links_detail">Quita etiquetas como utm_source y fbclid de los enlaces antes de abrirlos, para que la web no sepa en qué correo hiciste clic. Mantén pulsado un enlace para abrirlo sin cambios.</string>
+    <string name="export_group">Tu correo</string>
+    <string name="export_title">Exportar el correo a un archivo</string>
+    <string name="export_detail">Un archivo mbox, que Thunderbird, Apple Mail y la mayoría de los programas de correo pueden importar. Incluye el correo guardado en este teléfono, descargado del servidor tal como está allí.</string>
+    <string name="export_which">Qué exportar</string>
+    <string name="export_all">Todo el correo de este teléfono</string>
+    <string name="export_inbox">Bandeja de entrada</string>
+    <string name="export_sent">Enviados</string>
+    <string name="export_running">Exportando</string>
+    <string name="export_progress">%1$d de %2$d mensajes</string>
+    <string name="export_cancel">Detener</string>
+    <string name="export_done">Exportación terminada</string>
+    <string name="export_ok">Aceptar</string>
+    <string name="export_error">No se pudo escribir el archivo. No se exportó nada.</string>
+    <plurals name="export_written">
+        <item quantity="one">Se guardó %d mensaje.</item>
+        <item quantity="many">Se guardaron %d mensajes.</item>
+        <item quantity="other">Se guardaron %d mensajes.</item>
+    </plurals>
+    <plurals name="export_failed">
+        <item quantity="one">%d mensaje no se pudo descargar del servidor y se omitió.</item>
+        <item quantity="many">%d mensajes no se pudieron descargar del servidor y se omitieron.</item>
+        <item quantity="other">%d mensajes no se pudieron descargar del servidor y se omitieron.</item>
+    </plurals>
 </resources>

@@ -446,4 +446,25 @@
     <string name="settings_keywords_links" translatable="false">links tracking utm fbclid clean strip click</string>
     <string name="settings_strip_links">Remove tracking from links</string>
     <string name="settings_strip_links_detail">Takes tags like utm_source and fbclid out of links before opening them, so the website can\'t tell which email you clicked. Long-press a link to open it unchanged.</string>
+    <string name="export_group">Your mail</string>
+    <string name="export_title">Export mail to a file</string>
+    <string name="export_detail">An mbox file, which Thunderbird, Apple Mail and most mail programs can import. Includes the mail kept on this phone, fetched from the server exactly as stored there.</string>
+    <string name="export_which">What to export</string>
+    <string name="export_all">All mail on this phone</string>
+    <string name="export_inbox">Inbox</string>
+    <string name="export_sent">Sent</string>
+    <string name="export_running">Exporting</string>
+    <string name="export_progress">%1$d of %2$d messages</string>
+    <string name="export_cancel">Stop</string>
+    <string name="export_done">Export finished</string>
+    <string name="export_ok">OK</string>
+    <string name="export_error">Couldn\'t write the file. Nothing was exported.</string>
+    <plurals name="export_written">
+        <item quantity="one">%d message saved.</item>
+        <item quantity="other">%d messages saved.</item>
+    </plurals>
+    <plurals name="export_failed">
+        <item quantity="one">%d message couldn\'t be fetched from the server and was left out.</item>
+        <item quantity="other">%d messages couldn\'t be fetched from the server and were left out.</item>
+    </plurals>
 </resources>

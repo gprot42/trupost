@@ -424,4 +424,25 @@
     <string name="enc_working_detail">Die App startet neu, sobald sie fertig ist.</string>
     <string name="settings_strip_links">Tracking aus Links entfernen</string>
     <string name="settings_strip_links_detail">Entfernt Kennungen wie utm_source und fbclid aus Links, bevor sie geöffnet werden, damit die Website nicht erfährt, in welcher E-Mail du geklickt hast. Link gedrückt halten, um ihn unverändert zu öffnen.</string>
+    <string name="export_group">Deine E-Mails</string>
+    <string name="export_title">E-Mails in eine Datei exportieren</string>
+    <string name="export_detail">Eine mbox-Datei, die Thunderbird, Apple Mail und die meisten E-Mail-Programme importieren können. Enthält die auf diesem Telefon gespeicherten E-Mails, genau so vom Server geholt, wie sie dort liegen.</string>
+    <string name="export_which">Was exportieren</string>
+    <string name="export_all">Alle E-Mails auf diesem Telefon</string>
+    <string name="export_inbox">Posteingang</string>
+    <string name="export_sent">Gesendet</string>
+    <string name="export_running">Wird exportiert</string>
+    <string name="export_progress">%1$d von %2$d Nachrichten</string>
+    <string name="export_cancel">Abbrechen</string>
+    <string name="export_done">Export abgeschlossen</string>
+    <string name="export_ok">OK</string>
+    <string name="export_error">Die Datei konnte nicht geschrieben werden. Nichts wurde exportiert.</string>
+    <plurals name="export_written">
+        <item quantity="one">%d Nachricht gespeichert.</item>
+        <item quantity="other">%d Nachrichten gespeichert.</item>
+    </plurals>
+    <plurals name="export_failed">
+        <item quantity="one">%d Nachricht konnte nicht vom Server geholt werden und fehlt.</item>
+        <item quantity="other">%d Nachrichten konnten nicht vom Server geholt werden und fehlen.</item>
+    </plurals>
 </resources>

@@ -185,6 +185,7 @@ fun AccountSettingsRoute(
 
             PgpSection(account)
             SmimeSection(account)
+            ExportSection(account)
 
             if (account.provider == Provider.IMAP) {
                 SettingsGroup(stringResource(R.string.account_connection)) {

@@ -576,6 +576,16 @@ interface MessageDao {
     @Query("SELECT COUNT(*) FROM messages WHERE lower(fromAddress) = :address")
     suspend fun countFrom(address: String): Int
 
+    /** An account's messages on this phone, oldest first; only those with [labelId] when it is given. */
+    @Query(
+        """
+        SELECT m.* FROM messages m WHERE m.accountId = :accountId
+        AND (:labelId IS NULL OR EXISTS (SELECT 1 FROM message_labels l WHERE l.messageId = m.id AND l.labelId = :labelId))
+        ORDER BY m.receivedAtMillis
+        """,
+    )
+    suspend fun forExport(accountId: String, labelId: String?): List<MessageEntity>
+
     @Query("UPDATE messages SET authResults = :value WHERE id = :id")
     suspend fun setAuthResults(id: String, value: String?)
 
