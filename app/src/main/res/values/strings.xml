@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Placeholder app name -->
-    <string name="app_name">Mail</string>
+    <string name="app_name">Trupost</string>
     <string name="lock_title">Mail is locked</string>
     <string name="lock_body">Unlock to read your mail.</string>
     <string name="lock_unlock">Unlock</string>

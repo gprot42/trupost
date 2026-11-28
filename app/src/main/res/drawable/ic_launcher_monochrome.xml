@@ -1,26 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One-colour version for Android's themed icons: the system tints every opaque pixel. -->
+<!-- One-colour version for Android's themed icons: the system tints every opaque pixel.
+     The gaps between the pieces are real gaps, so the shape survives in one colour.
+     Written by scripts/brand_assets.py; change the mark there. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- envelope outline, open at the top-right corner where the dot sits -->
+    <path android:fillColor="#FFFFFF" android:pathData="M28,34H80L54,60Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M28,37L46.5,55.5L28,74Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M80,50.8V74L68.4,62.4Z" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="3.4"
-        android:pathData="M64,38.7H35.5A3.8,3.8 0,0 0,31.7 42.5V65.5A3.8,3.8 0,0 0,35.5 69.3H72.5A3.8,3.8 0,0 0,76.3 65.5V51" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="3.4"
-        android:pathData="M33.5,42.5L51.4,56Q54,58 56.6,56L64.5,50" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M75,39.5m-6.2,0a6.2,6.2 0,1 1,12.4 0a6.2,6.2 0,1 1,-12.4 0" />
+        android:strokeWidth="5.6"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M45,63L53,71L78,46" />
 </vector>

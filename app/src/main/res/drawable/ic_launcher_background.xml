@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lagoon teal, lighter at the top-left, so the icon has some depth without a busy pattern. -->
+<!-- Night indigo, lighter at the top-left, so the icon has some depth.
+     Written by scripts/brand_assets.py; change the mark there. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -14,8 +15,8 @@
                 android:startY="10"
                 android:endX="94"
                 android:endY="98">
-                <item android:offset="0" android:color="#16978B" />
-                <item android:offset="1" android:color="#075A53" />
+                <item android:offset="0" android:color="#2B3078" />
+                <item android:offset="1" android:color="#14173F" />
             </gradient>
         </aapt:attr>
     </path>

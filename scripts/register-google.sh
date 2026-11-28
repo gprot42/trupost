@@ -20,7 +20,7 @@
 set -euo pipefail
 
 PACKAGE="com.example.mail.debug"
-APP_NAME="Mail dev"
+APP_NAME="Trupost dev"
 SHA1=""
 DRY_RUN=0
 PROJECT=""

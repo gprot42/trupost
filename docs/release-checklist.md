@@ -5,7 +5,8 @@ in this order: some take weeks (Google's restricted-scope review especially), so
 Requirements change; check each linked page for the current rules before you start.
 
 ## 1. Decide the things that can't change later
-- [ ] **App name**: replace the placeholder "Mail" (`app/src/main/res/values/strings.xml`, `app_name`).
+- [x] **App name**: Trupost (`app_name` in `app/src/main/res/values*/strings.xml`). Still to do: a trademark
+      search in the registers of the countries you will publish in, and the domain.
 - [ ] **Package ID**: replace `com.example.mail` (`app/build.gradle.kts`, `applicationId`). It can never
       change after the first upload. Update `PACKAGE` in `baselineprofile/.../Journeys.kt` to match.
 - [ ] **Domain and support address**: you'll need a website you own for the privacy policy, OAuth

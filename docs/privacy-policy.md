@@ -4,11 +4,11 @@
 > your country, and host it at a public URL (the Play Console and Google's OAuth review both ask for one).
 > It describes the app as built; update it whenever a feature changes what leaves the phone.
 
-**[App name]** · Last updated: [date] · Contact: [privacy contact address]
+**Trupost** · Last updated: [date] · Contact: [privacy contact address]
 
 ## The short version
 
-[App name] is an email app that keeps your mail on your phone. It connects straight to your email provider
+Trupost is an email app that keeps your mail on your phone. It connects straight to your email provider
 (Google, Microsoft, Yahoo, AOL, iCloud or any IMAP server). **We run no servers that your mail, contacts,
 passwords or usage pass through, and we never see your email.** We don't sell data, show ads, or use
 analytics or crash-reporting services.
@@ -71,7 +71,7 @@ The app only connects to other parties for the following, and only when needed:
 
 ## Google user data
 
-[App name]'s use of information received from Google APIs adheres to the
+Trupost's use of information received from Google APIs adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements. Gmail data is used only to provide the email features you see in the
 app. It is not transferred to anyone else, not used for advertising, and not read by people, except with

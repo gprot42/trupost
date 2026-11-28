@@ -1,16 +1,16 @@
 # Play Store listing (draft)
 
-> Replace `[App name]` once the real name is chosen. The limits in brackets are the Play Console's.
+> The limits in brackets are the Play Console's.
 
 ## Title (30)
-[App name]: Private Email
+Trupost: Private Email
 
 ## Short description (80)
 Email that stays on your phone. Blocks trackers, screens strangers, one inbox.
 
 ## Full description (4000)
 
-[App name] is a fast, private email app for Gmail, Outlook, Yahoo, AOL, iCloud and any IMAP account.
+Trupost is a fast, private email app for Gmail, Outlook, Yahoo, AOL, iCloud and any IMAP account.
 
 **Your mail stays yours.** The app connects straight to your email provider. There's no server of ours in
 between, so we never see your email, and nothing about your purchases or travel is collected or sold.
@@ -43,7 +43,7 @@ No ads. No analytics. No account with us.
 - Tags: Email, Privacy
 
 ## Graphics to make
-- App icon 512×512: [store/icon-512.png](store/icon-512.png), rendered from the launcher icon. Square with no rounded corners, because Play rounds them itself.
+- App icon 512×512: [store/icon-512.png](store/icon-512.png), rendered from [brand/icon-square.svg](brand/icon-square.svg). Square with no rounded corners, because Play rounds them itself.
 - Feature graphic 1024×500
 - Phone screenshots (at least 4): inbox with Today strip · thread with privacy shield · screener · subscriptions
 - Tablet screenshots (7" and 10"): list-and-conversation layout

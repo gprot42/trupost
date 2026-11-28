@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mail</string>
+    <string name="app_name">Trupost</string>
     <string name="lock_title">Mail ist gesperrt</string>
     <string name="lock_body">Entsperre, um deine E-Mails zu lesen.</string>
     <string name="lock_unlock">Entsperren</string>

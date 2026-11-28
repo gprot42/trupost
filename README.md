@@ -1,4 +1,11 @@
-# Mail (working title)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
+    <img src="docs/brand/logo.svg" alt="Trupost" width="340">
+  </picture>
+</p>
+
+# Trupost: private email
 
 A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCloud and any IMAP account.
 

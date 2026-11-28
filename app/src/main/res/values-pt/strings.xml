@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mail</string>
+    <string name="app_name">Trupost</string>
     <string name="lock_title">O Mail está bloqueado</string>
     <string name="lock_body">Desbloqueie para ler seus e-mails.</string>
     <string name="lock_unlock">Desbloquear</string>
