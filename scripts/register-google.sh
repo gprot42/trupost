@@ -178,7 +178,17 @@ say "4. Firebase and the Android app"
 if api GET "$FIREBASE/projects/$PROJECT" >/dev/null 2>&1; then
     note "Firebase already added"
 else
-    op="$(api_patiently POST "$FIREBASE/projects/$PROJECT:addFirebase" '{}' | jq -r '.name')"
+    if ! added="$(api_patiently POST "$FIREBASE/projects/$PROJECT:addFirebase" '{}')"; then
+        note "Google won't add Firebase for this account. Almost always this means the account has never used"
+        note "Firebase and must accept its terms once: open https://console.firebase.google.com , accept, and"
+        note "run this script again. On Google Workspace, an admin may also need to turn Firebase on:"
+        note "admin.google.com → Apps → Additional Google services → Firebase."
+        note "Or skip Firebase and create the Android client by hand (about two minutes):"
+        note "  https://console.cloud.google.com/auth/clients/create?project=$PROJECT"
+        note "  Application type: Android    Package name: $PACKAGE    SHA-1: $SHA1"
+        exit 1
+    fi
+    op="$(printf '%s' "$added" | jq -r '.name')"
     wait_for "$op" >/dev/null
     note "Firebase added"
 fi
