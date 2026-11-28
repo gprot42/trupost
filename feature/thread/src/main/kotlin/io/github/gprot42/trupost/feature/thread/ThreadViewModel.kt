@@ -54,7 +54,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 import java.util.Optional
 import javax.inject.Inject
 
@@ -78,7 +77,7 @@ data class ThreadPlace(val accountId: AccountId, val labels: Set<String>, val fo
 }
 
 sealed interface ThreadEvent {
-    data class OpenFile(val file: File, val mimeType: String) : ThreadEvent
+    data class OpenFile(val uri: android.net.Uri, val mimeType: String) : ThreadEvent
     data object AttachmentFailed : ThreadEvent
 
     /** Public keys were saved for these addresses (none: the file held no key). */
@@ -180,7 +179,7 @@ class ThreadViewModel @Inject constructor(
     /** Opens a file that was inside an encrypted message. */
     fun openDecryptedFile(messageId: String, file: OpenedFile) {
         viewModelScope.launch {
-            runCatching { pgpMail.fileFor(messageId, file) }
+            runCatching { pgpMail.uriFor(messageId, file) }
                 .onSuccess { _events.send(ThreadEvent.OpenFile(it, file.mimeType)) }
                 .onFailure { _events.send(ThreadEvent.AttachmentFailed) }
         }
@@ -410,7 +409,7 @@ class ThreadViewModel @Inject constructor(
 
     fun openAttachment(attachmentId: String, mimeType: String) {
         viewModelScope.launch {
-            runCatching { mail.attachmentFile(attachmentId) }
+            runCatching { mail.attachmentUri(attachmentId) }
                 .onSuccess { _events.send(ThreadEvent.OpenFile(it, mimeType)) }
                 .onFailure {
                     MailLog.w(TAG, "attachment failed", it)

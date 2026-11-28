@@ -9,7 +9,6 @@ import android.graphics.pdf.PdfRenderer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gprot42.trupost.core.common.MailLog
@@ -35,6 +34,7 @@ class AttachmentPreviews @Inject constructor(
     @ApplicationContext private val context: Context,
     private val mail: MailRepository,
     private val settings: SettingsRepository,
+    private val store: AttachmentStore,
 ) {
     enum class Kind { IMAGE, PDF }
 
@@ -83,6 +83,9 @@ class AttachmentPreviews @Inject constructor(
             } catch (e: SecurityException) {
                 MailLog.w(TAG, "no preview (password-protected?)", e)
                 null
+            } catch (e: java.security.GeneralSecurityException) {
+                MailLog.w(TAG, "no preview (the stored file didn't decrypt)", e)
+                null
             } catch (e: IllegalArgumentException) {
                 MailLog.w(TAG, "no preview", e)
                 null
@@ -93,25 +96,29 @@ class AttachmentPreviews @Inject constructor(
         }
     }
 
-    private fun image(file: File): Bitmap? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+    /** Decoded from memory, so an encrypted file is never written out plain. */
+    private fun image(file: File): Bitmap? {
+        val bytes = store.input(file).use { it.readBytes() }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { decoder, info, _ ->
                 decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height))
                 // Plain memory, not graphics memory: a preview is small and is drawn once.
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
         } else {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                 null
             } else {
-                BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) })
+                val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             }
         }
+    }
 
     private fun pdfFirstPage(file: File): Bitmap? =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+        store.descriptor(file).use { fd ->
             PdfRenderer(fd).use { renderer ->
                 if (renderer.pageCount == 0) return null
                 renderer.openPage(0).use { page ->

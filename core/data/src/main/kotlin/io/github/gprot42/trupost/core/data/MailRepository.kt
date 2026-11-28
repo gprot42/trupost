@@ -1,6 +1,5 @@
 package io.github.gprot42.trupost.core.data
 
-import android.content.Context
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.AccountRemovalDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
@@ -13,7 +12,6 @@ import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.model.ThreadId
 import io.github.gprot42.trupost.core.model.ThreadSummary
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gprot42.trupost.core.common.MailLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -75,10 +73,10 @@ class AccountRepository @Inject constructor(
 
 @Singleton
 class MailRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val accountDao: AccountDao,
     private val messageDao: MessageDao,
     private val engines: EngineRegistry,
+    private val store: AttachmentStore,
 ) {
     /**
      * Conversations with [label] (INBOX, STARRED, SENT, TRASH…).
@@ -137,12 +135,19 @@ class MailRepository @Inject constructor(
         val account = checkNotNull(accountDao.get(message.accountId)?.toModel()) { "Account not found" }
         val bytes = engines.forAccount(account).downloadAttachment(account, row.toModel())
 
-        val dir = File(context.cacheDir, "attachments/${attachmentId.hashCode().toUInt()}").apply { mkdirs() }
-        val file = File(dir, safeFileName(row.filename))
-        file.writeBytes(bytes)
+        val dir = File(store.root, "${attachmentId.hashCode().toUInt()}")
+        val file = store.save(dir, safeFileName(row.filename), bytes)
         messageDao.setAttachmentPath(attachmentId, file.absolutePath)
         file
     }
+
+    /** The attachment's content, downloaded first if need be; decrypted if it is kept encrypted. */
+    suspend fun attachmentBytes(attachmentId: String): ByteArray = store.bytes(attachmentFile(attachmentId))
+
+    suspend fun attachmentStream(attachmentId: String): java.io.InputStream = store.input(attachmentFile(attachmentId))
+
+    /** The address another app opens the attachment by (see [AttachmentStore.uriFor]). */
+    suspend fun attachmentUri(attachmentId: String): android.net.Uri = store.uriFor(attachmentFile(attachmentId))
 
     companion object {
         /** Strips path separators and control characters so a hostile filename can't escape the cache dir. */

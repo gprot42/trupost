@@ -10,8 +10,6 @@ import io.github.gprot42.trupost.core.mime.SmimeMime
 import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.model.MessageBody
 import io.github.gprot42.trupost.core.model.MessageDetail
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -119,7 +117,7 @@ class SmimeMail @Inject constructor(
         }
     }
 
-    private suspend fun read(part: Attachment): ByteArray = withContext(Dispatchers.IO) { mail.attachmentFile(part.id).readBytes() }
+    private suspend fun read(part: Attachment): ByteArray = mail.attachmentBytes(part.id)
 
     private fun container(message: MessageDetail): Attachment? = message.attachments.firstOrNull { a ->
         a.filename.equals("smime.p7m", ignoreCase = true) || a.mimeType.contains("pkcs7-mime", ignoreCase = true)

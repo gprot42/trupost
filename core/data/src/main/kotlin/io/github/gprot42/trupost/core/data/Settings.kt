@@ -59,6 +59,8 @@ data class MailSettings(
      * library also checks in with Google, so it is off until you turn it on.
      */
     val smartReplies: Boolean = false,
+    /** Attachments downloaded to the phone are stored encrypted (off by default). */
+    val encryptAttachments: Boolean = false,
     /** Per-account notification choice; accounts not in the map use [notifyMode]. Keyed by account ID. */
     val accountNotify: Map<String, NotifyMode> = emptyMap(),
     /** Account that new messages are written from when there's more than one. Null: the first account. */
@@ -153,6 +155,7 @@ class SettingsRepository @Inject constructor(
     private val screenerKey = booleanPreferencesKey("screener_enabled")
     private val appLockKey = booleanPreferencesKey("app_lock_enabled")
     private val smartRepliesKey = booleanPreferencesKey("smart_replies")
+    private val encryptAttachmentsKey = booleanPreferencesKey("encrypt_attachments")
     private val defaultAccountKey = stringPreferencesKey("default_account")
     private val themeKey = stringPreferencesKey("theme")
     private val darkMessagesKey = booleanPreferencesKey("dark_messages")
@@ -190,6 +193,7 @@ class SettingsRepository @Inject constructor(
             screenerEnabled = p[screenerKey] ?: defaults.screenerEnabled,
             appLockEnabled = p[appLockKey] ?: defaults.appLockEnabled,
             smartReplies = p[smartRepliesKey] ?: defaults.smartReplies,
+            encryptAttachments = p[encryptAttachmentsKey] ?: defaults.encryptAttachments,
             accountNotify = p.asMap().mapNotNull { (k, v) ->
                 val id = k.name.removePrefix(ACCOUNT_NOTIFY_PREFIX).takeIf { k.name.startsWith(ACCOUNT_NOTIFY_PREFIX) }
                 val mode = (v as? String)?.let { runCatching { NotifyMode.valueOf(it) }.getOrNull() }
@@ -271,6 +275,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAppLock(enabled: Boolean) {
         context.settingsStore.edit { it[appLockKey] = enabled }
+    }
+
+    suspend fun setEncryptAttachments(enabled: Boolean) {
+        context.settingsStore.edit { it[encryptAttachmentsKey] = enabled }
     }
 
     suspend fun setSmartReplies(enabled: Boolean) {

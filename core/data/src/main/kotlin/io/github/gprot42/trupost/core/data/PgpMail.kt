@@ -1,6 +1,5 @@
 package io.github.gprot42.trupost.core.data
 
-import android.content.Context
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.crypto.Pgp
 import io.github.gprot42.trupost.core.crypto.PgpDecrypted
@@ -14,9 +13,6 @@ import io.github.gprot42.trupost.core.mime.DraftMime
 import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.model.MessageBody
 import io.github.gprot42.trupost.core.model.MessageDetail
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -86,9 +82,9 @@ class OpenedMail(
  */
 @Singleton
 class PgpMail @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val pgp: PgpRepository,
     private val mail: MailRepository,
+    private val store: AttachmentStore,
 ) {
     fun looksEncrypted(message: MessageDetail): Boolean = encryptedPart(message) != null || inlineBlock(message) != null
 
@@ -106,7 +102,7 @@ class PgpMail @Inject constructor(
         return try {
             val part = encryptedPart(message)
             if (part != null) {
-                val opened = decrypt(withContext(Dispatchers.IO) { mail.attachmentFile(part.id).readBytes() })
+                val opened = decrypt(mail.attachmentBytes(part.id))
                 // Inside PGP/MIME is a whole MIME entity: text, formatting and attachments.
                 val content = DraftMime.parse(opened.plain)
                 OpenedMail(
@@ -153,19 +149,22 @@ class PgpMail @Inject constructor(
     suspend fun saveKeys(message: MessageDetail): List<PgpPublicKey> {
         val file = keyFile(message)
         val data = if (file != null) {
-            withContext(Dispatchers.IO) { mail.attachmentFile(file.id).readBytes() }
+            mail.attachmentBytes(file.id)
         } else {
             text(message)?.let(Pgp::armoredPublicKey)?.toByteArray() ?: return emptyList()
         }
         return pgp.importPublic(data)
     }
 
-    /** Writes a file from inside an encrypted message to the cache so another app can open it. */
-    suspend fun fileFor(messageId: String, file: OpenedFile): File = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "attachments/opened-${messageId.hashCode().toUInt()}").apply { mkdirs() }
+    /**
+     * Writes a file from inside an encrypted message to the cache (encrypted, if attachments are kept encrypted) and
+     * returns the address another app opens it by.
+     */
+    suspend fun uriFor(messageId: String, file: OpenedFile): android.net.Uri {
+        val dir = File(store.root, "${AttachmentStore.OPENED_PREFIX}${messageId.hashCode().toUInt()}")
         // Only the last path segment, with anything but ordinary characters replaced: the name came from the sender.
         val safe = file.name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._ -]"), "_").ifBlank { "file" }
-        File(dir, safe).also { it.writeBytes(file.bytes) }
+        return store.uriFor(store.save(dir, safe, file.bytes))
     }
 
     private fun encryptedPart(message: MessageDetail): Attachment? {

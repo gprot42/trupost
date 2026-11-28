@@ -511,4 +511,8 @@
     <string name="security_key_empty">This security key has no OpenPGP keys yet. Create or move them onto it on a computer first (for example with gpg --card-edit or keytocard).</string>
     <string name="security_key_wrong_certificate">That file doesn\'t hold the public key for the keys on this security key.</string>
     <string name="security_key_ok">OK</string>
+    <string name="enc_attachments_title">Encrypt downloaded attachments</string>
+    <string name="enc_attachments_off">Off. Files you open or that download ahead of time are kept as they are, protected by Android\'s own encryption while the phone is locked.</string>
+    <string name="enc_attachments_on">On. Attachments on this phone are stored encrypted with a key in the phone\'s secure hardware, and decrypted only as an app reads them.</string>
+    <string name="enc_attachments_working">Converting the attachments already on this phone…</string>
 </resources>

@@ -488,4 +488,8 @@
     <string name="security_key_empty">Auf diesem Sicherheitsschlüssel sind noch keine OpenPGP-Schlüssel. Erstelle oder verschiebe sie zuerst an einem Computer darauf (zum Beispiel mit gpg --card-edit oder keytocard).</string>
     <string name="security_key_wrong_certificate">Diese Datei enthält nicht den öffentlichen Schlüssel zu den Schlüsseln auf diesem Sicherheitsschlüssel.</string>
     <string name="security_key_ok">OK</string>
+    <string name="enc_attachments_title">Heruntergeladene Anhänge verschlüsseln</string>
+    <string name="enc_attachments_off">Aus. Dateien, die du öffnest oder die vorab geladen werden, bleiben wie sie sind, geschützt durch Androids eigene Verschlüsselung, solange das Telefon gesperrt ist.</string>
+    <string name="enc_attachments_on">An. Anhänge auf diesem Telefon werden mit einem Schlüssel in der sicheren Hardware des Telefons verschlüsselt gespeichert und nur entschlüsselt, während eine App sie liest.</string>
+    <string name="enc_attachments_working">Die Anhänge auf diesem Telefon werden umgewandelt …</string>
 </resources>

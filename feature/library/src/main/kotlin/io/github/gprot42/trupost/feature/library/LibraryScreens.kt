@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,7 +71,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 import javax.inject.Inject
 
 // ---------------- People ----------------
@@ -159,11 +157,11 @@ class AttachmentsViewModel @Inject constructor(
     val previews: AttachmentPreviews,
 ) : ViewModel() {
     val attachments = repo.attachments.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    private val _open = Channel<Pair<File, String>?>(Channel.BUFFERED)
+    private val _open = Channel<Pair<android.net.Uri, String>?>(Channel.BUFFERED)
     val open = _open.receiveAsFlow()
 
     fun open(a: LibraryAttachment) = viewModelScope.launch {
-        _open.send(runCatching { mail.attachmentFile(a.attachment.id) to a.attachment.mimeType }.getOrNull())
+        _open.send(runCatching { mail.attachmentUri(a.attachment.id) to a.attachment.mimeType }.getOrNull())
     }
 }
 
@@ -259,8 +257,7 @@ private fun LibraryScaffold(onBack: () -> Unit, onOpenSettings: (() -> Unit)?, c
     ) { padding -> Column(Modifier.padding(padding)) { content() } }
 }
 
-private fun openFile(context: Context, file: File, mimeType: String) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+private fun openFile(context: Context, uri: android.net.Uri, mimeType: String) {
     val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
         context.startActivity(Intent.createChooser(intent, null))

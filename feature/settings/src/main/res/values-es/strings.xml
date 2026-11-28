@@ -493,4 +493,8 @@
     <string name="security_key_empty">Esta llave de seguridad aún no tiene claves OpenPGP. Créalas o muévelas a ella primero en un ordenador (por ejemplo con gpg --card-edit o keytocard).</string>
     <string name="security_key_wrong_certificate">Ese archivo no contiene la clave pública de las claves de esta llave de seguridad.</string>
     <string name="security_key_ok">Aceptar</string>
+    <string name="enc_attachments_title">Cifrar los adjuntos descargados</string>
+    <string name="enc_attachments_off">Desactivado. Los archivos que abres o que se descargan por adelantado se guardan tal cual, protegidos por el cifrado de Android mientras el teléfono está bloqueado.</string>
+    <string name="enc_attachments_on">Activado. Los adjuntos de este teléfono se guardan cifrados con una clave del hardware seguro del teléfono, y solo se descifran mientras una app los lee.</string>
+    <string name="enc_attachments_working">Convirtiendo los adjuntos que ya están en este teléfono…</string>
 </resources>

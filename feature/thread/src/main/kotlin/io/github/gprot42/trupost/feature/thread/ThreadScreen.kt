@@ -93,7 +93,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gprot42.trupost.core.designsystem.component.AttachmentTile
@@ -117,7 +116,6 @@ import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.model.MessageDetail
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.ThreadId
-import java.io.File
 import io.github.gprot42.trupost.core.safety.LinkCleaner
 import io.github.gprot42.trupost.core.safety.LinkIssue
 
@@ -166,7 +164,7 @@ fun ThreadRoute(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is ThreadEvent.OpenFile -> openFile(context, event.file, event.mimeType)
+                is ThreadEvent.OpenFile -> openFile(context, event.uri, event.mimeType)
                 is ThreadEvent.KeysSaved -> {
                     val who = event.addresses.joinToString(", ")
                     val text = if (who.isEmpty()) context.getString(R.string.pgp_key_none) else context.getString(R.string.pgp_key_saved, who)
@@ -828,8 +826,7 @@ private fun TidyChoice(icon: ImageVector, label: String, destructive: Boolean = 
     }
 }
 
-private fun openFile(context: Context, file: File, mimeType: String) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+private fun openFile(context: Context, uri: android.net.Uri, mimeType: String) {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, mimeType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

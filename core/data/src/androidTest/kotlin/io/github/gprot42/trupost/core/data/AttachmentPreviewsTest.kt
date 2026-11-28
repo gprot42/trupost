@@ -40,8 +40,10 @@ class AttachmentPreviewsTest {
     @Before
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, MailDatabase::class.java).allowMainThreadQueries().build()
-        val mail = MailRepository(context, db.accountDao(), db.messageDao(), EngineRegistry(setOf(engine)))
-        previews = AttachmentPreviews(context, mail, SettingsRepository(context, db.accountDao()))
+        val settings = SettingsRepository(context, db.accountDao())
+        val store = AttachmentStore(context, io.github.gprot42.trupost.core.security.FileCipher(context), settings, db.messageDao())
+        val mail = MailRepository(db.accountDao(), db.messageDao(), EngineRegistry(setOf(engine)), store)
+        previews = AttachmentPreviews(context, mail, settings, store)
     }
 
     @After

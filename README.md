@@ -66,6 +66,7 @@ switch that on, and stay on the phone.
 - App lock, and screenshots hidden while it is on
 - Every connection through Tor (Orbot) or a proxy you choose *(optional)*
 - The mail stored on the phone encrypted with SQLCipher *(optional)*
+- Downloaded attachments stored encrypted *(optional, off by default)*: other apps read them through the app, which decrypts as they read, so the plain file is never written out
 - Never able to permanently delete Gmail mail: the furthest it goes is Trash
 
 **Encryption**
@@ -116,8 +117,9 @@ switch that on, and stay on the phone.
 - **Tor routing** covers every connection the app makes itself, and if the proxy stops nothing goes out directly.
   It can't cover pages that open in your browser, Google sign-in through Play services, or suggested replies; for
   those, use Orbot's VPN mode or Gmail with an app password.
-- **Encrypted storage** covers messages, drafts and the search index, not downloaded attachments, which are
-  separate files.
+- **Encrypted storage** covers messages, drafts and the search index; downloaded attachments have their own switch.
+  Files attached to a draft you're writing (including ones copied in when forwarding) stay as they are until it is
+  sent or discarded.
 - **Post-quantum protection** only helps with senders whose app supports OpenPGP's post-quantum extension
   (GnuPG's own post-quantum format is a different one). Signatures and S/MIME are not post-quantum.
 - **Security keys** are used, not managed: create the keys or move them onto the card on a computer (for example

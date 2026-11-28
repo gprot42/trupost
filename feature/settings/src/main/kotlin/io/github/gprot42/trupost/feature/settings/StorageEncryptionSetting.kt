@@ -22,7 +22,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gprot42.trupost.core.data.AttachmentStore
 import io.github.gprot42.trupost.core.data.LocalEncryption
+import io.github.gprot42.trupost.core.data.SettingsRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import io.github.gprot42.trupost.core.designsystem.theme.Space
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +46,46 @@ class StorageEncryptionViewModel @Inject constructor(private val encryption: Loc
         _working.value = true
         encryption.switchAndRestart(on)
     }
+}
+
+@HiltViewModel
+class AttachmentEncryptionViewModel @Inject constructor(
+    private val settings: SettingsRepository,
+    private val store: AttachmentStore,
+) : ViewModel() {
+    val isOn: StateFlow<Boolean> = settings.settings.map { it.encryptAttachments }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _working = MutableStateFlow(false)
+    val working: StateFlow<Boolean> = _working.asStateFlow()
+
+    /** New downloads follow the setting at once; files already on the phone are rewritten meanwhile. */
+    fun switch(on: Boolean) = viewModelScope.launch {
+        _working.value = true
+        settings.setEncryptAttachments(on)
+        store.convertAll(encrypt = on)
+        _working.value = false
+    }
+}
+
+/** "Encrypt downloaded attachments": off by default; switching converts the files already on the phone. */
+@Composable
+internal fun AttachmentEncryptionRow(viewModel: AttachmentEncryptionViewModel = hiltViewModel()) {
+    val on by viewModel.isOn.collectAsStateWithLifecycle()
+    val working by viewModel.working.collectAsStateWithLifecycle()
+    SwitchRow(
+        title = stringResource(R.string.enc_attachments_title),
+        subtitle = stringResource(
+            when {
+                working -> R.string.enc_attachments_working
+                on -> R.string.enc_attachments_on
+                else -> R.string.enc_attachments_off
+            },
+        ),
+        checked = on,
+        enabled = !working,
+        onChange = viewModel::switch,
+    )
 }
 
 /** The switch for encrypting stored mail, with a confirmation that says what happens, and a wait while it does. */

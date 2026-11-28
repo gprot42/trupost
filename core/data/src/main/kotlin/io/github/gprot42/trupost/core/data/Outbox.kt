@@ -261,8 +261,8 @@ class DraftRepository @Inject constructor(
         if (mode == ReplyMode.FORWARD) {
             detail?.attachments?.filterNot { it.isInline }?.forEach { a ->
                 runCatching {
-                    val source = mail.attachmentFile(a.id)
-                    copyIntoDraft(draft.id, a.filename, a.mimeType) { out -> source.inputStream().use { it.copyTo(out) } }
+                    val source = mail.attachmentStream(a.id)
+                    copyIntoDraft(draft.id, a.filename, a.mimeType) { out -> source.use { it.copyTo(out) } }
                 }.onFailure { MailLog.w(TAG, "could not forward attachment", it) }
             }
         }

@@ -493,4 +493,8 @@
     <string name="security_key_empty">Esta chave de segurança ainda não tem chaves OpenPGP. Crie ou mova-as para ela primeiro em um computador (por exemplo com gpg --card-edit ou keytocard).</string>
     <string name="security_key_wrong_certificate">Esse arquivo não contém a chave pública das chaves desta chave de segurança.</string>
     <string name="security_key_ok">OK</string>
+    <string name="enc_attachments_title">Criptografar anexos baixados</string>
+    <string name="enc_attachments_off">Desligado. Os arquivos que você abre ou que são baixados com antecedência ficam como estão, protegidos pela criptografia do Android enquanto o celular está bloqueado.</string>
+    <string name="enc_attachments_on">Ligado. Os anexos neste celular ficam criptografados com uma chave no hardware seguro do celular e só são descriptografados enquanto um app os lê.</string>
+    <string name="enc_attachments_working">Convertendo os anexos que já estão neste celular…</string>
 </resources>

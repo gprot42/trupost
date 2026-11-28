@@ -291,6 +291,7 @@ private fun PrivacyPage(state: SettingsUiState, viewModel: SettingsViewModel, on
             )
         }
         row { StorageEncryptionRow() }
+        row { AttachmentEncryptionRow() }
     }
     SettingsGroup {
         row {

@@ -27,6 +27,12 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Encrypted attachments, decrypted as the app that opens one reads it. Not exported: per-file grants only. -->
+        <provider
+            android:name="io.github.gprot42.trupost.core.data.VaultProvider"
+            android:authorities="${applicationId}.vault"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <receiver
             android:name="io.github.gprot42.trupost.core.data.NotificationActionReceiver"
             android:exported="false" />
