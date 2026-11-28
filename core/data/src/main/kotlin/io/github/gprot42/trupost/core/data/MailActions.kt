@@ -162,6 +162,19 @@ class MailActions @Inject constructor(
 
     suspend fun trashMessagesQuietly(messages: List<MessageEntity>) = trashMessages(messages)
 
+    /** [moveTo] for individual messages, without an undo snackbar: for rules running after a sync. */
+    suspend fun moveMessagesQuietly(messages: List<MessageEntity>, target: String) {
+        val labels = messages.map { it.id }.chunked(SQL_CHUNK).flatMap { messageDao.labelsOf(it) }.groupBy({ it.messageId }, { it.labelId })
+        val byId = messages.associateBy { it.id }
+        for (group in MovePlan.plan(messages.map { it.id to labels[it.id].orEmpty().toSet() }, target)) {
+            change(group.messageIds.mapNotNull(byId::get), add = group.add, remove = group.remove)
+        }
+    }
+
+    /** Adds and removes labels (including UNREAD and STARRED) on individual messages, without an undo snackbar. */
+    suspend fun changeMessagesQuietly(messages: List<MessageEntity>, add: Set<String> = emptySet(), remove: Set<String> = emptySet()) =
+        change(messages, add, remove)
+
     suspend fun untrashMessagesQuietly(messages: List<MessageEntity>) = untrashMessages(messages)
 
     private suspend fun messagesOf(selection: MailSelection) = messagesOf(selection.threads) +

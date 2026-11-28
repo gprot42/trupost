@@ -160,6 +160,7 @@ data class SettingsNav(
     val onOpenAccount: (AccountId) -> Unit = {},
     val onAddAccount: () -> Unit = {},
     val onOpenLicences: () -> Unit = {},
+    val onOpenRules: () -> Unit = {},
 )
 
 /**
@@ -173,13 +174,14 @@ fun SettingsRoute(
     onOpenAccount: (AccountId) -> Unit = {},
     onAddAccount: () -> Unit = {},
     onOpenLicences: () -> Unit = {},
+    onOpenRules: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    val nav = SettingsNav(onOpenAccount, onAddAccount, onOpenLicences)
+    val nav = SettingsNav(onOpenAccount, onAddAccount, onOpenLicences, onOpenRules)
     val homeScroll = rememberScrollState()
     val up = { if (page != null) page = null else onBack() }
     BackHandler(enabled = page != null) { page = null }

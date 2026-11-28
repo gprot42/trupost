@@ -370,6 +370,34 @@ data class AssistantProcessedEntity(@PrimaryKey val messageId: String, val atMil
 @Entity(tableName = "assistant_suppressions", primaryKeys = ["address", "kind"])
 data class AssistantSuppressionEntity(val address: String, val kind: String)
 
+/**
+ * A sorting rule you wrote: mail matching every condition you filled in gets [action]. Applied on this phone to
+ * new inbox mail after each sync, in [position] order; the first rule that matches a message wins.
+ */
+@Entity(tableName = "sort_rules")
+data class SortRuleEntity(
+    @PrimaryKey val id: String,
+    /** Only this account's mail; null for every account. Moving and labelling need an account. */
+    val accountId: String?,
+    val fromContains: String = "",
+    val subjectContains: String = "",
+    /** Matched against the To and Cc lines, which is how mailing lists are told apart. */
+    val toContains: String = "",
+    /** MOVE, LABEL, ARCHIVE, READ, STAR or TRASH. */
+    val action: String,
+    /** The folder or label for MOVE and LABEL. */
+    val target: String? = null,
+    val targetName: String? = null,
+    val enabled: Boolean = true,
+    val position: Int = 0,
+    /** Mail received before this is left alone, unless you ask for the rule to be run on it. */
+    val createdAtMillis: Long,
+)
+
+/** A message a rule has already acted on, so moving it back by hand isn't undone at the next sync. */
+@Entity(tableName = "sort_rule_done")
+data class SortRuleDoneEntity(@PrimaryKey val messageId: String, val atMillis: Long)
+
 /** A message whose body is cached but hasn't been analysed yet. */
 data class PendingAnalysis(
     @Embedded val message: MessageEntity,

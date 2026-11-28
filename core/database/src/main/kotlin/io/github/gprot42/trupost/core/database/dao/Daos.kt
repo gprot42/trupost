@@ -21,6 +21,8 @@ import io.github.gprot42.trupost.core.database.entity.FolderStateEntity
 import io.github.gprot42.trupost.core.database.entity.PendingAnalysis
 import io.github.gprot42.trupost.core.database.entity.SenderEntity
 import io.github.gprot42.trupost.core.database.entity.SnoozeEntity
+import io.github.gprot42.trupost.core.database.entity.SortRuleDoneEntity
+import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
 import io.github.gprot42.trupost.core.database.entity.SubscriptionRow
 import io.github.gprot42.trupost.core.database.entity.PendingOpEntity
 import io.github.gprot42.trupost.core.database.entity.PendingOpMessageEntity
@@ -102,6 +104,10 @@ interface AccountRemovalDao {
     @Query("DELETE FROM muted_threads WHERE substr(threadId, 1, length(:prefix)) = :prefix")
     suspend fun deleteMutedWithPrefix(prefix: String)
 
+    /** Rules for this account only; rules for every account stay. */
+    @Query("DELETE FROM sort_rules WHERE accountId = :id")
+    suspend fun deleteSortRules(id: String)
+
     /**
      * Deletes an account and everything stored for it. Messages, bodies, labels, attachments, drafts,
      * folder state and assistant items go with the account row (foreign-key cascades); the rest is here.
@@ -112,6 +118,7 @@ interface AccountRemovalDao {
         deletePendingOps(id)
         deleteSnoozes(id)
         deleteMutedWithPrefix("$id|")
+        deleteSortRules(id)
         deleteAccount(id)
     }
 
@@ -874,4 +881,47 @@ interface DraftDao {
 
     @Query("UPDATE drafts SET status = :status, error = :error WHERE id = :id")
     suspend fun setStatus(id: String, status: String, error: String?)
+}
+
+@Dao
+interface SortRuleDao {
+    @Query("SELECT * FROM sort_rules ORDER BY position, createdAtMillis")
+    fun observeAll(): Flow<List<SortRuleEntity>>
+
+    @Query("SELECT * FROM sort_rules ORDER BY position, createdAtMillis")
+    suspend fun all(): List<SortRuleEntity>
+
+    @Upsert
+    suspend fun upsert(rule: SortRuleEntity)
+
+    @Query("DELETE FROM sort_rules WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE sort_rules SET enabled = :enabled WHERE id = :id")
+    suspend fun setEnabled(id: String, enabled: Boolean)
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM sort_rules")
+    suspend fun nextPosition(): Int
+
+    @Query("DELETE FROM sort_rules WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String)
+
+    @Query("SELECT messageId FROM sort_rule_done WHERE messageId IN (:ids)")
+    suspend fun done(ids: List<String>): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun markDone(done: List<SortRuleDoneEntity>)
+
+    /** Forgets old marks; the rules only look at recent mail anyway. */
+    @Query("DELETE FROM sort_rule_done WHERE atMillis < :before")
+    suspend fun forgetDoneBefore(before: Long)
+
+    /** Every message in the inbox, newest first, for running rules on mail you already have. */
+    @Query(
+        """
+        SELECT m.* FROM messages m JOIN message_labels l ON l.messageId = m.id
+        WHERE l.labelId = 'INBOX' ORDER BY m.receivedAtMillis DESC
+        """,
+    )
+    suspend fun inbox(): List<MessageEntity>
 }

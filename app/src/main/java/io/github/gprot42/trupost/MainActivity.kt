@@ -14,6 +14,8 @@ import io.github.gprot42.trupost.core.data.ThemeMode
 import io.github.gprot42.trupost.core.designsystem.theme.MailLook
 import io.github.gprot42.trupost.feature.settings.AccountSettingsRoute
 import io.github.gprot42.trupost.feature.settings.LicencesRoute
+import io.github.gprot42.trupost.feature.settings.SortRulesRoute
+import io.github.gprot42.trupost.feature.settings.SortRulesViewModel
 import io.github.gprot42.trupost.feature.settings.AutoReplyRoute
 import io.github.gprot42.trupost.feature.settings.AccountSettingsViewModel
 import androidx.navigation.NavHostController
@@ -212,6 +214,7 @@ class MainActivity : FragmentActivity() {
                                             onReply = { messageId, kind -> nav.reply(messageId, kind) },
                                             onOpenSettings = { nav.openSettings() },
                                             onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
+                                            onMakeRule = { address, account -> nav.makeRule(address, account) },
                                             onOpenNext = { next ->
                                                 selected = next.value
                                                 detailNav.navigate("thread/${Uri.encode(next.value)}") {
@@ -250,6 +253,7 @@ class MainActivity : FragmentActivity() {
                             onReply = { messageId, kind -> nav.reply(messageId, kind) },
                             onOpenSettings = { nav.openSettings() },
                             onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
+                            onMakeRule = { address, account -> nav.makeRule(address, account) },
                             // Replace this conversation with the next one, so Back still goes to the list.
                             onOpenNext = { next -> nav.navigate("thread/${Uri.encode(next.value)}") { popUpTo(Routes.THREAD) { inclusive = true } } },
                         )
@@ -320,9 +324,17 @@ class MainActivity : FragmentActivity() {
                             onOpenAccount = { nav.navigate("settings/account/${Uri.encode(it.value)}") },
                             onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
                             onOpenLicences = { nav.navigate(Routes.LICENCES) },
+                            onOpenRules = { nav.navigate("settings/rules") },
                         )
                     }
                     composable(Routes.LICENCES) { LicencesRoute(onBack = { nav.popBackStack() }) }
+                    composable(
+                        Routes.RULES,
+                        arguments = listOf(
+                            navArgument(SortRulesViewModel.ARG_FROM) { type = NavType.StringType; defaultValue = "" },
+                            navArgument(SortRulesViewModel.ARG_ACCOUNT) { type = NavType.StringType; defaultValue = "" },
+                        ),
+                    ) { SortRulesRoute(onBack = { nav.popBackStack() }) }
                     composable(
                         Routes.ACCOUNT_SETTINGS,
                         arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
@@ -441,6 +453,8 @@ private object Routes {
     const val SUBSCRIPTIONS = "subscriptions"
     const val IMAP_SETUP = "accounts/imap/{${ImapSetupViewModel.ARG_PRESET}}"
     const val LICENCES = "settings/licences"
+    const val RULES = "settings/rules?${SortRulesViewModel.ARG_FROM}={${SortRulesViewModel.ARG_FROM}}" +
+        "&${SortRulesViewModel.ARG_ACCOUNT}={${SortRulesViewModel.ARG_ACCOUNT}}"
     const val AUTO_REPLY = "settings/account/{${AccountSettingsViewModel.ARG_ACCOUNT_ID}}/autoreply"
     const val IMAP_EDIT = "accounts/imap/edit/{${ImapSetupViewModel.ARG_ACCOUNT_ID}}"
     const val ACCOUNT_SETTINGS = "settings/account/{${AccountSettingsViewModel.ARG_ACCOUNT_ID}}"
@@ -475,6 +489,10 @@ private fun NavHostController.compose(
     )
     navigate("compose" + if (params.isEmpty()) "" else "?" + params.joinToString("&"))
 }
+
+/** A new sorting rule, filled in with [address] as the sender to look for, in [accountId]. */
+private fun NavHostController.makeRule(address: String, accountId: String) =
+    navigate("settings/rules?${SortRulesViewModel.ARG_FROM}=${Uri.encode(address)}&${SortRulesViewModel.ARG_ACCOUNT}=${Uri.encode(accountId)}")
 
 private fun NavHostController.reply(messageId: MessageId, kind: ReplyKind) = compose(
     mode = when (kind) {

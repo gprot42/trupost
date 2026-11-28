@@ -54,6 +54,7 @@ class MailRules @Inject constructor(
     private val actions: MailActions,
     private val undo: UndoCenter,
     private val settings: SettingsRepository,
+    private val sortRules: SortRules,
 ) {
     private val workManager = WorkManager.getInstance(context)
 
@@ -167,6 +168,8 @@ class MailRules @Inject constructor(
             val inMuted = inbox.filter { it.threadId in muted && it.fromAddress.lowercase() !in blocked }.map { ThreadId(it.threadId) }.distinct()
             if (inMuted.isNotEmpty()) actions.archiveQuietly(inMuted)
         }
+        // Your own rules, after blocking and muting have taken what they take.
+        runCatching { sortRules.afterSync() }.onFailure { MailLog.w("MailRules", "sorting rules failed", it) }
         wakeDue()
     }
 

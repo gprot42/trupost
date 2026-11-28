@@ -86,6 +86,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_grouping, SettingsPage.INBOX, R.string.settings_keywords_grouping),
         Entry(R.string.settings_after_action, SettingsPage.INBOX),
         Entry(R.string.settings_confirm_delete, SettingsPage.INBOX, R.string.settings_keywords_confirm),
+        Entry(R.string.settings_rules, SettingsPage.INBOX, R.string.settings_keywords_rules),
         Entry(R.string.settings_notify_for, SettingsPage.NOTIFICATIONS, R.string.settings_keywords_notify),
         Entry(R.string.settings_quiet_hours, SettingsPage.NOTIFICATIONS, R.string.settings_keywords_quiet),
         Entry(R.string.settings_sound_all, SettingsPage.NOTIFICATIONS, R.string.settings_keywords_sound),
@@ -118,7 +119,7 @@ internal fun SettingsPageContent(
 ) {
     when (page) {
         SettingsPage.APPEARANCE -> AppearancePage(state, onDialog, viewModel::setDarkMessages)
-        SettingsPage.INBOX -> InboxPage(state, viewModel, onDialog)
+        SettingsPage.INBOX -> InboxPage(state, viewModel, onDialog, nav.onOpenRules)
         SettingsPage.NOTIFICATIONS -> NotificationsPage(state, viewModel, onDialog)
         SettingsPage.PRIVACY -> PrivacyPage(state, viewModel, onDialog)
         SettingsPage.SENDING -> SendingPage(state, viewModel, onDialog)
@@ -159,8 +160,18 @@ private fun AppearancePage(state: SettingsUiState, onDialog: (SettingsDialog) ->
 }
 
 @Composable
-private fun InboxPage(state: SettingsUiState, viewModel: SettingsViewModel, onDialog: (SettingsDialog) -> Unit) {
+private fun InboxPage(state: SettingsUiState, viewModel: SettingsViewModel, onDialog: (SettingsDialog) -> Unit, onOpenRules: () -> Unit) {
     val s = state.settings
+    SettingsGroup {
+        row {
+            SettingRow(
+                title = stringResource(R.string.settings_rules),
+                subtitle = stringResource(R.string.settings_rules_detail),
+                chevron = true,
+                onClick = onOpenRules,
+            )
+        }
+    }
     SettingsGroup(stringResource(R.string.settings_group_list)) {
         row {
             SettingRow(

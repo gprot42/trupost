@@ -10,6 +10,7 @@ import io.github.gprot42.trupost.core.database.dao.DraftDao
 import io.github.gprot42.trupost.core.database.dao.AssistantDao
 import io.github.gprot42.trupost.core.database.dao.FolderStateDao
 import io.github.gprot42.trupost.core.database.dao.RulesDao
+import io.github.gprot42.trupost.core.database.dao.SortRuleDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
 import io.github.gprot42.trupost.core.database.dao.PendingOpDao
 import dagger.Module
@@ -21,6 +22,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
+@Suppress("TooManyFunctions") // one provider per DAO
 object DatabaseModule {
 
     @Provides
@@ -55,6 +57,9 @@ object DatabaseModule {
 
     @Provides
     fun provideRulesDao(db: MailDatabase): RulesDao = db.rulesDao()
+
+    @Provides
+    fun provideSortRuleDao(db: MailDatabase): SortRuleDao = db.sortRuleDao()
 
     @Provides
     fun provideAssistantDao(db: MailDatabase): AssistantDao = db.assistantDao()

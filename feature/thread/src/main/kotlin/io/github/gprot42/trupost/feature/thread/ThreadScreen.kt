@@ -129,6 +129,8 @@ fun ThreadRoute(
     onSmartReply: (MessageId, String) -> Unit = { id, _ -> onReply(id, ReplyKind.REPLY) },
     /** After archiving or deleting, when the "open the next conversation" setting is on. */
     onOpenNext: (ThreadId) -> Unit = {},
+    /** "Sort mail like this": opens a new sorting rule for this sender's address in this account. */
+    onMakeRule: (address: String, accountId: String) -> Unit = { _, _ -> },
     viewModel: ThreadViewModel = hiltViewModel(),
     aiViewModel: ThreadAiViewModel = hiltViewModel(),
 ) {
@@ -202,6 +204,7 @@ fun ThreadRoute(
             messages = messages,
             bodyLoadFailed = failed,
             actions = ThreadActions(
+                onMakeRule = { s -> onMakeRule(s.address, s.accountId) },
                 onBack = onBack,
                 onRetry = viewModel::loadBodies,
                 onOpenAttachment = { viewModel.openAttachment(it.id, it.mimeType) },
@@ -343,6 +346,7 @@ fun ThreadRoute(
 }
 
 data class ThreadActions(
+    val onMakeRule: (SenderInfo) -> Unit = {},
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenAttachment: (Attachment) -> Unit = {},
@@ -897,6 +901,11 @@ private fun SenderMenuItems(sender: SenderInfo, actions: ThreadActions, close: (
         text = { Text(stringResource(if (sender.vip) R.string.thread_remove_vip else R.string.thread_add_vip, sender.name)) },
         leadingIcon = { Icon(MailIcons.Person, null) },
         onClick = { close(); actions.onToggleVip() },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.thread_make_rule, sender.name)) },
+        leadingIcon = { Icon(MailIcons.Folder, null) },
+        onClick = { close(); actions.onMakeRule(sender) },
     )
     if (sender.unsubscribe != null) {
         DropdownMenuItem(

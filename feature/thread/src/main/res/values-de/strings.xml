@@ -147,4 +147,5 @@
     <string name="invite_propose_sent">Vorschlag an den Organisator gesendet</string>
     <string name="invite_subject_propose">Neue Zeit vorgeschlagen: %1$s</string>
     <string name="invite_propose_body">Können wir das auf %1$s verschieben?</string>
+    <string name="thread_make_rule">E-Mails von %1$s einsortieren…</string>
 </resources>

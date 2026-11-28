@@ -11,6 +11,7 @@ import io.github.gprot42.trupost.core.database.dao.DraftDao
 import io.github.gprot42.trupost.core.database.dao.AssistantDao
 import io.github.gprot42.trupost.core.database.dao.FolderStateDao
 import io.github.gprot42.trupost.core.database.dao.RulesDao
+import io.github.gprot42.trupost.core.database.dao.SortRuleDao
 import io.github.gprot42.trupost.core.database.dao.PendingOpDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
 import io.github.gprot42.trupost.core.database.entity.AccountEntity
@@ -30,6 +31,8 @@ import io.github.gprot42.trupost.core.database.entity.PendingOpMessageEntity
 import io.github.gprot42.trupost.core.database.entity.MessageBodyEntity
 import io.github.gprot42.trupost.core.database.entity.MessageEntity
 import io.github.gprot42.trupost.core.database.entity.MessageLabelEntity
+import io.github.gprot42.trupost.core.database.entity.SortRuleDoneEntity
+import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
 
 @Database(
     entities = [
@@ -51,12 +54,14 @@ import io.github.gprot42.trupost.core.database.entity.MessageLabelEntity
         AssistantProcessedEntity::class,
         AssistantSuppressionEntity::class,
         FolderEntity::class,
+        SortRuleEntity::class,
+        SortRuleDoneEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
     autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
-        AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class MailDatabase : RoomDatabase() {
@@ -68,5 +73,6 @@ abstract class MailDatabase : RoomDatabase() {
     abstract fun draftDao(): DraftDao
     abstract fun folderStateDao(): FolderStateDao
     abstract fun rulesDao(): RulesDao
+    abstract fun sortRuleDao(): SortRuleDao
     abstract fun assistantDao(): AssistantDao
 }
