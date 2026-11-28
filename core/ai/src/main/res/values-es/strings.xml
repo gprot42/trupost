@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_provider_xai">Grok</string>
+    <string name="ai_provider_gemini">Gemini</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_error_key">El proveedor rechazó la clave de API. Revísala en Ajustes → Asistente de IA.</string>
+    <string name="ai_error_no_key">Añade primero una clave de API en Ajustes → Asistente de IA.</string>
+    <string name="ai_error_rate">El proveedor dice que has alcanzado un límite de uso o que te has quedado sin crédito. Inténtalo más tarde o revisa tu cuenta con el proveedor.</string>
+    <string name="ai_error_model">El proveedor no tiene el modelo “%1$s”. Elige otro en Ajustes → Asistente de IA.</string>
+    <string name="ai_error_no_answer">El modelo no dio ninguna respuesta (%1$s). Inténtalo de nuevo o dilo de otra forma.</string>
+    <string name="ai_error_offline">No se pudo conectar con el proveedor. Revisa tu conexión.</string>
+    <string name="ai_error_server">El proveedor devolvió un error (%1$d). %2$s</string>
+    <string name="ai_consent_title">¿Enviar esto a %1$s?</string>
+    <string name="ai_consent_body">El texto sobre el que usas la IA (esta conversación o este borrador, con los nombres y las direcciones de los remitentes) se envía a %1$s con tu clave de API y se trata según sus condiciones. Los adjuntos y el resto de tu correo no se envían. No se envía nada a menos que toques una acción de IA.</string>
+    <string name="ai_consent_ok">Enviar</string>
+    <string name="ai_consent_cancel">Cancelar</string>
+</resources>

@@ -12,6 +12,7 @@ import jakarta.mail.internet.MimeMultipart
 import jakarta.mail.util.ByteArrayDataSource
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Base64
 import java.util.Date
 import java.util.Properties
 import java.util.UUID
@@ -41,7 +42,18 @@ object MimeBuilder {
         // Already folded into short lines by whoever made it: the key is far longer than a header line may be.
         message.autocrypt?.let { mime.setHeader("Autocrypt", it) }
         val encrypted = message.pgpEncrypted
-        if (encrypted != null) mime.setContent(pgpMime(encrypted)) else setContent(mime, message)
+        val enveloped = message.smimeEncrypted
+        when {
+            encrypted != null -> mime.setContent(pgpMime(encrypted))
+            enveloped != null -> {
+                // S/MIME (RFC 8551): one part, the encrypted content in base64.
+                val type = "application/pkcs7-mime; smime-type=enveloped-data; name=\"smime.p7m\""
+                mime.dataHandler = DataHandler(ByteArrayDataSource(Base64.getDecoder().decode(enveloped), type))
+                mime.setHeader("Content-Transfer-Encoding", "base64")
+                mime.setHeader("Content-Disposition", "attachment; filename=\"smime.p7m\"")
+            }
+            else -> setContent(mime, message)
+        }
         mime.saveChanges()
         return ByteArrayOutputStream().also { mime.writeTo(it) }.toByteArray()
     }

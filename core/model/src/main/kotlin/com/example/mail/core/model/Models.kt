@@ -174,6 +174,11 @@ data class OutgoingMessage(
      * the message goes out as PGP/MIME and [body], [html] and [attachments] are not sent: they are inside.
      */
     val pgpEncrypted: String? = null,
+    /**
+     * The whole content encrypted with S/MIME (CMS EnvelopedData, in base64). When set the message goes out as
+     * a "smime.p7m" and [body], [html] and [attachments] are not sent: they are inside.
+     */
+    val smimeEncrypted: String? = null,
     /** Value of the Autocrypt header: the sender's public key, so the other side can reply encrypted. */
     val autocrypt: String? = null,
 )

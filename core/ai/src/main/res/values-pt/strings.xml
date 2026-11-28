@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_provider_xai">Grok</string>
+    <string name="ai_provider_gemini">Gemini</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_error_key">O provedor recusou a chave de API. Confira em Configurações → Assistente de IA.</string>
+    <string name="ai_error_no_key">Primeiro adicione uma chave de API em Configurações → Assistente de IA.</string>
+    <string name="ai_error_rate">O provedor diz que você atingiu um limite de uso ou ficou sem crédito. Tente mais tarde ou confira sua conta por lá.</string>
+    <string name="ai_error_model">O provedor não tem o modelo “%1$s”. Escolha outro em Configurações → Assistente de IA.</string>
+    <string name="ai_error_no_answer">O modelo não deu resposta (%1$s). Tente de novo ou reformule o pedido.</string>
+    <string name="ai_error_offline">Não foi possível falar com o provedor. Confira sua conexão.</string>
+    <string name="ai_error_server">O provedor retornou um erro (%1$d). %2$s</string>
+    <string name="ai_consent_title">Enviar isto para %1$s?</string>
+    <string name="ai_consent_body">O texto em que você usa a IA (esta conversa ou este rascunho, com nomes e endereços dos remetentes) é enviado para %1$s com a sua chave de API e tratado conforme os termos desse provedor. Os anexos e o restante dos seus e-mails não são enviados. Nada é enviado a menos que você toque em uma ação de IA.</string>
+    <string name="ai_consent_ok">Enviar</string>
+    <string name="ai_consent_cancel">Cancelar</string>
+</resources>

@@ -67,9 +67,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.mail.core.model.EmailAddress
 import androidx.compose.runtime.compositionLocalOf
 import com.example.mail.core.data.OpenedMail
+import com.example.mail.core.data.Signer
 import com.example.mail.core.data.OpenedFile
-import com.example.mail.core.crypto.Pgp
-import com.example.mail.core.crypto.PgpSignature
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -897,13 +896,15 @@ val LocalPgpNotes = compositionLocalOf { PgpNotes() }
 private fun PgpNotice(messageId: String) {
     val notes = LocalPgpNotes.current
     notes.opened[messageId]?.let { mail ->
+        val saved = if (mail.certificateSaved) " " + stringResource(R.string.secure_certificate_saved) else ""
         val (text, tone) = when (mail.outcome) {
-            OpenedMail.Outcome.READ -> when (val sig = mail.signature) {
-                is PgpSignature.Good -> stringResource(R.string.pgp_read_signed, sig.userId ?: Pgp.formatFingerprint(sig.fingerprint)) to NoticeTone.Info
-                is PgpSignature.UnknownKey -> stringResource(R.string.pgp_read_unknown_signer) to NoticeTone.Info
-                PgpSignature.Bad -> stringResource(R.string.pgp_read_bad_signature) to NoticeTone.Warning
-                PgpSignature.None -> stringResource(R.string.pgp_read_unsigned) to NoticeTone.Info
+            OpenedMail.Outcome.READ -> {
+                val opening =
+                    stringResource(if (mail.encrypted) R.string.secure_encrypted else R.string.secure_signed_only)
+                val tone = if (mail.signer.state == Signer.State.BAD) NoticeTone.Warning else NoticeTone.Info
+                "$opening ${signedText(mail.signer)}$saved" to tone
             }
+            OpenedMail.Outcome.SIGNED_UNCHECKED -> stringResource(R.string.secure_signed_unchecked) + saved to NoticeTone.Info
             OpenedMail.Outcome.NO_KEY -> stringResource(R.string.pgp_no_key) to NoticeTone.Caution
             OpenedMail.Outcome.NOT_FOR_YOU -> stringResource(R.string.pgp_not_for_you) to NoticeTone.Caution
             OpenedMail.Outcome.BROKEN -> stringResource(R.string.pgp_broken) to NoticeTone.Warning
@@ -918,6 +919,15 @@ private fun PgpNotice(messageId: String) {
             onAction = { notes.onSaveKey(messageId) },
         )
     }
+}
+
+@Composable
+private fun signedText(signer: Signer): String = when (signer.state) {
+    Signer.State.GOOD -> stringResource(R.string.secure_signed_by, signer.name.orEmpty())
+    Signer.State.UNKNOWN -> stringResource(R.string.secure_signed_unknown)
+    Signer.State.UNVOUCHED -> stringResource(R.string.secure_signed_unvouched, signer.name.orEmpty())
+    Signer.State.BAD -> stringResource(R.string.secure_signed_bad)
+    Signer.State.NONE -> stringResource(R.string.secure_unsigned)
 }
 
 /** Files that were inside an encrypted message. */

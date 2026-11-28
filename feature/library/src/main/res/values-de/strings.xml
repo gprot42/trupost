@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_back">Zurück</string>
+    <string name="people_title">Personen</string>
+    <string name="people_subtitle">Alle, die dir schreiben, ermittelt aus den E-Mails auf diesem Handy. Kein Zugriff auf deine Kontakte nötig.</string>
+    <plurals name="people_messages">
+        <item quantity="one">%d Nachricht</item>
+        <item quantity="other">%d Nachrichten</item>
+    </plurals>
+    <string name="people_vip">VIP</string>
+    <string name="people_empty_title">Noch niemand</string>
+    <string name="people_empty_body">Personen erscheinen hier, sobald E-Mails von ihnen ankommen.</string>
+    <string name="people_write">Nachricht schreiben</string>
+    <string name="people_conversations">Unterhaltungen anzeigen</string>
+    <string name="people_add_vip">Zu VIPs hinzufügen</string>
+    <string name="people_remove_vip">Aus VIPs entfernen</string>
+    <string name="people_vip_detail">Mit der Benachrichtigungseinstellung „Nur VIPs“ benachrichtigen dich nur VIPs.</string>
+    <string name="attachments_title">Anhänge</string>
+    <string name="attachments_subtitle">Dateien, die dir geschickt wurden, neueste zuerst.</string>
+    <string name="attachments_all">Alle</string>
+    <string name="attachments_images">Bilder</string>
+    <string name="attachments_documents">Dokumente</string>
+    <string name="attachments_other">Sonstige</string>
+    <string name="attachments_message">Nachricht</string>
+    <string name="attachments_empty_title">Keine Anhänge</string>
+    <string name="attachments_empty_body">Dateien erscheinen hier, sobald die zugehörigen Nachrichten geöffnet oder zum Offline-Lesen heruntergeladen wurden.</string>
+    <string name="attachments_failed">Die Datei konnte nicht heruntergeladen werden.</string>
+    <string name="attachments_no_app">Keine App auf diesem Gerät kann diese Datei öffnen.</string>
+</resources>

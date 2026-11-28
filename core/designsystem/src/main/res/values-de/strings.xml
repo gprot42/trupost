@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_later_today">Später heute</string>
+    <string name="time_this_evening">Heute Abend</string>
+    <string name="time_tomorrow">Morgen</string>
+    <string name="time_this_weekend">Dieses Wochenende</string>
+    <string name="time_next_week">Nächste Woche</string>
+    <string name="time_pick">Datum &amp; Uhrzeit wählen</string>
+    <string name="time_ok">OK</string>
+    <string name="time_cancel">Abbrechen</string>
+    <string name="settings_open">Einstellungen</string>
+</resources>

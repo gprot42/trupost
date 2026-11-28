@@ -21,13 +21,37 @@ import javax.inject.Singleton
 /** A file that was inside an encrypted message. Held in memory; written to the cache only when opened. */
 class OpenedFile(val name: String, val mimeType: String, val bytes: ByteArray)
 
-/** What became of trying to read one encrypted message. */
+/** Who signed a message, as far as could be told. */
+class Signer(val state: State, val name: String? = null) {
+    enum class State {
+        /** Not signed. */
+        NONE,
+
+        /** The signature is right and we know whose it is. */
+        GOOD,
+
+        /** Signed, but we have nothing to check the signature against (no public key for the signer). */
+        UNKNOWN,
+
+        /** The signature is right, but the certificate isn't vouched for by an authority the phone trusts, or names another address. */
+        UNVOUCHED,
+
+        /** The signature does not match: altered, or not from who it says. */
+        BAD,
+    }
+}
+
+/** What became of trying to read one encrypted or signed message. */
 class OpenedMail(
     val outcome: Outcome,
-    /** The readable content, when [outcome] is [Outcome.READ]. Never stored: it exists while the conversation is open. */
+    /** The readable content, when it had to be unwrapped. Never stored: it exists while the conversation is open. */
     val body: MessageBody? = null,
-    val signature: PgpSignature = PgpSignature.None,
+    val signer: Signer = Signer(Signer.State.NONE),
     val files: List<OpenedFile> = emptyList(),
+    /** False for a message that was only signed, not encrypted. */
+    val encrypted: Boolean = true,
+    /** The sender's certificate was saved from this message, so mail to them can now be encrypted. */
+    val certificateSaved: Boolean = false,
 ) {
     enum class Outcome {
         READ,
@@ -40,6 +64,9 @@ class OpenedMail(
 
         /** Damaged or tampered with. */
         BROKEN,
+
+        /** Signed in the ordinary way (the text is readable as it is); the signature itself could not be checked here. */
+        SIGNED_UNCHECKED,
     }
 }
 
@@ -67,12 +94,12 @@ class PgpMail @Inject constructor(
                 OpenedMail(
                     OpenedMail.Outcome.READ,
                     MessageBody(content.html, content.text),
-                    opened.signature,
+                    signer(opened.signature),
                     content.attachments.map { OpenedFile(it.filename, it.mimeType, it.bytes) },
                 )
             } else {
                 val opened = pgp.decrypt(checkNotNull(inlineBlock(message)).toByteArray())
-                OpenedMail(OpenedMail.Outcome.READ, MessageBody(null, opened.plain.toString(Charsets.UTF_8)), opened.signature)
+                OpenedMail(OpenedMail.Outcome.READ, MessageBody(null, opened.plain.toString(Charsets.UTF_8)), signer(opened.signature))
             }
         } catch (e: PgpException.NoMatchingKey) {
             MailLog.i(TAG, "encrypted for keys that aren't here: ${e.keyIdsHex.size}")
@@ -84,6 +111,13 @@ class PgpMail @Inject constructor(
             MailLog.w(TAG, "couldn't fetch the encrypted part", e)
             OpenedMail(OpenedMail.Outcome.BROKEN)
         }
+    }
+
+    private fun signer(signature: PgpSignature): Signer = when (signature) {
+        is PgpSignature.Good -> Signer(Signer.State.GOOD, signature.userId ?: Pgp.formatFingerprint(signature.fingerprint))
+        is PgpSignature.UnknownKey -> Signer(Signer.State.UNKNOWN)
+        PgpSignature.Bad -> Signer(Signer.State.BAD)
+        PgpSignature.None -> Signer(Signer.State.NONE)
     }
 
     /** The attachments to show for an encrypted message: not the two parts that only carry the ciphertext. */

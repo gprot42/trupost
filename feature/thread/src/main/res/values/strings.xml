@@ -55,11 +55,16 @@
     </plurals>
     <string name="thread_report_title">Privacy &amp; security</string>
     <string name="thread_report_details">Details</string>
-    <string name="pgp_read_signed">Encrypted. Opened with your key; signed by %1$s.</string>
-    <string name="pgp_read_unknown_signer">Encrypted. Opened with your key. It is signed, but you don\'t have the signer\'s key to check it.</string>
-    <string name="pgp_read_bad_signature">Encrypted, but its signature does not match: it may have been altered, or not sent by who it says.</string>
-    <string name="pgp_read_unsigned">Encrypted. Opened with your key. It is not signed, so the sender can\'t be confirmed.</string>
-    <string name="pgp_no_key">This message is encrypted. Create or import your OpenPGP key in Settings → Privacy and security to read encrypted mail.</string>
+    <string name="secure_encrypted">Encrypted, and opened with your key.</string>
+    <string name="secure_signed_only">Signed.</string>
+    <string name="secure_signed_by">Signed by %1$s.</string>
+    <string name="secure_signed_unknown">It is signed, but you don\'t have the signer\'s key to check it.</string>
+    <string name="secure_signed_unvouched">The signature is correct, but the certificate (%1$s) isn\'t vouched for by an authority this phone trusts, or is for another address.</string>
+    <string name="secure_signed_bad">Its signature does not match: it may have been altered, or not sent by who it says.</string>
+    <string name="secure_unsigned">It is not signed, so the sender can\'t be confirmed.</string>
+    <string name="secure_signed_unchecked">Signed with S/MIME. The signature isn\'t checked for this kind of message.</string>
+    <string name="secure_certificate_saved">The sender\'s certificate was saved, so you can send them encrypted mail.</string>
+    <string name="pgp_no_key">This message is encrypted. Add your OpenPGP key or S/MIME certificate in Settings → your account to read encrypted mail.</string>
     <string name="pgp_not_for_you">This message is encrypted for a key that isn\'t on this phone.</string>
     <string name="pgp_broken">This encrypted message couldn\'t be opened: it is damaged or was altered.</string>
     <string name="pgp_key_offered">This message includes an OpenPGP public key.</string>

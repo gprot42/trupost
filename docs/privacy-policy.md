@@ -24,7 +24,7 @@ All of this stays on your phone, in the app's private storage:
 | Your settings, VIPs, blocked senders, screener decisions, snoozes | So the app behaves the way you set it up |
 | Items the optional "Today cards" feature finds (deliveries, trips, bills) | To show them above the inbox. Off by default; worked out on the phone from mail already there, and erased when the feature is switched off. |
 
-**Encryption keys (optional).** If you create or import an OpenPGP key, its secret half is stored on the phone,
+**Encryption keys (optional).** If you create or import an OpenPGP key or add an S/MIME certificate, its secret half is stored on the phone,
 encrypted with a key held in the phone's secure hardware, and is never sent anywhere. Public keys that other people
 send you are stored on the phone. Encrypted messages are decrypted only while you are reading them; the readable
 text is not saved.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_back">Atrás</string>
+    <string name="people_title">Personas</string>
+    <string name="people_subtitle">Todas las personas que te escriben, según el correo de este teléfono. No hace falta acceso a tus contactos.</string>
+    <plurals name="people_messages">
+        <item quantity="one">%d mensaje</item>
+        <item quantity="many">%d mensajes</item>
+        <item quantity="other">%d mensajes</item>
+    </plurals>
+    <string name="people_vip">VIP</string>
+    <string name="people_empty_title">Nadie todavía</string>
+    <string name="people_empty_body">Las personas aparecen aquí a medida que llega su correo.</string>
+    <string name="people_write">Escribir un mensaje</string>
+    <string name="people_conversations">Mostrar conversaciones</string>
+    <string name="people_add_vip">Añadir a VIP</string>
+    <string name="people_remove_vip">Quitar de VIP</string>
+    <string name="people_vip_detail">Con las notificaciones “Solo VIP”, solo te avisan los VIP.</string>
+    <string name="attachments_title">Adjuntos</string>
+    <string name="attachments_subtitle">Archivos que te han enviado, los más recientes primero.</string>
+    <string name="attachments_all">Todos</string>
+    <string name="attachments_images">Imágenes</string>
+    <string name="attachments_documents">Documentos</string>
+    <string name="attachments_other">Otros</string>
+    <string name="attachments_message">Mensaje</string>
+    <string name="attachments_empty_title">Sin adjuntos</string>
+    <string name="attachments_empty_body">Los archivos aparecen aquí cuando los mensajes en los que llegaron se han abierto o descargado para leerlos sin conexión.</string>
+    <string name="attachments_failed">No se pudo descargar el archivo.</string>
+    <string name="attachments_no_app">Ninguna app de este dispositivo puede abrir este archivo.</string>
+</resources>

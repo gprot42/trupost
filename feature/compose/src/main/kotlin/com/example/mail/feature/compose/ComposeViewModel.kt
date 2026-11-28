@@ -10,7 +10,7 @@ import com.example.mail.core.html.ComposeHtml
 import com.example.mail.core.data.AccountRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.model.EmailAddress
-import com.example.mail.core.data.PgpRepository
+import com.example.mail.core.data.MailCrypto
 import com.example.mail.core.data.RecipientSuggestions
 import com.example.mail.core.data.RecipientMatcher
 import com.example.mail.core.data.Contact
@@ -94,7 +94,7 @@ class ComposeViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     private val recipients: RecipientSuggestions,
-    private val pgp: PgpRepository,
+    private val crypto: MailCrypto,
 ) : ViewModel() {
     /** Loaded once per compose screen; the list doesn't change while you type. */
     private var contacts: List<Contact> = emptyList()
@@ -141,7 +141,7 @@ class ComposeViewModel @Inject constructor(
                     }
                 }
             }
-            val canEncrypt = pgp.ownKey(draft.accountId.value) != null
+            val canEncrypt = crypto.canEncrypt(draft.accountId.value)
             val opened = openEncrypted(draft.body, canEncrypt)
             draftId = draft.id
             drafts.opened(draft.id)
@@ -232,7 +232,7 @@ class ComposeViewModel @Inject constructor(
         edit { copy(from = id, fromAlias = alias) }
         // Encryption needs the sending account's own key; another account may not have one.
         viewModelScope.launch {
-            val has = pgp.ownKey(id.value) != null
+            val has = crypto.canEncrypt(id.value)
             _state.update { it.copy(canEncrypt = has, encrypt = it.encrypt && has) }
         }
     }
@@ -269,9 +269,9 @@ class ComposeViewModel @Inject constructor(
      * an encrypted message starts encrypted too, without the unreadable block it would otherwise quote.
      */
     private suspend fun openEncrypted(body: String, canEncrypt: Boolean): Pair<String, Boolean> {
-        if (body.trimStart().startsWith(ARMOR_START)) {
-            val plain = runCatching { pgp.decrypt(body.toByteArray()).plain.toString(Charsets.UTF_8) }
-                .onFailure { MailLog.w(TAG, "couldn't open the encrypted draft", it) }.getOrNull()
+        if (crypto.isSealed(body)) {
+            val plain = crypto.openDraft(body)
+            if (plain == null) MailLog.w(TAG, "couldn't open the encrypted draft")
             return (plain ?: body) to (plain != null)
         }
         val quoted = body.lines()
@@ -300,9 +300,9 @@ class ComposeViewModel @Inject constructor(
             SendCheck.Ok -> viewModelScope.launch {
                 if (s.encrypt) {
                     val everyone = (EmailAddress.parseList(s.to) + EmailAddress.parseList(s.cc) + EmailAddress.parseList(s.bcc)).map { it.address }
-                    val missing = pgp.missingKeys(everyone)
-                    if (missing.isNotEmpty()) {
-                        _state.update { it.copy(error = ComposeError.NoKeys(missing)) }
+                    val from = s.from
+                    if (from == null || crypto.methodFor(from.value, everyone) == null) {
+                        _state.update { it.copy(error = ComposeError.NoKeys(crypto.missing(everyone))) }
                         return@launch
                     }
                 }
@@ -352,7 +352,7 @@ class ComposeViewModel @Inject constructor(
         val html = s.bodyHtml?.takeIf(ComposeHtml::hasFormatting)
         // An encrypted message is kept encrypted (to yourself) while it is a draft. That is also what tells the
         // rest of the app to keep it off the server's Drafts folder and to encrypt it when it is sent.
-        val body = if (s.encrypt) pgp.encryptToSelf(from.value, s.body) ?: s.body else s.body
+        val body = if (s.encrypt) crypto.sealDraft(from.value, s.body) ?: s.body else s.body
         drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, body, s.fromAlias, bodyHtml = html))
     }
 

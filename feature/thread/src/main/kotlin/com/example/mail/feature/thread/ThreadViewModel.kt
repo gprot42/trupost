@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import com.example.mail.core.data.OpenedFile
 import com.example.mail.core.data.OpenedMail
 import com.example.mail.core.data.PgpMail
+import com.example.mail.core.data.SmimeMail
 import com.example.mail.core.data.SecurityRepository
 import com.example.mail.core.data.SettingsRepository
 import com.example.mail.core.data.OpenedFromList
@@ -112,6 +113,7 @@ class ThreadViewModel @Inject constructor(
     private val folderRepo: FolderRepository,
     private val invites: Invites,
     private val pgpMail: PgpMail,
+    private val smimeMail: SmimeMail,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))
@@ -144,8 +146,10 @@ class ThreadViewModel @Inject constructor(
     /** Null while loading; empty if the thread was deleted on the server. Encrypted messages appear opened. */
     val messages: StateFlow<List<MessageDetail>?> = combine(stored, _opened) { list, opened ->
         list.map { m ->
-            val read = opened[m.summary.id.value]?.takeIf { it.outcome == OpenedMail.Outcome.READ } ?: return@map m
-            m.copy(body = read.body, attachments = pgpMail.visibleAttachments(m))
+            val read = opened[m.summary.id.value] ?: return@map m
+            val files = smimeMail.visibleAttachments(m.copy(attachments = pgpMail.visibleAttachments(m)))
+            // Signed-only mail keeps its own text; only its signature file is tucked away.
+            if (read.body != null) m.copy(body = read.body, attachments = files) else m.copy(attachments = files)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -153,8 +157,12 @@ class ThreadViewModel @Inject constructor(
         // Open each encrypted message once, as its body arrives.
         viewModelScope.launch {
             stored.collect { list ->
-                list.filter { it.body != null && it.summary.id.value !in _opened.value && pgpMail.looksEncrypted(it) }.forEach { m ->
-                    val result = pgpMail.open(m)
+                list.filter { it.body != null && it.summary.id.value !in _opened.value }.forEach { m ->
+                    val result = when {
+                        pgpMail.looksEncrypted(m) -> pgpMail.open(m)
+                        smimeMail.concerns(m) -> smimeMail.open(m)
+                        else -> return@forEach
+                    }
                     _opened.update { it + (m.summary.id.value to result) }
                 }
             }

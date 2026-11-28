@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_later_today">Hoje mais tarde</string>
+    <string name="time_this_evening">Hoje à noite</string>
+    <string name="time_tomorrow">Amanhã</string>
+    <string name="time_this_weekend">Neste fim de semana</string>
+    <string name="time_next_week">Semana que vem</string>
+    <string name="time_pick">Escolher data e hora</string>
+    <string name="time_ok">OK</string>
+    <string name="time_cancel">Cancelar</string>
+    <string name="settings_open">Configurações</string>
+</resources>

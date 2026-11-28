@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_provider_xai">Grok</string>
+    <string name="ai_provider_gemini">Gemini</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_error_key">Der Anbieter hat den API-Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → KI-Assistent.</string>
+    <string name="ai_error_no_key">Füge zuerst unter Einstellungen → KI-Assistent einen API-Schlüssel hinzu.</string>
+    <string name="ai_error_rate">Der Anbieter meldet, dass du ein Nutzungslimit erreicht oder kein Guthaben mehr hast. Versuche es später noch einmal oder sieh dort in deinem Konto nach.</string>
+    <string name="ai_error_model">Der Anbieter hat das Modell „%1$s“ nicht. Wähle ein anderes unter Einstellungen → KI-Assistent.</string>
+    <string name="ai_error_no_answer">Das Modell hat keine Antwort gegeben (%1$s). Versuche es noch einmal oder formuliere es anders.</string>
+    <string name="ai_error_offline">Der Anbieter ist nicht erreichbar. Prüfe deine Verbindung.</string>
+    <string name="ai_error_server">Der Anbieter hat einen Fehler gemeldet (%1$d). %2$s</string>
+    <string name="ai_consent_title">Das an %1$s senden?</string>
+    <string name="ai_consent_body">Der Text, auf den du KI anwendest (diese Unterhaltung oder dieser Entwurf, mit Namen und Adressen der Absender), wird mit deinem API-Schlüssel an %1$s gesendet und nach deren Bedingungen verarbeitet. Anhänge und deine übrigen E-Mails werden nicht gesendet. Es wird nichts gesendet, solange du nicht auf eine KI-Aktion tippst.</string>
+    <string name="ai_consent_ok">Senden</string>
+    <string name="ai_consent_cancel">Abbrechen</string>
+</resources>

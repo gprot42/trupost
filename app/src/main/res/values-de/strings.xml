@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mail</string>
+    <string name="lock_title">Mail ist gesperrt</string>
+    <string name="lock_body">Entsperre, um deine E-Mails zu lesen.</string>
+    <string name="lock_unlock">Entsperren</string>
+    <string name="lock_prompt_title">Mail entsperren</string>
+    <string name="lock_prompt_subtitle">Mit Fingerabdruck, Gesicht oder Displaysperre</string>
+    <string name="pane_empty_title">Keine Unterhaltung geöffnet</string>
+    <string name="pane_empty_body">Wähle eine aus der Liste, um sie hier zu lesen.</string>
+    <string name="widget_title">Posteingang</string>
+    <string name="widget_description">Ungelesene Unterhaltungen und ein schneller Weg zum Schreiben.</string>
+    <string name="widget_none">Nichts Ungelesenes</string>
+    <plurals name="widget_unread">
+        <item quantity="one">%d ungelesen</item>
+        <item quantity="other">%d ungelesen</item>
+    </plurals>
+    <string name="widget_all_read">Alles erledigt.</string>
+    <string name="widget_locked">Mail ist gesperrt. Öffne die App zum Lesen.</string>
+    <string name="widget_compose">Neue Nachricht</string>
+    <string name="widget_no_subject">(kein Betreff)</string>
+    <string name="compose_intent_no_account">Füge zuerst ein E-Mail-Konto hinzu und versuche es dann noch einmal.</string>
+    <plurals name="compose_intent_skipped">
+        <item quantity="one">%d Datei konnte nicht angehängt werden.</item>
+        <item quantity="other">%d Dateien konnten nicht angehängt werden.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mail</string>
+    <string name="lock_title">Mail está bloqueado</string>
+    <string name="lock_body">Desbloquea para leer tu correo.</string>
+    <string name="lock_unlock">Desbloquear</string>
+    <string name="lock_prompt_title">Desbloquear Mail</string>
+    <string name="lock_prompt_subtitle">Usa tu huella, tu rostro o el bloqueo de pantalla</string>
+    <string name="pane_empty_title">Ninguna conversación abierta</string>
+    <string name="pane_empty_body">Elige una de la lista para leerla aquí.</string>
+    <string name="widget_title">Bandeja de entrada</string>
+    <string name="widget_description">Conversaciones sin leer y un acceso rápido para escribir.</string>
+    <string name="widget_none">Nada sin leer</string>
+    <plurals name="widget_unread">
+        <item quantity="one">%d sin leer</item>
+        <item quantity="many">%d sin leer</item>
+        <item quantity="other">%d sin leer</item>
+    </plurals>
+    <string name="widget_all_read">Estás al día.</string>
+    <string name="widget_locked">Mail está bloqueado. Abre la app para leer.</string>
+    <string name="widget_compose">Mensaje nuevo</string>
+    <string name="widget_no_subject">(sin asunto)</string>
+    <string name="compose_intent_no_account">Añade primero una cuenta de correo y vuelve a intentarlo.</string>
+    <plurals name="compose_intent_skipped">
+        <item quantity="one">No se pudo adjuntar %d archivo.</item>
+        <item quantity="many">No se pudieron adjuntar %d archivos.</item>
+        <item quantity="other">No se pudieron adjuntar %d archivos.</item>
+    </plurals>
+</resources>

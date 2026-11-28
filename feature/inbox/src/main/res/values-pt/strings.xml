@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_title">Caixa de entrada</string>
+    <string name="inbox_title_all">Todas as caixas de entrada</string>
+    <plurals name="inbox_unread">
+        <item quantity="one">%d não lida</item>
+        <item quantity="many">%d não lidas</item>
+        <item quantity="other">%d não lidas</item>
+    </plurals>
+    <string name="inbox_all_read">Tudo lido</string>
+    <string name="inbox_all_accounts">%d contas</string>
+
+    <string name="inbox_welcome_title">Seus e-mails, só no seu celular</string>
+    <string name="inbox_welcome_body">Adicione uma conta para começar. A organização, a busca e a proteção acontecem neste aparelho. Ninguém mais lê seus e-mails.</string>
+    <string name="inbox_add_account">Adicionar conta</string>
+    <string name="inbox_try_demo">Testar com uma caixa de demonstração</string>
+    <string name="inbox_demo_subtitle">E-mails de exemplo para testes (só em versões de depuração)</string>
+
+    <string name="inbox_zero_title">Tudo em dia</string>
+    <string name="inbox_zero_body">Os novos e-mails vão aparecer aqui.</string>
+    <string name="inbox_syncing">Sincronizando…</string>
+
+    <string name="inbox_unknown_sender">(remetente desconhecido)</string>
+    <string name="inbox_no_subject">(sem assunto)</string>
+    <string name="inbox_me">eu</string>
+    <string name="inbox_unread_state">Não lida</string>
+    <string name="inbox_starred">Com estrela</string>
+    <string name="inbox_has_attachments">Tem anexos</string>
+
+    <string name="inbox_reauth">Entre de novo para continuar sincronizando %1$s</string>
+    <string name="inbox_sign_in">Entrar</string>
+
+    <string name="inbox_search">Buscar e-mails</string>
+    <string name="inbox_compose">Escrever uma mensagem</string>
+    <string name="inbox_switch_account">Trocar de conta</string>
+    <string name="inbox_mailboxes">Caixas de correio</string>
+    <string name="inbox_box_packages">Encomendas</string>
+    <string name="inbox_box_travel">Viagens</string>
+    <string name="inbox_box_receipts">Contas e recibos</string>
+    <string name="inbox_filter_all">Tudo</string>
+    <string name="inbox_filter_people">Pessoas</string>
+    <string name="inbox_filter_updates">Atualizações</string>
+    <string name="inbox_assistant_empty">Nada encontrado ainda. Isto é preenchido automaticamente, neste celular, a partir dos e-mails que você recebe.</string>
+    <string name="inbox_why_title">Por que isto está aqui?</string>
+    <string name="inbox_why_short">Por quê?</string>
+    <string name="inbox_why_structured">O remetente incluiu estas informações para os apps de e-mail lerem (dados schema.org). Elas foram lidas neste celular; nada foi enviado a lugar nenhum.</string>
+    <string name="inbox_why_pattern">Foi identificado no texto do e-mail, neste celular. Nada foi enviado a lugar nenhum.</string>
+    <string name="inbox_why_hide">Ocultar isto</string>
+    <string name="inbox_why_wrong">Não está certo</string>
+    <string name="inbox_box_screener">Triagem</string>
+    <string name="inbox_box_snoozed">Adiados</string>
+    <string name="inbox_subscriptions">Inscrições</string>
+    <string name="inbox_people">Pessoas</string>
+    <string name="inbox_attachments">Anexos</string>
+    <string name="inbox_snooze_until">Adiar até…</string>
+    <string name="inbox_unsnooze">Voltar para a caixa de entrada agora</string>
+    <string name="inbox_action_snooze">Adiar</string>
+    <string name="inbox_undo_snoozed">Conversa adiada</string>
+    <string name="inbox_undo_muted">Conversa silenciada</string>
+    <string name="inbox_undo_blocked">Remetente bloqueado; os e-mails dele foram para a lixeira</string>
+    <string name="inbox_notifications_off">As notificações estão desativadas, então você não será avisado de novos e-mails.</string>
+    <string name="inbox_turn_on">Ativar</string>
+    <string name="inbox_scheduled">“%1$s” será enviada %2$s</string>
+    <string name="inbox_edit">Editar</string>
+    <string name="inbox_screener_intro">Quem escreve pela primeira vez espera aqui. Permita a entrada na sua caixa de entrada ou bloqueie. Você só precisa decidir uma vez por remetente.</string>
+    <string name="inbox_screener_allow">Permitir</string>
+    <string name="inbox_screener_block">Bloquear</string>
+    <plurals name="inbox_screener_waiting">
+        <item quantity="one">%d novo remetente esperando na Triagem</item>
+        <item quantity="many">%d novos remetentes esperando na Triagem</item>
+        <item quantity="other">%d novos remetentes esperando na Triagem</item>
+    </plurals>
+    <string name="inbox_box_starred">Com estrela</string>
+    <string name="inbox_box_sent">Enviados</string>
+    <string name="inbox_box_trash">Lixeira</string>
+    <string name="inbox_settings">Configurações</string>
+    <string name="inbox_undo">Desfazer</string>
+    <string name="inbox_open">Abrir</string>
+    <string name="inbox_drafts">Rascunhos</string>
+    <string name="inbox_no_recipients">Ainda sem destinatários</string>
+    <string name="inbox_sending">Enviando “%1$s”…</string>
+    <string name="inbox_send_failed">Não foi possível enviar “%1$s”</string>
+    <string name="inbox_send_too_late">Tarde demais para desfazer: a mensagem já está a caminho.</string>
+    <string name="inbox_action_archive">Arquivar</string>
+    <string name="inbox_action_delete">Excluir</string>
+    <string name="inbox_action_read">Marcar como lida</string>
+    <string name="inbox_action_unread">Marcar como não lida</string>
+    <plurals name="inbox_archived">
+        <item quantity="one">%d conversa arquivada</item>
+        <item quantity="many">%d conversas arquivadas</item>
+        <item quantity="other">%d conversas arquivadas</item>
+    </plurals>
+    <plurals name="inbox_deleted">
+        <item quantity="one">%d conversa movida para a lixeira</item>
+        <item quantity="many">%d conversas movidas para a lixeira</item>
+        <item quantity="other">%d conversas movidas para a lixeira</item>
+    </plurals>
+
+    <string name="inbox_accounts">Contas</string>
+    <string name="inbox_needs_sign_in">Precisa entrar de novo</string>
+    <string name="inbox_selected">Selecionada</string>
+    <string name="inbox_delete_confirm_title">Excluir esta conversa?</string>
+    <string name="inbox_cancel">Cancelar</string>
+    <string name="inbox_select">Selecionar</string>
+    <string name="inbox_select_all">Selecionar tudo</string>
+    <string name="inbox_select_clear">Parar de selecionar</string>
+    <plurals name="inbox_selected">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="many">%d selecionadas</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
+    <plurals name="inbox_delete_many_title">
+        <item quantity="one">Excluir %d conversa?</item>
+        <item quantity="many">Excluir %d conversas?</item>
+        <item quantity="other">Excluir %d conversas?</item>
+    </plurals>
+    <string name="inbox_box_drafts">Rascunhos</string>
+    <string name="inbox_box_archive">Arquivo</string>
+    <string name="inbox_box_spam">Spam</string>
+    <string name="inbox_box_folders">Pastas e marcadores</string>
+    <string name="inbox_drafts_empty">As mensagens que você começa a escrever ficam guardadas aqui até serem enviadas.</string>
+    <plurals name="inbox_drafts_count">
+        <item quantity="one">%d rascunho</item>
+        <item quantity="many">%d rascunhos</item>
+        <item quantity="other">%d rascunhos</item>
+    </plurals>
+    <plurals name="inbox_moved">
+        <item quantity="one">%d conversa movida</item>
+        <item quantity="many">%d conversas movidas</item>
+        <item quantity="other">%d conversas movidas</item>
+    </plurals>
+    <plurals name="inbox_reported_spam">
+        <item quantity="one">%d conversa denunciada como spam</item>
+        <item quantity="many">%d conversas denunciadas como spam</item>
+        <item quantity="other">%d conversas denunciadas como spam</item>
+    </plurals>
+    <plurals name="inbox_not_spam">
+        <item quantity="one">%d conversa movida para a caixa de entrada</item>
+        <item quantity="many">%d conversas movidas para a caixa de entrada</item>
+        <item quantity="other">%d conversas movidas para a caixa de entrada</item>
+    </plurals>
+    <string name="inbox_move_to">Mover para…</string>
+    <string name="inbox_move_title">Mover para</string>
+    <string name="inbox_not_spam_action">Não é spam</string>
+    <string name="inbox_spam_action">Denunciar spam</string>
+    <string name="inbox_box_empty">Nada por aqui</string>
+</resources>

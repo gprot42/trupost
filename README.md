@@ -23,7 +23,7 @@ A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCl
 - Keys exchanged automatically with other Autocrypt mail apps, or saved from a message in one tap
 - Passphrase-locked key backup to a file, and restore
 - Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
-- S/MIME with your organisation's certificate *(in progress)*
+- S/MIME with your organisation's certificate: read, sign and encrypt; certificates collected from signed mail
 
 **Reading**
 - Conversations, unified inbox across accounts, People and Updates tabs
@@ -53,7 +53,7 @@ A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCl
 - See how much storage the app uses; choose how long downloaded attachments are kept
 - Choose how far back mail is kept on the phone
 - Tablets and foldables: list and conversation side by side
-- English, with Spanish, Portuguese and German *(in progress)*
+- English, Spanish, Portuguese and German
 - Open source under the MIT licence
 
 Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
@@ -107,6 +107,8 @@ This project is not a copy of Edison:
 | **Formatted writing and drafts everywhere** *(built)* | Bold, italic, underline, lists and links when you write. Unfinished messages are saved to your mail account's own Drafts folder, so you can finish them in any mail app, and drafts started elsewhere appear here. |
 | **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. Suggesting recipients from the phone's contacts is a separate switch, off by default. |
 | **Encrypted mail (OpenPGP)** *(built)* | Create or import a key per account, save the public keys people send you, and send mail only its recipients can read. Encrypted messages you receive open in place, with the signer shown. Works with GnuPG and other OpenPGP mail apps; keys never leave the phone. |
+| **S/MIME** *(built)* | For organisations that issue certificates: add your .p12 file, and mail to anyone whose certificate you have collected is signed and encrypted. Works with OpenSSL-compatible mail systems. |
+| **Automatic key exchange (Autocrypt)** *(built)* | Your public key travels in the headers of your normal mail, and keys arriving the same way are remembered, so encryption with other Autocrypt apps needs no setup. Keys from mail that fails sender checks are refused. |
 | **Themes and readable mail** *(built)* | Light, Dark and Tokyo Midnight. Messages can be shown dark too, and pinching a message (or a setting) enlarges its text for easier reading. |
 | **Instant notifications without a push server** *(built, optional)* | A small service on the phone listens to IMAP servers and checks Gmail and Outlook every minute, so new mail arrives promptly with no server of ours involved. Off by default, because it uses more battery. |
 | **Storage in your hands** *(built)* | See how much space the app uses, choose how long downloaded attachments are kept, and clear them in one tap. |

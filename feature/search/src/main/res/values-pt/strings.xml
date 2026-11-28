@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_back">Voltar</string>
+    <string name="search_hint">Buscar em todos os e-mails</string>
+    <string name="search_servers">Buscando também nos seus servidores de e-mail…</string>
+    <string name="search_empty_title">Busque nos seus e-mails</string>
+    <string name="search_empty_body">Os resultados deste celular aparecem enquanto você digita. Os e-mails mais antigos também são encontrados no servidor.</string>
+    <string name="search_none_title">Nada encontrado</string>
+    <string name="search_none_body">Nenhuma mensagem corresponde a “%1$s”.</string>
+    <string name="search_no_subject">(sem assunto)</string>
+</resources>

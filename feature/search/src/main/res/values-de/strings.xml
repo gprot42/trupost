@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_back">Zurück</string>
+    <string name="search_hint">Alle E-Mails durchsuchen</string>
+    <string name="search_servers">Suche auch auf deinen Mailservern…</string>
+    <string name="search_empty_title">E-Mails durchsuchen</string>
+    <string name="search_empty_body">Treffer auf diesem Handy erscheinen schon beim Tippen. Ältere E-Mails werden auch auf dem Server gefunden.</string>
+    <string name="search_none_title">Nichts gefunden</string>
+    <string name="search_none_body">Keine Nachricht passt zu „%1$s“.</string>
+    <string name="search_no_subject">(kein Betreff)</string>
+</resources>

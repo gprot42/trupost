@@ -69,6 +69,8 @@ class DraftRepository @Inject constructor(
     private val mail: MailRepository,
     private val settings: SettingsRepository,
     private val pgp: PgpRepository,
+    private val smime: SmimeRepository,
+    private val crypto: MailCrypto,
 ) {
     private val workManager = WorkManager.getInstance(context)
 
@@ -84,22 +86,32 @@ class DraftRepository @Inject constructor(
     internal suspend fun outgoing(row: DraftWithAttachments, account: Account): OutgoingMessage {
         val kept = row.draft
         // A draft kept encrypted (to yourself) is one to send encrypted: open it, then seal the whole content,
-        // attachments included, for its recipients.
-        if (!isEncrypted(kept)) return readable(row, kept, account)
-        val text = runCatching { pgp.decrypt(kept.body.toByteArray()).plain.toString(Charsets.UTF_8) }
-            .getOrElse { throw PermanentFailureException("couldn't open the encrypted draft", it) }
-        val inner = readable(row, kept.copy(body = text), account)
-        val everyone = (inner.to + inner.cc + inner.bcc).map { it.address }
-        val sealed = try {
-            pgp.encryptFor(account.id.value, everyone, MimeBuilder.buildContent(inner))
+        // attachments included, for its recipients, with whichever standard all of them can read.
+        if (!crypto.isSealed(kept.body)) return readable(row, kept, account)
+        return try {
+            sealed(readable(row, kept.copy(body = crypto.openDraft(kept.body) ?: unreadableDraft()), account), account)
         } catch (e: MissingPgpKeyException) {
+            // Retrying can't help: the key or certificate has to be there first.
             throw PermanentFailureException(e.message.orEmpty(), e)
         }
-        return inner.copy(body = "", html = null, attachments = emptyList(), pgpEncrypted = sealed)
+    }
+
+    private fun unreadableDraft(): Nothing = throw MissingPgpKeyException(listOf("the encrypted draft itself"))
+
+    /** [inner] with its whole content encrypted for its recipients, by whichever standard all of them can read. */
+    private suspend fun sealed(inner: OutgoingMessage, account: Account): OutgoingMessage {
+        val everyone = (inner.to + inner.cc + inner.bcc).map { it.address }
+        val content = MimeBuilder.buildContent(inner)
+        val bare = inner.copy(body = "", html = null, attachments = emptyList())
+        return when (crypto.methodFor(account.id.value, everyone)) {
+            CryptoMethod.PGP -> bare.copy(pgpEncrypted = pgp.encryptFor(account.id.value, everyone, content))
+            CryptoMethod.SMIME -> bare.copy(smimeEncrypted = smime.sealFor(account.id.value, everyone, content))
+            null -> throw MissingPgpKeyException(crypto.missing(everyone))
+        }
     }
 
     /** True for a draft whose text is kept encrypted, which marks it as a message to send encrypted. */
-    internal fun isEncrypted(draft: DraftEntity): Boolean = draft.body.trimStart().startsWith("-----BEGIN PGP MESSAGE-----")
+    internal fun isEncrypted(draft: DraftEntity): Boolean = crypto.isSealed(draft.body)
 
     private suspend fun readable(row: DraftWithAttachments, d: DraftEntity, account: Account): OutgoingMessage {
         return OutgoingMessage(

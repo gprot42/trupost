@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_back">Atrás</string>
+    <string name="search_hint">Buscar en todo el correo</string>
+    <string name="search_servers">Buscando también en tus servidores de correo…</string>
+    <string name="search_empty_title">Busca en tu correo</string>
+    <string name="search_empty_body">Los resultados de este teléfono aparecen mientras escribes. El correo más antiguo también se busca en el servidor.</string>
+    <string name="search_none_title">No se encontró nada</string>
+    <string name="search_none_body">Ningún mensaje coincide con “%1$s”.</string>
+    <string name="search_no_subject">(sin asunto)</string>
+</resources>
