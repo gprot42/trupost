@@ -111,18 +111,22 @@ api() {
     fi
     cat "$out"; rm -f "$out"
 }
-# A project made a moment ago refuses its own owner for a few minutes, until Google has spread the permissions.
-# Retries api while it answers 403, for up to about three minutes.
+# A project made a moment ago refuses its own owner for a few minutes (403) until Google has spread the
+# permissions, and Firebase allows very few "add Firebase" requests a minute (429). Retries api through both,
+# for up to about six minutes.
 api_patiently() {
-    local i reply
-    for i in $(seq 1 12); do
+    local i reply told=0
+    for i in $(seq 1 8); do
         if reply="$(api "$@" 2>"$ERR")"; then
             printf '%s' "$reply"
             return 0
         fi
-        grep -q '^HTTP 403' "$ERR" || break
-        [ "$i" = 1 ] && note "Google hasn't finished setting up the new project's permissions; waiting (up to 3 minutes)" >&2
-        sleep 15
+        grep -Eq '^HTTP (403|429)' "$ERR" || break
+        if [ "$told" = 0 ]; then
+            note "Google isn't ready for this on a new project yet; retrying every 45 seconds (up to 6 minutes)" >&2
+            told=1
+        fi
+        sleep 45
     done
     cat "$ERR" >&2
     return 1
