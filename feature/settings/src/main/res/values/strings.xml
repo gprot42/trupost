@@ -349,4 +349,10 @@
     <string name="settings_demo_load">Load a demo mailbox</string>
     <string name="settings_demo_detail">Sample mail for testing (debug builds only)</string>
     <string name="settings_demo_loaded">Loaded. Go back to the inbox to see it.</string>
+    <string name="account_alias_signature_own">Own signature</string>
+    <string name="account_alias_signature_same">Account\'s signature</string>
+    <string name="account_alias_signature_title">Signature for %1$s</string>
+    <string name="account_alias_signature_hint">Signature</string>
+    <string name="account_alias_signature_help">Leave empty to use the account\'s signature. Choosing this address when you write puts this signature in the message.</string>
+    <string name="account_alias_signature_save">Save</string>
 </resources>

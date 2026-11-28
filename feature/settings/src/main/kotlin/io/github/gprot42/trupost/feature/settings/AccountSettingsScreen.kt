@@ -100,7 +100,13 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun removeAlias(account: Account, alias: EmailAddress) = viewModelScope.launch {
         accounts.setAliases(accountId, account.aliases - alias)
+        settingsRepo.setAliasSignature(alias.address, "")
     }
+
+    /** Signatures of the send-as addresses that have their own, by lowercase address. */
+    val aliasSignatures = settingsRepo.aliasSignatures.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun setAliasSignature(alias: EmailAddress, text: String) = viewModelScope.launch { settingsRepo.setAliasSignature(alias.address, text) }
 
     fun remove() {
         if (removing.value) return
@@ -160,7 +166,13 @@ fun AccountSettingsRoute(
 
             IdentityFields(account, viewModel)
 
-            AliasSection(account, onAdd = { dialog = AccountDialog.ALIAS }, onRemove = { viewModel.removeAlias(account, it) })
+            AliasSection(
+                account,
+                signatures = viewModel.aliasSignatures.collectAsStateWithLifecycle().value,
+                onAdd = { dialog = AccountDialog.ALIAS },
+                onRemove = { viewModel.removeAlias(account, it) },
+                onSignature = viewModel::setAliasSignature,
+            )
 
             NotificationSection(
                 account = account,
@@ -262,7 +274,24 @@ private fun RemoveDialog(account: Account, onConfirm: () -> Unit, onDismiss: () 
  * which apps can't see, so it isn't offered.
  */
 @Composable
-private fun AliasSection(account: Account, onAdd: () -> Unit, onRemove: (EmailAddress) -> Unit) {
+private fun AliasSection(
+    account: Account,
+    signatures: Map<String, String>,
+    onAdd: () -> Unit,
+    onRemove: (EmailAddress) -> Unit,
+    onSignature: (EmailAddress, String) -> Unit,
+) {
+    var signing by remember { mutableStateOf<EmailAddress?>(null) }
+    signing?.let { alias ->
+        AliasSignatureDialog(
+            alias,
+            current = signatures[alias.address.lowercase()].orEmpty(),
+            onSave = { onSignature(alias, it); signing = null },
+            onDismiss = { signing = null },
+        )
+    }
+    val ownSignature = stringResource(R.string.account_alias_signature_own)
+    val sameSignature = stringResource(R.string.account_alias_signature_same)
     if (account.provider != Provider.IMAP && account.provider != Provider.GMAIL) return
     val editable = account.provider == Provider.IMAP
     val remove = stringResource(R.string.settings_remove)
@@ -278,7 +307,12 @@ private fun AliasSection(account: Account, onAdd: () -> Unit, onRemove: (EmailAd
             row {
                 SettingRow(
                     title = alias.address,
-                    subtitle = alias.name,
+                    // Tapping the address edits its signature; the line underneath says which one it uses now.
+                    subtitle = listOfNotNull(
+                        alias.name,
+                        if (alias.address.lowercase() in signatures) ownSignature else sameSignature,
+                    ).joinToString(" · "),
+                    onClick = { signing = alias },
                     trailing = if (editable) {
                         { TextButton(onClick = { onRemove(alias) }) { Text(remove) } }
                     } else {
@@ -298,6 +332,27 @@ private fun AliasSection(account: Account, onAdd: () -> Unit, onRemove: (EmailAd
             }
         }
     }
+}
+
+/** A signature for one send-as address. Left empty, the address uses the account's signature. */
+@Composable
+private fun AliasSignatureDialog(alias: EmailAddress, current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable(alias.address) { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.account_alias_signature_title, alias.address)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                minLines = 3,
+                placeholder = { Text(stringResource(R.string.account_alias_signature_hint)) },
+                supportingText = { Text(stringResource(R.string.account_alias_signature_help)) },
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.account_alias_signature_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_cancel)) } },
+    )
 }
 
 @Composable

@@ -239,6 +239,19 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSignature(accountId: AccountId, signature: String) = accountDao.setSignature(accountId.value, signature)
 
+    /** Signatures for send-as addresses that have their own, by lowercase address. The rest use their account's. */
+    val aliasSignatures: Flow<Map<String, String>> = context.settingsStore.data.map { prefs ->
+        prefs.asMap().mapNotNull { (key, value) ->
+            if (key.name.startsWith(ALIAS_SIGNATURE_PREFIX) && value is String) key.name.removePrefix(ALIAS_SIGNATURE_PREFIX) to value else null
+        }.toMap()
+    }
+
+    /** Blank goes back to the account's signature. */
+    suspend fun setAliasSignature(address: String, signature: String) {
+        val key = stringPreferencesKey(ALIAS_SIGNATURE_PREFIX + address.trim().lowercase())
+        context.settingsStore.edit { if (signature.isBlank()) it.remove(key) else it[key] = signature }
+    }
+
     /** Null goes back to the setting for all accounts. */
     suspend fun setAccountNotifyMode(accountId: AccountId, mode: NotifyMode?) {
         val key = stringPreferencesKey(ACCOUNT_NOTIFY_PREFIX + accountId.value)
@@ -353,5 +366,6 @@ class SettingsRepository @Inject constructor(
     private companion object {
         const val MAX_SAFE_MESSAGES = 500
         const val ACCOUNT_NOTIFY_PREFIX = "notify_mode_account_"
+        const val ALIAS_SIGNATURE_PREFIX = "alias_sig_"
     }
 }

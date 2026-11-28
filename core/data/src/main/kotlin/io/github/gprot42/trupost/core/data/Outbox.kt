@@ -15,6 +15,7 @@ import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.DraftDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
+import io.github.gprot42.trupost.core.database.entity.AccountEntity
 import io.github.gprot42.trupost.core.database.entity.DraftAttachmentEntity
 import io.github.gprot42.trupost.core.database.entity.DraftEntity
 import io.github.gprot42.trupost.core.database.entity.DraftWithAttachments
@@ -36,6 +37,7 @@ import io.github.gprot42.trupost.core.sync.ReauthRequiredException
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -152,7 +154,7 @@ class DraftRepository @Inject constructor(
         val draft = DraftEntity(
             id = UUID.randomUUID().toString(),
             accountId = account.id,
-            body = signatureBlock(account.signature),
+            body = signatureBlock(account, alias = null),
             updatedAtMillis = System.currentTimeMillis(),
         )
         draftDao.upsert(draft)
@@ -168,11 +170,11 @@ class DraftRepository @Inject constructor(
         val originalText = detail?.body?.let { it.plainText?.takeIf(String::isNotBlank) ?: it.html?.let(HtmlSanitizer::toPlainText) }.orEmpty()
         val from = EmailAddress(original.fromAddress, original.fromName)
         val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(original.receivedAtMillis))
-        val signature = signatureBlock(account.signature)
         val aliases = account.toModel().aliases
-        // Mail sent to one of your aliases is answered from that alias, as Gmail does.
+        // Mail sent to one of your aliases is answered from that alias, as Gmail does, with that alias's signature.
         val receivedAs = (EmailAddress.parseList(original.toLine) + EmailAddress.parseList(original.ccLine))
             .firstNotNullOfOrNull { to -> aliases.firstOrNull { it.address.equals(to.address, ignoreCase = true) } }
+        val signature = signatureBlock(account, receivedAs)
 
         val draft = when (mode) {
             ReplyMode.FORWARD -> DraftEntity(
@@ -356,7 +358,18 @@ class DraftRepository @Inject constructor(
 
     private fun draftDir(id: String) = File(context.filesDir, "outbox/$id")
 
-    private fun signatureBlock(signature: String) = if (signature.isBlank()) "" else "\n\n-- \n$signature"
+    /**
+     * The signature as it sits in a message body, for mail from [accountId] or from its send-as address [alias]:
+     * the alias's own signature if it has one, otherwise the account's. Empty when there is none.
+     */
+    suspend fun signatureBlock(accountId: AccountId, alias: EmailAddress?): String =
+        accountDao.get(accountId.value)?.let { signatureBlock(it, alias) }.orEmpty()
+
+    private suspend fun signatureBlock(account: AccountEntity, alias: EmailAddress?): String {
+        val own = alias?.let { settings.aliasSignatures.first()[it.address.lowercase()] }
+        val signature = own ?: account.signature
+        return if (signature.isBlank()) "" else "\n\n-- \n$signature"
+    }
 
     private fun EmailAddress.format() = name?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
 

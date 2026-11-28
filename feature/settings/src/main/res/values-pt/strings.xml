@@ -333,4 +333,10 @@
     <string name="settings_demo_load">Carregar uma caixa de demonstração</string>
     <string name="settings_demo_detail">E-mails de exemplo para testes (só em versões de depuração)</string>
     <string name="settings_demo_loaded">Carregada. Volte para a caixa de entrada para ver.</string>
+    <string name="account_alias_signature_own">Assinatura própria</string>
+    <string name="account_alias_signature_same">Assinatura da conta</string>
+    <string name="account_alias_signature_title">Assinatura para %1$s</string>
+    <string name="account_alias_signature_hint">Assinatura</string>
+    <string name="account_alias_signature_help">Deixe vazio para usar a assinatura da conta. Ao escolher este endereço para escrever, esta assinatura entra na mensagem.</string>
+    <string name="account_alias_signature_save">Salvar</string>
 </resources>

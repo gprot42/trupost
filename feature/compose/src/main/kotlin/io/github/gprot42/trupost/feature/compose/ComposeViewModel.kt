@@ -229,9 +229,17 @@ class ComposeViewModel @Inject constructor(
     }
     fun onBody(text: String, html: String?) = edit { copy(body = text, bodyHtml = html) }
     fun onFrom(id: AccountId, alias: EmailAddress? = null) {
+        val before = _state.value
         edit { copy(from = id, fromAlias = alias) }
-        // Encryption needs the sending account's own key; another account may not have one.
         viewModelScope.launch {
+            // Each account and send-as address can have its own signature: put the new sender's in place.
+            val old = before.from?.let { drafts.signatureBlock(it, before.fromAlias) }.orEmpty()
+            val new = drafts.signatureBlock(id, alias)
+            edit {
+                val swapped = swapSignature(body, bodyHtml, old, new) ?: return@edit this
+                copy(body = swapped, bodyHtml = null, bodyRevision = bodyRevision + 1)
+            }
+            // Encryption needs the sending account's own key; another account may not have one.
             val has = crypto.canEncrypt(id.value)
             _state.update { it.copy(canEncrypt = has, encrypt = it.encrypt && has) }
         }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -176,7 +175,7 @@ fun SearchRoute(
 
     Scaffold(containerColor = MailTheme.colors.paper) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(MailIcons.Back, stringResource(R.string.search_back)) }
                 TextField(
                     value = state.query,

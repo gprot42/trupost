@@ -333,4 +333,10 @@
     <string name="settings_demo_load">Cargar un buzón de demostración</string>
     <string name="settings_demo_detail">Correo de muestra para pruebas (solo en compilaciones de depuración)</string>
     <string name="settings_demo_loaded">Cargado. Vuelve a la bandeja de entrada para verlo.</string>
+    <string name="account_alias_signature_own">Firma propia</string>
+    <string name="account_alias_signature_same">Firma de la cuenta</string>
+    <string name="account_alias_signature_title">Firma para %1$s</string>
+    <string name="account_alias_signature_hint">Firma</string>
+    <string name="account_alias_signature_help">Déjalo vacío para usar la firma de la cuenta. Al elegir esta dirección para escribir, esta firma se pone en el mensaje.</string>
+    <string name="account_alias_signature_save">Guardar</string>
 </resources>

@@ -331,4 +331,10 @@
     <string name="settings_demo_load">Demo-Postfach laden</string>
     <string name="settings_demo_detail">Beispiel-E-Mails zum Testen (nur Debug-Builds)</string>
     <string name="settings_demo_loaded">Geladen. Geh zurück zum Posteingang, um es zu sehen.</string>
+    <string name="account_alias_signature_own">Eigene Signatur</string>
+    <string name="account_alias_signature_same">Signatur des Kontos</string>
+    <string name="account_alias_signature_title">Signatur für %1$s</string>
+    <string name="account_alias_signature_hint">Signatur</string>
+    <string name="account_alias_signature_help">Leer lassen, um die Signatur des Kontos zu verwenden. Wenn du beim Schreiben diese Adresse wählst, kommt diese Signatur in die Nachricht.</string>
+    <string name="account_alias_signature_save">Speichern</string>
 </resources>
