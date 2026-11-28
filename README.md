@@ -10,6 +10,44 @@
 Trupost is an email app for Android that keeps your mail private. It works with Gmail, Outlook, Yahoo, AOL, iCloud
 and any other IMAP account.
 
+| Inbox | Conversation | Tokyo Midnight theme | Encrypted mail | Settings |
+|---|---|---|---|---|
+| ![Inbox](docs/screenshots/inbox.png) | ![Conversation](docs/screenshots/thread.png) | ![Conversation in the Tokyo Midnight theme](docs/screenshots/thread-tokyo.png) | ![An encrypted message, opened](docs/screenshots/encrypted.png) | ![Settings](docs/screenshots/settings.png) |
+
+The screenshots show the made-up mailbox of the local test server, not anyone's real mail.
+
+## Why Trupost
+
+Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
+their systems, and used for analytics or advertising. Trupost works the other way round.
+
+- **Your mail goes to your mail provider and nowhere else.** The app talks straight to Gmail, Outlook or your IMAP
+  server. There is no server of ours in between, no account with us, no analytics and no advertising.
+- **It stops mail from reporting on you.** Tracking pixels are removed, remote images stay off until you ask,
+  tracking tags come off links, and every message shows what was blocked and whether the sender is who they claim to be.
+- **You don't have to take our word for it.** The whole app is open source under the MIT licence: read the code,
+  check what it sends, build it yourself, change it, or contribute. Some promises are enforced by
+  [tests](providers/gmail/src/test), such as never being able to permanently delete your Gmail.
+
+Trupost began as a private alternative to Edison Mail, whose privacy policy describes turning the commercial email in
+its users' inboxes into data provided to business subscribers. [docs/edison.md](docs/edison.md) sets this out with
+sources and compares the two. Trupost is not a copy of Edison: its name, design and code are its own.
+
+## What leaves your phone
+
+| What | Where it goes | When |
+|---|---|---|
+| Your mail, drafts and changes (read, archive, send) | Your own mail provider | Always: that is what an email app does |
+| Remote images in a message | The sites that host them | Only when you choose to load them |
+| An unsubscribe request | The mailing list, at the web or email address it gives for unsubscribing | Only when you tap Unsubscribe |
+| Text you hand to the AI assistant | The AI provider you chose, with your own key | Only when you use it; off by default |
+| A connection check | The Tor Project's check service | Only when you tap "Check the connection" |
+| Anything else | Nobody | The app has no servers, trackers or crash reporters |
+
+Two optional features involve Google: suggested replies use Google's ML Kit library, which can contact Google, and
+one-tap Gmail sign-in goes through Google Play services. Both are labelled in the app. Contacts are read only if you
+switch that on, and stay on the phone.
+
 ## Features
 
 **Accounts**
@@ -18,32 +56,33 @@ and any other IMAP account.
 - Runs on stock Android and on GrapheneOS and other de-Googled phones
 
 **Privacy and safety**
-- No servers of ours, no account with us, no analytics, no ads: the app talks only to your mail provider
+- No servers of ours, no account with us, no analytics, no ads
 - Tracking pixels removed; remote images off until you ask
+- Tracking tags (utm_…, fbclid, mc_eid and others) removed from links before they open; long-press a link to open it unchanged *(on by default, can be switched off)*
 - Privacy report on every message: trackers blocked, whether the sender is authentic (SPF, DKIM, DMARC), links that lie about where they go
 - Warnings for look-alike senders and forged names, which you can dismiss per message or per trusted sender
 - Sender screener: first-time senders wait until you allow them; block and mute
 - App lock, and screenshots hidden while it is on
-- Route every connection through Tor (Orbot) or a proxy you choose *(optional)*; if the proxy isn't running, nothing goes out directly
-- Encrypt the mail stored on the phone with SQLCipher *(optional)*, with its key locked in the phone's secure hardware
+- Every connection through Tor (Orbot) or a proxy you choose *(optional)*
+- The mail stored on the phone encrypted with SQLCipher *(optional)*
 - Never able to permanently delete Gmail mail: the furthest it goes is Trash
 
 **Encryption**
 - OpenPGP: a key per account, created on the phone or imported; works with GnuPG, Thunderbird and others
-- Post-quantum protection for your key *(optional)*: ML-KEM-768 with X25519, so mail to you stays secret from someone who stores it for a future quantum computer
+- Post-quantum protection for your key *(optional)*: ML-KEM-768 with X25519
 - Keys exchanged automatically with other Autocrypt mail apps, or saved from a message in one tap
 - Passphrase-locked key backup to a file, and restore
 - Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
 - S/MIME with your organisation's certificate: read, sign and encrypt; certificates collected from signed mail
 
-**Reading**
+**Reading and sorting**
 - Conversations, unified inbox across accounts, People and Updates tabs
+- Your own sorting rules: by sender, subject or recipient, move, label, archive, mark read, star or delete new mail as it arrives
+- Search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
+- Calendar invitations: answer, propose a new time, add to your calendar
+- Snooze, star, archive, move, labels and folders, swipe actions you choose
 - Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
 - Larger message text by pinching or in Settings, up to 300%
-- Calendar invitations: see, answer, propose a new time, add to your calendar
-- Attachments and People views; search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
-- Snooze, star, archive, move, labels and folders, swipe actions you choose
-- Your own sorting rules: by sender, subject or recipient, move, label, archive, mark read, star or delete new mail as it arrives
 
 **Writing**
 - Bold, italic, underline, lists and links
@@ -57,8 +96,8 @@ and any other IMAP account.
 - Notifications per account, quiet hours, a home-screen widget
 
 **Optional extras, all off by default**
-- Today cards: flights, parcels and bills picked out of your mail, on the phone
-- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft
+- Today cards: flights, parcels and bills picked out of your mail, on the phone; switching them off erases what was found
+- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft; it asks before the first send to each provider
 - Suggested replies worked out on the phone
 
 **Your phone, your rules**
@@ -66,83 +105,30 @@ and any other IMAP account.
 - Choose how far back mail is kept on the phone
 - Tablets and foldables: list and conversation side by side
 - English, Spanish, Portuguese and German
-- Open source under the MIT licence
 
-Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
-their systems, and used for analytics or advertising. This one works the other way round.
+### Limits worth knowing
 
-- **Your mail goes to your mail provider and nowhere else.** The app talks straight to Gmail, Outlook or your IMAP
-  server. There is no server of ours in between, no account with us, no analytics and no advertising.
-- **It stops mail from reporting on you.** Tracking pixels are removed, remote images stay off until you ask, and
-  every message shows what was blocked and whether the sender is who they claim to be.
-- **You don't have to take our word for it.** The whole app is open source under the MIT licence: read the code, check
-  what it sends, build it yourself, change it, or contribute. The [tests](providers/gmail/src/test) even enforce
-  some of the promises, such as never being able to permanently delete your Gmail.
+- **Tor routing** covers every connection the app makes itself, and if the proxy stops nothing goes out directly.
+  It can't cover pages that open in your browser, Google sign-in through Play services, or suggested replies; for
+  those, use Orbot's VPN mode or Gmail with an app password.
+- **Encrypted storage** covers messages, drafts and the search index, not downloaded attachments, which are
+  separate files.
+- **Post-quantum protection** only helps with senders whose app supports OpenPGP's post-quantum extension
+  (GnuPG's own post-quantum format is a different one). Signatures and S/MIME are not post-quantum.
+- **Removing tracking from links** can't clean click-tracking addresses (`click.example.com/abc123`), where the
+  identifier is part of the address itself. The app still shows where such a link really goes.
 
-### What leaves your phone
+## Design
 
-| What | Where it goes | When |
-|---|---|---|
-| Your mail, drafts and changes (read, archive, send) | Your own mail provider | Always: that is what an email app does |
-| A question or text you hand to the AI assistant | The AI provider you chose, with your own key | Only when you use it; off by default |
-| Nothing else | Nobody | The app has no servers, trackers or crash reporters |
+The aim is a calmer, clearer interface than other email apps:
 
-The optional on-device suggested replies use Google's ML Kit library; they are off by default and labelled, because
-that library can contact Google. Contacts are read only if you switch that on, and stay on the phone.
-
-See [PLAN.md](PLAN.md) for the roadmap and architecture.
-
-| Inbox | Conversation | Tokyo Midnight theme | Encrypted mail | Settings |
-|---|---|---|---|---|
-| ![Inbox](docs/screenshots/inbox.png) | ![Conversation](docs/screenshots/thread.png) | ![Conversation in the Tokyo Midnight theme](docs/screenshots/thread-tokyo.png) | ![An encrypted message, opened](docs/screenshots/encrypted.png) | ![Settings](docs/screenshots/settings.png) |
-
-The screenshots show the made-up mailbox of the local test server ([docs/dev-mail-server.md](docs/dev-mail-server.md)), not anyone's real mail.
-
-## What makes it different
-
-Trupost was started as a private alternative to Edison Mail, which turns the commercial email in its users' inboxes
-into data products sold to business subscribers. [docs/edison.md](docs/edison.md) sets out what Edison's own
-privacy policy and press coverage say, with sources, and compares the two apps. Trupost is not a copy of Edison: its
-name, design and code are its own.
-
-Items marked *planned* are on the roadmap and not built yet.
-
-| Feature | What it does |
-|---|---|
-| **On-device everything** | Sorting, search and extraction run on the phone. There is no account with us and nothing to opt out of. |
-| **Privacy report on every message** *(built)* | A small shield on each email shows how many trackers were blocked, whether the sender passed authentication (SPF/DKIM/DMARC), and any suspicious links. |
-| **Today cards** *(built, optional)* | Packages arriving, flights, bills due and events shown as cards at the top of the inbox. Off by default: the app does not read into your mail unless you ask it to, and switching it off erases anything it found. |
-| **Sender screener** *(built)* | First-time senders wait in a screener until you allow them. Blocked senders never reach the inbox. |
-| **"Why is this here?"** *(built)* | Every automatic category or importance decision can be explained and corrected in one tap. |
-| **Undo for everything** *(built)* | Archive, delete and send can all be undone. Sending waits 5–30 seconds (you choose) before anything leaves your phone. |
-| **Suggested replies that stay on the phone** *(built, optional)* | Short replies under conversations with people, worked out on the device. Off by default and clearly labelled, because the ML Kit library it uses checks in with Google. |
-| **AI with your own key** *(built, optional)* | Summarise a conversation, ask a question about it, or draft and rewrite messages with Grok (including Heavy thinking), Gemini or OpenRouter. Off by default. This is the one feature that sends mail text off the phone: only the conversation or draft you use it on, only when you tap, straight to the provider you chose with your own API key (for Grok, optionally your SuperGrok or SuperGrok Heavy sign-in instead of a key). The app asks before the first send to each provider. |
-| **Formatted writing and drafts everywhere** *(built)* | Bold, italic, underline, lists and links when you write. Unfinished messages are saved to your mail account's own Drafts folder, so you can finish them in any mail app, and drafts started elsewhere appear here. |
-| **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. Suggesting recipients from the phone's contacts is a separate switch, off by default. |
-| **Encrypted mail (OpenPGP)** *(built)* | Create or import a key per account, save the public keys people send you, and send mail only its recipients can read. Encrypted messages you receive open in place, with the signer shown. Works with GnuPG and other OpenPGP mail apps; keys never leave the phone. |
-| **Post-quantum protection** *(built, optional)* | Adds a second encryption key to yours using ML-KEM-768 together with X25519, from OpenPGP's post-quantum extension. Mail apps that support it encrypt to that key, so what they send you can't be read later by someone who recorded it and waited for a quantum computer; other apps keep using your ordinary key, and GnuPG still works with the upgraded key. The limits: both sides need an app that supports the extension (GnuPG's own post-quantum format is a different one), signatures are not post-quantum, and S/MIME is not covered. |
-| **Sorting rules** *(built)* | Rules you write, run on the phone after each check for new mail: match on sender, subject words or recipient, then move, label, archive, mark read, star or delete. A message is sorted once, so putting it back by hand sticks. Start one from any message with "Sort mail from…". |
-| **Tor routing** *(built, optional)* | Every connection the app makes (mail servers, sign-in token requests, unsubscribe, AI, remote images) goes through Orbot's Tor tunnel or another HTTP proxy, so your mail provider sees a Tor address instead of yours. It fails closed: if the proxy stops, nothing goes out directly. Not covered: pages that open in your browser, Google sign-in through Play services, and suggested replies. |
-| **Encrypted storage** *(built, optional)* | Messages, drafts and the search index are kept in an AES-256 SQLCipher database whose key is locked by the phone's secure hardware, which protects them even while the phone is unlocked. Downloaded attachments are separate files and not covered. |
-| **S/MIME** *(built)* | For organisations that issue certificates: add your .p12 file, and mail to anyone whose certificate you have collected is signed and encrypted. Works with OpenSSL-compatible mail systems. |
-| **Automatic key exchange (Autocrypt)** *(built)* | Your public key travels in the headers of your normal mail, and keys arriving the same way are remembered, so encryption with other Autocrypt apps needs no setup. Keys from mail that fails sender checks are refused. |
-| **Themes and readable mail** *(built)* | Light, Dark and Tokyo Midnight. Messages can be shown dark too, and pinching a message (or a setting) enlarges its text for easier reading. |
-| **Instant notifications without a push server** *(built, optional)* | A small service on the phone listens to IMAP servers and checks Gmail and Outlook every minute, so new mail arrives promptly with no server of ours involved. Off by default, because it uses more battery. |
-| **Storage in your hands** *(built)* | See how much space the app uses, choose how long downloaded attachments are kept, and clear them in one tap. |
-| **Remote images off by default** *(built)* | Email HTML is sanitised and shown with scripts and network access disabled. You choose when to load images. |
-
-## Design direction
-
-The goal is a calmer, clearer interface than other email apps, not a reskin of one:
-
-1. **Content first.** Typography and spacing do the work, so there's no avatar clutter by default. The sender, subject and first line are readable at a glance, and the unread state is obvious without colour alone.
-2. **One-handed.** Search, compose and account switching sit at the bottom of the screen within thumb reach.
-3. **Smart features in context.** Assistant cards, unsubscribe and the privacy shield appear where you're already looking, not behind extra tabs.
-4. **Honest and quiet.** No dark patterns, no upsell banners, no badge spam. Every automatic action can be undone.
-5. **Accessible by default.** It works with TalkBack, supports 200% font scaling, meets WCAG AA contrast, and every swipe action has a visible label and an undo.
-6. **A distinct identity.** It has its own palette, type scale, icon and motion. It never borrows Edison's colours, logo or screen layouts.
-
-The current screens are functional Material 3 placeholders. A dedicated design pass replaces them before the inbox-management features land (see the plan).
+1. **Content first.** Typography and spacing do the work, with no avatar clutter. Sender, subject and first line
+   read at a glance, and unread mail is obvious without relying on colour.
+2. **One-handed.** Search, compose, account switching, reply and delete sit at the bottom, within thumb reach.
+3. **Smart features in context.** Cards, unsubscribe and the privacy shield appear where you're already looking.
+4. **Honest and quiet.** No dark patterns, upsell banners or badge spam. Automatic actions can be undone.
+5. **Accessible.** Built for TalkBack and large font sizes; colours meet WCAG AA contrast, checked by tests.
+6. **Its own identity.** Its own palette, type, icon and logo ([docs/brand](docs/brand/README.md)).
 
 ## Building
 
@@ -152,24 +138,25 @@ Requires the Android SDK and JDK 17–21. Android Studio's bundled JDK works:
 JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug test lintDebug
 ```
 
-Gmail works two ways. **Gmail (app password)** in Add account needs no setup by the developer: the user turns on
-2-Step Verification, makes an app password at myaccount.google.com/apppasswords and types it in; mail then goes over
-IMAP and SMTP. **Google** (one-tap sign-in, Gmail API) needs an OAuth client registered once by whoever builds the app:
-see [docs/gmail-setup.md](docs/gmail-setup.md).
+The version comes from the first line of [version.md](version.md).
 
-The app runs on stock Android and on GrapheneOS and other phones without Google Play services. Only the **Google**
-one-tap sign-in needs Play services (sandboxed Play on GrapheneOS is enough); without them that row says so and points
-to **Gmail (app password)**. Sync, notifications, IMAP, Outlook and the assistant don't use Play services.
+Gmail with an app password needs no setup. One-tap Google sign-in needs an OAuth client registered once by whoever
+builds the app, and Outlook needs a Microsoft app registration.
+
+## Documentation
+
+- [docs/gmail-setup.md](docs/gmail-setup.md) and [docs/microsoft-setup.md](docs/microsoft-setup.md): registering
+  the app with Google and Microsoft
+- [docs/dev-mail-server.md](docs/dev-mail-server.md): the local test mail server
+- [docs/package-name.md](docs/package-name.md): the package name, how to change it, and what to update afterwards
+- [docs/release-checklist.md](docs/release-checklist.md), [docs/privacy-policy.md](docs/privacy-policy.md) and
+  [docs/store-listing.md](docs/store-listing.md): releasing
+- [docs/edison.md](docs/edison.md): how Edison Mail handles your data, with sources
+- [docs/brand](docs/brand/README.md): logo and icon files
+- [PLAN.md](PLAN.md): roadmap and architecture
 
 Performance: `./gradlew :app:generateReleaseBaselineProfile` regenerates the baseline profile on a connected
-device or emulator, and `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` measures start-up
-and scrolling with and without it.
-
-Releasing: [docs/release-checklist.md](docs/release-checklist.md) (signing, Google and Microsoft verification,
-Play Console), [docs/privacy-policy.md](docs/privacy-policy.md) and [docs/store-listing.md](docs/store-listing.md).
-
-The package name is `io.github.gprot42.trupost`; [docs/package-name.md](docs/package-name.md) explains how to change it
-and what to update at Google and Microsoft afterwards. Logo and icon files: [docs/brand](docs/brand/README.md).
+device, and `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` measures start-up and scrolling.
 
 ## Licence
 
