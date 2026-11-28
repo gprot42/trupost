@@ -24,13 +24,13 @@ class PaletteContrastTest {
             listOf(
                 text("ink/paper", ink, paper), text("ink/surface", ink, surface),
                 text("muted/paper", inkMuted, paper), text("muted/surfaceVariant", inkMuted, surfaceVariant),
-                text("lagoon/paper", lagoon, paper), text("onLagoon/lagoon", onLagoon, lagoon),
-                text("onLagoonContainer", onLagoonContainer, lagoonContainer),
+                text("accent/paper", accent, paper), text("onAccent/accent", onAccent, accent),
+                text("onAccentContainer", onAccentContainer, accentContainer),
                 text("onErrorContainer", onErrorContainer, errorContainer), text("error/paper", error, paper),
                 text("amber", amber, amberContainer), text("indigo", indigo, indigoContainer),
                 text("rose", rose, roseContainer), text("green", green, greenContainer),
-                ui("outline/paper", outline, paper), ui("lagoon/surfaceVariant", lagoon, surfaceVariant),
-                text("snackbar text", paper, ink), text("snackbar action", Palette.Dark.lagoon, ink),
+                ui("outline/paper", outline, paper), ui("accent/surfaceVariant", accent, surfaceVariant), ui("unread dot", tick, paper),
+                text("snackbar text", paper, ink), text("snackbar action", Palette.Dark.accent, ink),
             ),
         )
     }
@@ -42,13 +42,13 @@ class PaletteContrastTest {
             listOf(
                 text("ink/paper", ink, paper), text("ink/surface", ink, surface),
                 text("muted/paper", inkMuted, paper), text("muted/surfaceVariant", inkMuted, surfaceVariant),
-                text("lagoon/paper", lagoon, paper), text("onLagoon/lagoon", onLagoon, lagoon),
-                text("onLagoonContainer", onLagoonContainer, lagoonContainer),
+                text("accent/paper", accent, paper), text("onAccent/accent", onAccent, accent),
+                text("onAccentContainer", onAccentContainer, accentContainer),
                 text("onErrorContainer", onErrorContainer, errorContainer), text("error/surface", error, surface),
                 text("amber", amber, amberContainer), text("indigo", indigo, indigoContainer),
                 text("rose", rose, roseContainer), text("green", green, greenContainer),
-                ui("outline/paper", outline, paper), ui("lagoon/surfaceVariant", lagoon, surfaceVariant),
-                text("snackbar text", paper, ink), text("snackbar action", Palette.Light.lagoon, ink),
+                ui("outline/paper", outline, paper), ui("accent/surfaceVariant", accent, surfaceVariant), ui("unread dot", tick, paper),
+                text("snackbar text", paper, ink), text("snackbar action", Palette.Light.accent, ink),
             ),
         )
     }
@@ -60,12 +60,12 @@ class PaletteContrastTest {
             listOf(
                 text("ink/paper", ink, paper), text("ink/surface", ink, surface),
                 text("muted/paper", inkMuted, paper), text("muted/surfaceVariant", inkMuted, surfaceVariant),
-                text("lagoon/paper", lagoon, paper), text("onLagoon/lagoon", onLagoon, lagoon),
-                text("onLagoonContainer", onLagoonContainer, lagoonContainer),
+                text("accent/paper", accent, paper), text("onAccent/accent", onAccent, accent),
+                text("onAccentContainer", onAccentContainer, accentContainer),
                 text("onErrorContainer", onErrorContainer, errorContainer), text("error/surface", error, surface),
                 text("amber", amber, amberContainer), text("indigo", indigo, indigoContainer),
                 text("rose", rose, roseContainer), text("green", green, greenContainer),
-                ui("outline/paper", outline, paper), ui("lagoon/surfaceVariant", lagoon, surfaceVariant),
+                ui("outline/paper", outline, paper), ui("accent/surfaceVariant", accent, surfaceVariant), ui("unread dot", tick, paper),
                 text("snackbar text", paper, ink), text("snackbar action", inverseAccent, ink),
             ),
         )

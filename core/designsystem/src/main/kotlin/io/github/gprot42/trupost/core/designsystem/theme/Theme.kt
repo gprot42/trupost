@@ -37,8 +37,8 @@ private fun c(argb: Long) = Color(argb)
 
 private val LightScheme: ColorScheme = with(Palette.Light) {
     lightColorScheme(
-        primary = c(lagoon), onPrimary = c(onLagoon),
-        primaryContainer = c(lagoonContainer), onPrimaryContainer = c(onLagoonContainer),
+        primary = c(accent), onPrimary = c(onAccent),
+        primaryContainer = c(accentContainer), onPrimaryContainer = c(onAccentContainer),
         secondary = c(inkMuted), onSecondary = c(surface),
         secondaryContainer = c(surfaceVariant), onSecondaryContainer = c(ink),
         tertiary = c(amber), onTertiary = c(surface),
@@ -52,15 +52,15 @@ private val LightScheme: ColorScheme = with(Palette.Light) {
         error = c(error), errorContainer = c(errorContainer), onErrorContainer = c(onErrorContainer),
         tertiaryContainer = c(amberContainer), onTertiaryContainer = c(amber),
         // Snackbars and other inverse surfaces; leaving these unset falls back to Material's purple.
-        inverseSurface = c(ink), inverseOnSurface = c(paper), inversePrimary = c(Palette.Dark.lagoon),
-        surfaceTint = c(lagoon),
+        inverseSurface = c(ink), inverseOnSurface = c(paper), inversePrimary = c(Palette.Dark.accent),
+        surfaceTint = c(accent),
     )
 }
 
 private val DarkScheme: ColorScheme = with(Palette.Dark) {
     darkColorScheme(
-        primary = c(lagoon), onPrimary = c(onLagoon),
-        primaryContainer = c(lagoonContainer), onPrimaryContainer = c(onLagoonContainer),
+        primary = c(accent), onPrimary = c(onAccent),
+        primaryContainer = c(accentContainer), onPrimaryContainer = c(onAccentContainer),
         secondary = c(inkMuted), onSecondary = c(paper),
         secondaryContainer = c(surfaceVariant), onSecondaryContainer = c(ink),
         tertiary = c(amber), onTertiary = c(paper),
@@ -73,15 +73,15 @@ private val DarkScheme: ColorScheme = with(Palette.Dark) {
         outline = c(outline), outlineVariant = c(divider),
         error = c(error), errorContainer = c(errorContainer), onErrorContainer = c(onErrorContainer),
         tertiaryContainer = c(amberContainer), onTertiaryContainer = c(amber),
-        inverseSurface = c(ink), inverseOnSurface = c(paper), inversePrimary = c(Palette.Light.lagoon),
-        surfaceTint = c(lagoon),
+        inverseSurface = c(ink), inverseOnSurface = c(paper), inversePrimary = c(Palette.Light.accent),
+        surfaceTint = c(accent),
     )
 }
 
 private val TokyoScheme: ColorScheme = with(Palette.Tokyo) {
     darkColorScheme(
-        primary = c(lagoon), onPrimary = c(onLagoon),
-        primaryContainer = c(lagoonContainer), onPrimaryContainer = c(onLagoonContainer),
+        primary = c(accent), onPrimary = c(onAccent),
+        primaryContainer = c(accentContainer), onPrimaryContainer = c(onAccentContainer),
         secondary = c(inkMuted), onSecondary = c(paper),
         secondaryContainer = c(surfaceVariant), onSecondaryContainer = c(ink),
         tertiary = c(amber), onTertiary = c(paper),
@@ -95,13 +95,13 @@ private val TokyoScheme: ColorScheme = with(Palette.Tokyo) {
         error = c(error), errorContainer = c(errorContainer), onErrorContainer = c(onErrorContainer),
         tertiaryContainer = c(amberContainer), onTertiaryContainer = c(amber),
         inverseSurface = c(ink), inverseOnSurface = c(paper), inversePrimary = c(inverseAccent),
-        surfaceTint = c(lagoon),
+        surfaceTint = c(accent),
     )
 }
 
 private val LightMail = with(Palette.Light) {
     MailColors(
-        paper = c(paper), divider = c(divider), unread = c(lagoon),
+        paper = c(paper), divider = c(divider), unread = c(tick),
         packages = Tint(c(amber), c(amberContainer)),
         travel = Tint(c(indigo), c(indigoContainer)),
         bills = Tint(c(rose), c(roseContainer)),
@@ -112,7 +112,7 @@ private val LightMail = with(Palette.Light) {
 
 private val DarkMail = with(Palette.Dark) {
     MailColors(
-        paper = c(paper), divider = c(divider), unread = c(lagoon),
+        paper = c(paper), divider = c(divider), unread = c(tick),
         packages = Tint(c(amber), c(amberContainer)),
         travel = Tint(c(indigo), c(indigoContainer)),
         bills = Tint(c(rose), c(roseContainer)),
@@ -123,7 +123,7 @@ private val DarkMail = with(Palette.Dark) {
 
 private val TokyoMail = with(Palette.Tokyo) {
     MailColors(
-        paper = c(paper), divider = c(divider), unread = c(lagoon),
+        paper = c(paper), divider = c(divider), unread = c(tick),
         packages = Tint(c(amber), c(amberContainer)),
         travel = Tint(c(indigo), c(indigoContainer)),
         bills = Tint(c(rose), c(roseContainer)),

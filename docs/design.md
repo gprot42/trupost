@@ -13,7 +13,7 @@ The app's own visual language. The principles are in [README.md](../README.md#de
 
 ## Identity
 - **Paper and ink.** Warm off-white or near-black backgrounds with high-contrast text. Unlike most Material apps, the app does not take its colours from the wallpaper.
-- **One accent ("lagoon" teal).** Used only for unread state, primary actions and selection.
+- **The icon's colours.** Night indigo for primary actions and selection, and the green of the tick for unread mail; on dark backgrounds the tick's mint is the accent. Nothing else is coloured for decoration.
 - **Category tints.** Amber for packages, indigo for travel, rose for bills and green for protection, used only on small chips and Today cards.
 - **Email bodies sit on a white "sheet"** in both themes, because emails are designed for white.
 

@@ -114,8 +114,8 @@ private data class WidgetState(val unread: List<ThreadSummary>, val locked: Bool
 private val Ink = DayNight(Palette.Light.ink, Palette.Dark.ink)
 private val Muted = DayNight(Palette.Light.inkMuted, Palette.Dark.inkMuted)
 private val Paper = DayNight(Palette.Light.paper, Palette.Dark.paper)
-private val Accent = DayNight(Palette.Light.lagoon, Palette.Dark.lagoon)
-private val OnAccent = DayNight(Palette.Light.onLagoon, Palette.Dark.onLagoon)
+private val Accent = DayNight(Palette.Light.accent, Palette.Dark.accent)
+private val OnAccent = DayNight(Palette.Light.onAccent, Palette.Dark.onAccent)
 
 @Suppress("FunctionName")
 private fun DayNight(day: Long, night: Long) = ColorProvider(day = Color(day), night = Color(night))

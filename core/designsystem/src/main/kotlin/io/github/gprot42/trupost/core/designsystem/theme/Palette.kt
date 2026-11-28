@@ -3,8 +3,10 @@ package io.github.gprot42.trupost.core.designsystem.theme
 /**
  * Raw colour tokens as ARGB longs, kept free of Compose so contrast can be unit-tested on the JVM.
  *
- * Identity: warm "paper" neutrals, near-black "ink", and one accent ("lagoon" teal) used sparingly
- * for unread state and primary actions. Category tints are only for small chips and cards.
+ * Identity, from the Trupost icon: warm "paper" neutrals, near-black "ink", the icon's night indigo as the accent
+ * for primary actions and selection, and the green of its tick for unread mail. On dark backgrounds the roles
+ * follow the icon too: the tick's mint is the accent, on night indigo containers.
+ * Category tints are only for small chips and cards.
  * Every text pairing meets WCAG AA (4.5:1) — enforced by PaletteContrastTest.
  */
 object Palette {
@@ -16,10 +18,13 @@ object Palette {
         const val inkMuted = 0xFF5E5A55
         const val outline = 0xFF8C867F
         const val divider = 0xFFE6E1DA
-        const val lagoon = 0xFF0B6E66
-        const val onLagoon = 0xFFFFFFFF
-        const val lagoonContainer = 0xFFCDEDE8
-        const val onLagoonContainer = 0xFF00322E
+        const val accent = 0xFF2B3078
+        const val onAccent = 0xFFFFFFFF
+        const val accentContainer = 0xFFE0E3FA
+        const val onAccentContainer = 0xFF14173F
+
+        /** The icon's tick, darkened until it shows on paper: the unread dot. */
+        const val tick = 0xFF0B7F50
         const val error = 0xFFB3261E
         const val errorContainer = 0xFFFBE3E0
         const val onErrorContainer = 0xFF5C1210
@@ -42,10 +47,11 @@ object Palette {
         const val inkMuted = 0xFFABA59E
         const val outline = 0xFF8F8981
         const val divider = 0xFF2E3135
-        const val lagoon = 0xFF6FD3C7
-        const val onLagoon = 0xFF00332E
-        const val lagoonContainer = 0xFF0F4F49
-        const val onLagoonContainer = 0xFFC8F1EC
+        const val accent = 0xFF3DDC97
+        const val onAccent = 0xFF00311C
+        const val accentContainer = 0xFF2B3078
+        const val onAccentContainer = 0xFFDDE0FF
+        const val tick = 0xFF3DDC97
         const val error = 0xFFFFB4AB
         const val errorContainer = 0xFF5C1A16
         const val onErrorContainer = 0xFFFFDAD5
@@ -72,10 +78,11 @@ object Palette {
         const val inkMuted = 0xFFA9B1D6
         const val outline = 0xFF737AA2
         const val divider = 0xFF2F3549
-        const val lagoon = 0xFF7AA2F7
-        const val onLagoon = 0xFF10172E
-        const val lagoonContainer = 0xFF2E3C64
-        const val onLagoonContainer = 0xFFD5E0FF
+        const val accent = 0xFF7AA2F7
+        const val onAccent = 0xFF10172E
+        const val accentContainer = 0xFF2E3C64
+        const val onAccentContainer = 0xFFD5E0FF
+        const val tick = 0xFF7AA2F7
         const val error = 0xFFF7768E
         const val errorContainer = 0xFF4A1F2C
         const val onErrorContainer = 0xFFFFD9DF
