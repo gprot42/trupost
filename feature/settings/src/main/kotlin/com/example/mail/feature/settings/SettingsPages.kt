@@ -112,7 +112,7 @@ internal fun SettingsPageContent(
     onDialog: (SettingsDialog) -> Unit,
 ) {
     when (page) {
-        SettingsPage.APPEARANCE -> AppearancePage(state, onDialog)
+        SettingsPage.APPEARANCE -> AppearancePage(state, onDialog, viewModel::setDarkMessages)
         SettingsPage.INBOX -> InboxPage(state, viewModel, onDialog)
         SettingsPage.NOTIFICATIONS -> NotificationsPage(state, viewModel, onDialog)
         SettingsPage.PRIVACY -> PrivacyPage(state, viewModel, onDialog)
@@ -124,7 +124,7 @@ internal fun SettingsPageContent(
 }
 
 @Composable
-private fun AppearancePage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit) {
+private fun AppearancePage(state: SettingsUiState, onDialog: (SettingsDialog) -> Unit, onDarkMessages: (Boolean) -> Unit) {
     SettingsGroup {
         row {
             SettingRow(
@@ -133,6 +133,21 @@ private fun AppearancePage(state: SettingsUiState, onDialog: (SettingsDialog) ->
                 icon = MailIcons.Sun,
                 tint = SettingsPage.APPEARANCE.tint(),
                 onClick = { onDialog(SettingsDialog.THEME) },
+            )
+        }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_dark_messages),
+                subtitle = stringResource(R.string.settings_dark_messages_detail),
+                checked = state.settings.darkMessages,
+                onChange = onDarkMessages,
+            )
+        }
+        row {
+            SettingRow(
+                title = stringResource(R.string.settings_text_size),
+                subtitle = stringResource(R.string.settings_text_size_detail, state.settings.messageTextZoom),
+                onClick = { onDialog(SettingsDialog.TEXT_SIZE) },
             )
         }
     }

@@ -29,7 +29,7 @@ data class MailColors(
     val travel: Tint,
     val bills: Tint,
     val protection: Tint,
-    /** Email bodies are authored for white; we show them on a white "sheet" in both themes. */
+    /** Email bodies are authored for white; they sit on a white "sheet" unless shown dark (then the surface). */
     val sheet: Color,
 )
 
@@ -78,6 +78,27 @@ private val DarkScheme: ColorScheme = with(Palette.Dark) {
     )
 }
 
+private val TokyoScheme: ColorScheme = with(Palette.Tokyo) {
+    darkColorScheme(
+        primary = c(lagoon), onPrimary = c(onLagoon),
+        primaryContainer = c(lagoonContainer), onPrimaryContainer = c(onLagoonContainer),
+        secondary = c(inkMuted), onSecondary = c(paper),
+        secondaryContainer = c(surfaceVariant), onSecondaryContainer = c(ink),
+        tertiary = c(amber), onTertiary = c(paper),
+        background = c(paper), onBackground = c(ink),
+        surface = c(paper), onSurface = c(ink),
+        surfaceVariant = c(surfaceVariant), onSurfaceVariant = c(inkMuted),
+        surfaceContainerLowest = c(paper), surfaceContainerLow = c(surface),
+        surfaceContainer = c(surface), surfaceContainerHigh = c(surfaceVariant),
+        surfaceContainerHighest = c(surfaceVariant),
+        outline = c(outline), outlineVariant = c(divider),
+        error = c(error), errorContainer = c(errorContainer), onErrorContainer = c(onErrorContainer),
+        tertiaryContainer = c(amberContainer), onTertiaryContainer = c(amber),
+        inverseSurface = c(ink), inverseOnSurface = c(paper), inversePrimary = c(inverseAccent),
+        surfaceTint = c(lagoon),
+    )
+}
+
 private val LightMail = with(Palette.Light) {
     MailColors(
         paper = c(paper), divider = c(divider), unread = c(lagoon),
@@ -90,6 +111,17 @@ private val LightMail = with(Palette.Light) {
 }
 
 private val DarkMail = with(Palette.Dark) {
+    MailColors(
+        paper = c(paper), divider = c(divider), unread = c(lagoon),
+        packages = Tint(c(amber), c(amberContainer)),
+        travel = Tint(c(indigo), c(indigoContainer)),
+        bills = Tint(c(rose), c(roseContainer)),
+        protection = Tint(c(green), c(greenContainer)),
+        sheet = Color.White,
+    )
+}
+
+private val TokyoMail = with(Palette.Tokyo) {
     MailColors(
         paper = c(paper), divider = c(divider), unread = c(lagoon),
         packages = Tint(c(amber), c(amberContainer)),
@@ -130,6 +162,9 @@ object Motion {
     const val MEDIUM = 250
 }
 
+/** The colour sets the app can wear. */
+enum class MailLook(val isDark: Boolean) { LIGHT(false), DARK(true), TOKYO_MIDNIGHT(true) }
+
 /**
  * The app's own identity is the default. Wallpaper-based dynamic colour is deliberately not used:
  * it would make the app look like every other Material app on the device.
@@ -137,15 +172,16 @@ object Motion {
 @Composable
 fun MailTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    look: MailLook = if (darkTheme) MailLook.DARK else MailLook.LIGHT,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalMailColors provides if (darkTheme) DarkMail else LightMail) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkScheme else LightScheme,
-            typography = MailTypography,
-            shapes = MailShapes,
-            content = content,
-        )
+    val (scheme, mail) = when (look) {
+        MailLook.LIGHT -> LightScheme to LightMail
+        MailLook.DARK -> DarkScheme to DarkMail
+        MailLook.TOKYO_MIDNIGHT -> TokyoScheme to TokyoMail
+    }
+    CompositionLocalProvider(LocalMailColors provides mail) {
+        MaterialTheme(colorScheme = scheme, typography = MailTypography, shapes = MailShapes, content = content)
     }
 }
 

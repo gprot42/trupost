@@ -259,6 +259,7 @@ internal fun ThemeMode.labelRes() = when (this) {
     ThemeMode.SYSTEM -> R.string.settings_theme_system
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.DARK -> R.string.settings_theme_dark
+    ThemeMode.TOKYO_MIDNIGHT -> R.string.settings_theme_tokyo
 }
 
 internal fun RemoteImages.labelRes() = when (this) {

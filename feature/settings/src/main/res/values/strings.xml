@@ -93,6 +93,12 @@
     <string name="settings_theme_system">Same as the phone</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_tokyo">Tokyo Midnight</string>
+    <string name="settings_dark_messages">Dark messages</string>
+    <string name="settings_dark_messages_detail">In a dark theme, show messages light on dark. Pictures keep their colours.</string>
+    <string name="settings_text_size">Message text size</string>
+    <string name="settings_text_size_value">%1$d%%</string>
+    <string name="settings_text_size_detail">%1$d%%. You can also pinch a message with two fingers.</string>
 
     <!-- Reading -->
     <string name="settings_remote_images">Remote images</string>

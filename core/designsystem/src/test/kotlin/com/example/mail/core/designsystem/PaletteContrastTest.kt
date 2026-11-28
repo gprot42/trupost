@@ -52,4 +52,22 @@ class PaletteContrastTest {
             ),
         )
     }
+
+    @Test
+    fun tokyoMidnightMeetsAA() = with(Palette.Tokyo) {
+        check(
+            "tokyo",
+            listOf(
+                text("ink/paper", ink, paper), text("ink/surface", ink, surface),
+                text("muted/paper", inkMuted, paper), text("muted/surfaceVariant", inkMuted, surfaceVariant),
+                text("lagoon/paper", lagoon, paper), text("onLagoon/lagoon", onLagoon, lagoon),
+                text("onLagoonContainer", onLagoonContainer, lagoonContainer),
+                text("onErrorContainer", onErrorContainer, errorContainer), text("error/surface", error, surface),
+                text("amber", amber, amberContainer), text("indigo", indigo, indigoContainer),
+                text("rose", rose, roseContainer), text("green", green, greenContainer),
+                ui("outline/paper", outline, paper), ui("lagoon/surfaceVariant", lagoon, surfaceVariant),
+                text("snackbar text", paper, ink), text("snackbar action", inverseAccent, ink),
+            ),
+        )
+    }
 }

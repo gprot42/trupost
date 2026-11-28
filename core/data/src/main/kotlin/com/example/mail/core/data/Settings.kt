@@ -21,7 +21,7 @@ enum class SwipeAction { ARCHIVE, DELETE, READ_TOGGLE, SNOOZE, NONE }
 
 enum class NotifyMode { ALL, VIP_ONLY, OFF }
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class ThemeMode { SYSTEM, LIGHT, DARK, TOKYO_MIDNIGHT }
 
 /** Remote images in messages: ask each time (the default, so senders can't see you opened it) or always load. */
 enum class RemoteImages { ASK, ALWAYS }
@@ -60,6 +60,10 @@ data class MailSettings(
     /** Account that new messages are written from when there's more than one. Null: the first account. */
     val defaultAccountId: String? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** In a dark theme, show messages light-on-dark too (their colours are flipped; pictures are left alone). */
+    val darkMessages: Boolean = true,
+    /** Size of the text inside messages, in percent. Pinching a message changes it. */
+    val messageTextZoom: Int = 100,
     val remoteImages: RemoteImages = RemoteImages.ASK,
     /** Senders whose remote images always load. Lower-case addresses. Known trackers stay blocked regardless. */
     val imageSenders: Set<String> = emptySet(),
@@ -88,6 +92,9 @@ data class MailSettings(
 
     companion object {
         val UNDO_SEND_CHOICES = listOf(5, 10, 20, 30)
+        val TEXT_ZOOM_CHOICES = listOf(100, 125, 150, 175, 200, 250, 300)
+        const val MIN_TEXT_ZOOM = 75
+        const val MAX_TEXT_ZOOM = 300
         val SYNC_WINDOW_CHOICES = listOf(30, 90, 365)
 
         /** Android won't run periodic work more often than every 15 minutes. */
@@ -115,6 +122,8 @@ class SettingsRepository @Inject constructor(
     private val smartRepliesKey = booleanPreferencesKey("smart_replies")
     private val defaultAccountKey = stringPreferencesKey("default_account")
     private val themeKey = stringPreferencesKey("theme")
+    private val darkMessagesKey = booleanPreferencesKey("dark_messages")
+    private val messageZoomKey = intPreferencesKey("message_text_zoom")
     private val remoteImagesKey = stringPreferencesKey("remote_images")
     private val imageSendersKey = stringSetPreferencesKey("image_senders")
     private val trustedSendersKey = stringSetPreferencesKey("trusted_senders")
@@ -147,6 +156,8 @@ class SettingsRepository @Inject constructor(
             }.toMap(),
             defaultAccountId = p[defaultAccountKey],
             theme = p[themeKey].toEnum<ThemeMode>() ?: defaults.theme,
+            darkMessages = p[darkMessagesKey] ?: defaults.darkMessages,
+            messageTextZoom = (p[messageZoomKey] ?: defaults.messageTextZoom).coerceIn(MailSettings.MIN_TEXT_ZOOM, MailSettings.MAX_TEXT_ZOOM),
             remoteImages = p[remoteImagesKey].toEnum<RemoteImages>() ?: defaults.remoteImages,
             imageSenders = p[imageSendersKey] ?: defaults.imageSenders,
             trustedSenders = p[trustedSendersKey] ?: defaults.trustedSenders,
@@ -216,6 +227,14 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDefaultAccount(accountId: AccountId?) {
         context.settingsStore.edit { if (accountId == null) it.remove(defaultAccountKey) else it[defaultAccountKey] = accountId.value }
+    }
+
+    suspend fun setDarkMessages(enabled: Boolean) {
+        context.settingsStore.edit { it[darkMessagesKey] = enabled }
+    }
+
+    suspend fun setMessageTextZoom(percent: Int) {
+        context.settingsStore.edit { it[messageZoomKey] = percent.coerceIn(MailSettings.MIN_TEXT_ZOOM, MailSettings.MAX_TEXT_ZOOM) }
     }
 
     suspend fun setTheme(mode: ThemeMode) {

@@ -240,6 +240,10 @@ class ThreadViewModel @Inject constructor(
         viewModelScope.launch { settingsRepo.setWarningsHidden(trusted, sender = address) }
     }
 
+    fun setMessageTextZoom(percent: Int) {
+        viewModelScope.launch { settingsRepo.setMessageTextZoom(percent) }
+    }
+
     fun alwaysLoadImagesFrom(address: String) {
         viewModelScope.launch { settingsRepo.setImagesFromSender(address, always = true) }
     }

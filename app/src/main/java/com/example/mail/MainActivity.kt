@@ -10,6 +10,7 @@ import android.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import com.example.mail.core.data.ThemeMode
+import com.example.mail.core.designsystem.theme.MailLook
 import com.example.mail.feature.settings.AccountSettingsRoute
 import com.example.mail.feature.settings.LicencesRoute
 import com.example.mail.feature.settings.AutoReplyRoute
@@ -147,17 +148,19 @@ class MainActivity : FragmentActivity() {
         val themes = settingsRepository.settings.map { it.theme }.distinctUntilChanged()
         setContent {
             val theme by themes.collectAsState(initial = initialTheme)
-            val dark = when (theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+            val look = when (theme) {
+                ThemeMode.SYSTEM -> if (isSystemInDarkTheme()) MailLook.DARK else MailLook.LIGHT
+                ThemeMode.LIGHT -> MailLook.LIGHT
+                ThemeMode.DARK -> MailLook.DARK
+                ThemeMode.TOKYO_MIDNIGHT -> MailLook.TOKYO_MIDNIGHT
             }
+            val dark = look.isDark
             // Status and navigation bar icons follow the app's theme, not the phone's, when they differ.
             LaunchedEffect(dark) {
                 val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            MailTheme(darkTheme = dark) {
+            MailTheme(darkTheme = dark, look = look) {
                 if (locked.value) {
                     LockScreen(onUnlock = ::promptUnlock)
                     return@MailTheme

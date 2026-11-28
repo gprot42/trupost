@@ -79,4 +79,14 @@ class HtmlSanitizerTest {
         val text = HtmlSanitizer.toPlainText("<p>Hi Anna,</p><p>See you<br>at 7.</p><script>x()</script><div>Bye</div>")
         assertEquals("Hi Anna,\nSee you\nat 7.\nBye", text)
     }
+
+    @Test
+    fun `dark pages flip colours and flip pictures back`() {
+        val dark = HtmlSanitizer.sanitizeHtml("<p>Hello <img src=\"cid:a\"></p>", allowRemoteContent = false, dark = true)
+        assertTrue(dark.contains("html{filter:invert(1) hue-rotate(180deg);}"))
+        assertTrue(dark.contains("img,video,svg{filter:invert(1) hue-rotate(180deg);}"))
+        val light = HtmlSanitizer.sanitizeHtml("<p>Hello</p>", allowRemoteContent = false)
+        assertFalse(light.contains("invert("))
+        assertTrue(HtmlSanitizer.plainTextToHtml("hi", dark = true).contains("invert(1)"))
+    }
 }

@@ -62,6 +62,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -165,59 +169,70 @@ fun ThreadRoute(
         if (messages?.isEmpty() == true) onBack() // thread deleted elsewhere
     }
 
-    ThreadScreen(
-        messages = messages,
-        bodyLoadFailed = failed,
-        actions = ThreadActions(
-            onBack = onBack,
-            onRetry = viewModel::loadBodies,
-            onOpenAttachment = { viewModel.openAttachment(it.id, it.mimeType) },
-            onArchive = viewModel::archive,
-            onDelete = { if (settings.confirmDelete) confirmDelete = true else viewModel.delete() },
-            onMarkUnread = viewModel::markUnread,
-            onStar = viewModel::setStarred,
-            onReply = onReply,
-            onSnooze = viewModel::snooze,
-            onToggleMute = viewModel::toggleMute,
-            onBlock = viewModel::blockSender,
-            onToggleVip = viewModel::toggleVip,
-            onUnsubscribe = viewModel::unsubscribe,
-            onAskAi = if (ai.provider != null) ({ aiOpen = true }) else null,
-            onMoveTo = { picking = ThreadPicker.MOVE },
-            onLabels = { picking = ThreadPicker.LABELS },
-            onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
-            onAnswerInvite = { id, answer -> viewModel.answerInvite(id, answer) { a, title -> inviteSubjects.getValue(a).format(title) } },
-            onPrint = {
-                messages?.takeIf { it.isNotEmpty() }?.let { ms ->
-                    ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
+    // Dark themes show messages light on dark (unless switched off), on the app's own surface colour.
+    val surface = MaterialTheme.colorScheme.surfaceContainerLow
+    val darkBodies = settings.darkMessages && MaterialTheme.colorScheme.background.luminance() < DarkLuminance
+    val bodyStyle = BodyStyle(
+        dark = darkBodies,
+        background = if (darkBodies) surface.toArgb() else android.graphics.Color.WHITE,
+        textZoom = settings.messageTextZoom,
+        onTextZoom = viewModel::setMessageTextZoom,
+    )
+    CompositionLocalProvider(LocalBodyStyle provides bodyStyle) {
+        ThreadScreen(
+            messages = messages,
+            bodyLoadFailed = failed,
+            actions = ThreadActions(
+                onBack = onBack,
+                onRetry = viewModel::loadBodies,
+                onOpenAttachment = { viewModel.openAttachment(it.id, it.mimeType) },
+                onArchive = viewModel::archive,
+                onDelete = { if (settings.confirmDelete) confirmDelete = true else viewModel.delete() },
+                onMarkUnread = viewModel::markUnread,
+                onStar = viewModel::setStarred,
+                onReply = onReply,
+                onSnooze = viewModel::snooze,
+                onToggleMute = viewModel::toggleMute,
+                onBlock = viewModel::blockSender,
+                onToggleVip = viewModel::toggleVip,
+                onUnsubscribe = viewModel::unsubscribe,
+                onAskAi = if (ai.provider != null) ({ aiOpen = true }) else null,
+                onMoveTo = { picking = ThreadPicker.MOVE },
+                onLabels = { picking = ThreadPicker.LABELS },
+                onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
+                onAnswerInvite = { id, answer -> viewModel.answerInvite(id, answer) { a, title -> inviteSubjects.getValue(a).format(title) } },
+                onPrint = {
+                    messages?.takeIf { it.isNotEmpty() }?.let { ms ->
+                        ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
+                    }
+                },
+            ),
+            muted = muted,
+            sender = sender,
+            cards = cards,
+            onTrack = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+            onWhy = { explaining = it },
+            security = security,
+            onReport = { message, _ -> reportFor = message.summary.id.value },
+            suggestions = suggestions,
+            onSmartReply = onSmartReply,
+            place = place,
+            inviteAnswers = inviteAnswers,
+            loadsImagesFrom = settings::loadsImagesFrom,
+            onAlwaysLoadImages = viewModel::alwaysLoadImagesFrom,
+            onOpenSettings = onOpenSettings,
+            onLink = { uri, sec ->
+                val host = uri.host.orEmpty()
+                val flagged = sec?.safety?.linkIssues?.firstOrNull { it.actualHost.equals(host, ignoreCase = true) }
+                // In suspicious mail, or for a link whose text lies, show where it really goes before leaving.
+                if (flagged != null || sec?.warns == true) {
+                    confirmLink = uri to (flagged?.reason ?: "")
+                } else {
+                    openExternally(context, uri)
                 }
             },
-        ),
-        muted = muted,
-        sender = sender,
-        cards = cards,
-        onTrack = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-        onWhy = { explaining = it },
-        security = security,
-        onReport = { message, _ -> reportFor = message.summary.id.value },
-        suggestions = suggestions,
-        onSmartReply = onSmartReply,
-        place = place,
-        inviteAnswers = inviteAnswers,
-        loadsImagesFrom = settings::loadsImagesFrom,
-        onAlwaysLoadImages = viewModel::alwaysLoadImagesFrom,
-        onOpenSettings = onOpenSettings,
-        onLink = { uri, sec ->
-            val host = uri.host.orEmpty()
-            val flagged = sec?.safety?.linkIssues?.firstOrNull { it.actualHost.equals(host, ignoreCase = true) }
-            // In suspicious mail, or for a link whose text lies, show where it really goes before leaving.
-            if (flagged != null || sec?.warns == true) {
-                confirmLink = uri to (flagged?.reason ?: "")
-            } else {
-                openExternally(context, uri)
-            }
-        },
-    )
+        )
+    }
 
     reportFor?.let { id ->
         val sec = security[id]
@@ -609,7 +624,7 @@ private fun ExpandedMessage(
                 .padding(horizontal = Space.l, vertical = Space.s)
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
-                .background(MailTheme.colors.sheet),
+                .background(if (LocalBodyStyle.current.dark) Color(LocalBodyStyle.current.background) else MailTheme.colors.sheet),
         ) {
             EmailBodyView(body, allowRemote, Modifier.fillMaxWidth(), onLink = onLink)
         }
@@ -817,3 +832,6 @@ private fun InviteAnswer.subjectRes() = when (this) {
     InviteAnswer.MAYBE -> R.string.invite_subject_maybe
     InviteAnswer.DECLINE -> R.string.invite_subject_decline
 }
+
+/** Below this background brightness a theme counts as dark. */
+private const val DarkLuminance = 0.5f

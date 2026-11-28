@@ -41,6 +41,16 @@ object HtmlSanitizer {
         .print-body img{max-width:100%;height:auto}
     """
 
+    /**
+     * Light-on-dark without scripts: flip every colour, then turn hues back so blue stays blue, and flip pictures
+     * a second time so they look as sent. The page itself has no background, so the app's own dark colour shows
+     * through behind the text; a message that paints its own white panels gets black ones.
+     */
+    private const val DARK_CSS = """
+        html{filter:invert(1) hue-rotate(180deg);}
+        img,video,svg{filter:invert(1) hue-rotate(180deg);}
+    """
+
     private const val BASE_CSS = """
         html,body{margin:0;padding:0;}
         body{padding:4px 12px 12px;font-family:sans-serif;font-size:15px;line-height:1.45;overflow-wrap:anywhere;word-break:break-word;}
@@ -60,12 +70,12 @@ object HtmlSanitizer {
     private val remoteUrl = Regex("""^\s*https?:""", RegexOption.IGNORE_CASE)
     private val remoteCssUrl = Regex("""url\(\s*['"]?\s*https?:""", RegexOption.IGNORE_CASE)
 
-    fun sanitizeHtml(html: String, allowRemoteContent: Boolean): String {
+    fun sanitizeHtml(html: String, allowRemoteContent: Boolean, dark: Boolean = false): String {
         val clean = Cleaner(safelist).clean(Jsoup.parse(html))
         // Tracking pixels go, always: loading images must never mean "tell the sender I opened this".
         clean.select("img[src]").filter(Trackers::isTracker).forEach { it.remove() }
         clean.select("a[href]").forEach { it.attr("rel", "noopener noreferrer nofollow") }
-        return wrap(clean, allowRemoteContent)
+        return wrap(clean, allowRemoteContent, if (dark) DARK_CSS else "")
     }
 
     /** Cleaned HTML without the page wrapper, for placing inside another document (a quoted original). */
@@ -133,10 +143,10 @@ object HtmlSanitizer {
             .trim()
     }
 
-    fun plainTextToHtml(text: String): String {
+    fun plainTextToHtml(text: String, dark: Boolean = false): String {
         val doc = Document.createShell("")
         doc.body().appendElement("pre").text(text)
-        return wrap(doc, allowRemoteContent = false)
+        return wrap(doc, allowRemoteContent = false, extraCss = if (dark) DARK_CSS else "")
     }
 
     private fun wrap(body: Document, allowRemoteContent: Boolean, extraCss: String = ""): String {

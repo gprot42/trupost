@@ -60,6 +60,39 @@ object Palette {
         const val greenContainer = 0xFF18361E
     }
 
+    /**
+     * "Tokyo Midnight": deep navy with soft blue-white text and a periwinkle accent, in the spirit of the
+     * Tokyo Night editor palette. Easier on the eyes at night than neutral grey-black.
+     */
+    object Tokyo {
+        const val paper = 0xFF1A1B26
+        const val surface = 0xFF1F2335
+        const val surfaceVariant = 0xFF292E42
+        const val ink = 0xFFC0CAF5
+        const val inkMuted = 0xFFA9B1D6
+        const val outline = 0xFF737AA2
+        const val divider = 0xFF2F3549
+        const val lagoon = 0xFF7AA2F7
+        const val onLagoon = 0xFF10172E
+        const val lagoonContainer = 0xFF2E3C64
+        const val onLagoonContainer = 0xFFD5E0FF
+        const val error = 0xFFF7768E
+        const val errorContainer = 0xFF4A1F2C
+        const val onErrorContainer = 0xFFFFD9DF
+
+        /** The accent on a light (inverse) surface such as a snackbar. */
+        const val inverseAccent = 0xFF24409A
+
+        const val amber = 0xFFE0AF68
+        const val amberContainer = 0xFF3A2F1B
+        const val indigo = 0xFFBB9AF7
+        const val indigoContainer = 0xFF34284F
+        const val rose = 0xFFFF9E64
+        const val roseContainer = 0xFF45291A
+        const val green = 0xFF9ECE6A
+        const val greenContainer = 0xFF263A1E
+    }
+
     /** WCAG 2.x contrast ratio between two opaque ARGB colours. */
     fun contrast(a: Long, b: Long): Double {
         val la = luminance(a)

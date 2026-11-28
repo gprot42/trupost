@@ -76,6 +76,7 @@ data class SettingsUiState(
     val defaultAccount: Account? get() = accounts.firstOrNull { it.id.value == settings.defaultAccountId } ?: accounts.firstOrNull()
 }
 
+@Suppress("TooManyFunctions") // one one-line setter per setting
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
@@ -106,6 +107,8 @@ class SettingsViewModel @Inject constructor(
     fun setUndoSend(s: Int) = viewModelScope.launch { repo.setUndoSendSeconds(s) }
     fun setDefaultAccount(id: AccountId) = viewModelScope.launch { repo.setDefaultAccount(id) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { repo.setTheme(t) }
+    fun setDarkMessages(on: Boolean) = viewModelScope.launch { repo.setDarkMessages(on) }
+    fun setMessageTextZoom(percent: Int) = viewModelScope.launch { repo.setMessageTextZoom(percent) }
     fun setRemoteImages(r: RemoteImages) = viewModelScope.launch { repo.setRemoteImages(r) }
     fun forgetImageSender(address: String) = viewModelScope.launch { repo.setImagesFromSender(address, false) }
     fun forgetTrustedSender(address: String) = viewModelScope.launch { repo.setWarningsHidden(false, sender = address) }
