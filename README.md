@@ -2,6 +2,60 @@
 
 A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCloud and any IMAP account.
 
+## Features
+
+**Accounts**
+- Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud and any IMAP server, several at once
+- Google sign-in three ways: one tap (Google Play services), in the browser (no Play services needed), or with an app password
+- Runs on stock Android and on GrapheneOS and other de-Googled phones
+
+**Privacy and safety**
+- No servers of ours, no account with us, no analytics, no ads: the app talks only to your mail provider
+- Tracking pixels removed; remote images off until you ask
+- Privacy report on every message: trackers blocked, whether the sender is authentic (SPF, DKIM, DMARC), links that lie about where they go
+- Warnings for look-alike senders and forged names, which you can dismiss per message or per trusted sender
+- Sender screener: first-time senders wait until you allow them; block and mute
+- App lock, and screenshots hidden while it is on
+- Never able to permanently delete Gmail mail: the furthest it goes is Trash
+
+**Encryption**
+- OpenPGP: a key per account, created on the phone or imported; works with GnuPG, Thunderbird and others
+- Keys exchanged automatically with other Autocrypt mail apps, or saved from a message in one tap
+- Passphrase-locked key backup to a file, and restore
+- Encrypted messages open in place and show who signed them; encrypted drafts never reach the server
+- S/MIME with your organisation's certificate *(in progress)*
+
+**Reading**
+- Conversations, unified inbox across accounts, People and Updates tabs
+- Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
+- Larger message text by pinching or in Settings, up to 300%
+- Calendar invitations: see, answer, add to your calendar
+- Attachments and People views; search on the phone and on the server
+- Snooze, star, archive, move, labels and folders, swipe actions you choose
+
+**Writing**
+- Bold, italic, underline, lists and links
+- Undo send (5 to 30 seconds), send later, out-of-office reply
+- Drafts kept in your mail account's own Drafts folder, so you can finish them anywhere
+- Aliases and per-account signatures
+- Recipient suggestions from your mail and, if you allow it, your phone's contacts
+
+**Staying up to date**
+- New mail checked in the background, or instant notifications without any push server *(optional)*
+- Notifications per account, quiet hours, a home-screen widget
+
+**Optional extras, all off by default**
+- Today cards: flights, parcels and bills picked out of your mail, on the phone
+- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft
+- Suggested replies worked out on the phone
+
+**Your phone, your rules**
+- See how much storage the app uses; choose how long downloaded attachments are kept
+- Choose how far back mail is kept on the phone
+- Tablets and foldables: list and conversation side by side
+- English, with Spanish, Portuguese and German *(in progress)*
+- Open source under the MIT licence
+
 Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
 their systems, and used for analytics or advertising. This one works the other way round.
 
