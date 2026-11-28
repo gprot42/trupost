@@ -2,16 +2,14 @@
 
 The app gets Gmail access through Google Play services (`AuthorizationClient`). Google recognises the app by its **package name** and **signing certificate SHA-1**. There is no client ID or secret in the code, so each developer machine (or each signing key) needs an Android OAuth client registered in Google Cloud.
 
-## The quick way: a script
+## The quick way: a script for the first half
 
-`scripts/register-google.sh <project-id>` does as much of this as Google allows from the command line. You sign in
-in a browser when it asks; it then creates the project, enables the Gmail API, registers the app's package name and
-signing certificate through Firebase, asks Google to turn on Google sign-in, and checks whether the Android sign-in
-client now exists. It ends by printing what is left to do by hand, if anything, with direct links. Try
-`--dry-run` first to see what it would do.
+`scripts/register-google.sh <project-id>` signs you in to Google Cloud in a browser, creates the project (or reuses
+it) and enables the Gmail API. It then prints the two steps Google only allows in the console (sections 2 and 3
+below) with direct links and the exact package name and SHA-1 to paste. Try `--dry-run` first to see what it would do.
 
-Google has no public API for the consent screen's audience (Internal, or External with test users), so that one
-setting is always done in the console. The manual steps below are the fallback for everything else.
+Google has no public API for the consent screen or for Android sign-in clients; the one it had was shut down in
+March 2026. The script uses no Firebase and nothing that needs a billing account.
 
 ## 1. Create the Cloud project and enable the Gmail API
 1. Go to <https://console.cloud.google.com/> and create a project.
@@ -19,9 +17,11 @@ setting is always done in the console. The manual steps below are the fallback f
 
 ## 2. Configure the OAuth consent screen
 1. Open **APIs & Services → OAuth consent screen** (shown as "Google Auth Platform" in newer consoles).
-2. Set the user type to **External** and the publishing status to **Testing**.
+2. Click **Get started**, enter an app name and your email, and choose the audience: **Internal** if the project is
+   in a Google Workspace organisation (everyone in it may sign in, with no list to keep), otherwise **External**
+   with the publishing status **Testing**. The form is only saved by the final **Create** button.
 3. Add the scope `https://www.googleapis.com/auth/gmail.modify` (read, label, archive, trash and send). The app deliberately doesn't request the full `https://mail.google.com/` scope, so it can never permanently delete mail.
-4. Under **Test users**, add each Gmail address you will sign in with. Up to 100 are allowed while in Testing.
+4. For **External** only: under **Audience → Test users**, add each Gmail address you will sign in with. Up to 100 are allowed while in Testing.
 
 ## 3. Create an Android OAuth client
 1. Open **APIs & Services → Credentials → Create credentials → OAuth client ID → Android**.
@@ -42,7 +42,7 @@ The device or emulator needs Google Play services and a Google account. On an em
 
 | Message in the app | Cause |
 |---|---|
-| "Google sign-in isn't set up for this build" | No Android OAuth client matches this package name + SHA-1 (`DEVELOPER_ERROR`). Check both, and wait a few minutes after creating the client. |
+| "Google sign-in isn't set up for this build" | No Android OAuth client matches this package name + SHA-1 (`DEVELOPER_ERROR` or `UNREGISTERED_ON_API_CONSOLE` in the Details line). Check that the Clients page lists an Android client in the right project, check both values, and wait a few minutes after creating it. |
 | "Google refused access to Gmail" | The Gmail API isn't enabled, or the account isn't a test user (HTTP 403). |
 | Banner: "Sign in again to keep syncing" | Access was revoked or the scopes changed (accounts added before Phase 2 had read-only access and are asked once). Tap **Sign in**. |
 
