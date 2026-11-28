@@ -139,7 +139,7 @@ The current screens are functional Material 3 placeholders. A dedicated design p
 
 ## Why build another email app? What Edison does with your data
 
-Edison Mail is a popular free email app with features similar to the ones this project wants. Its business model works differently, though. The summary below comes from Edison's own [privacy policy](https://www.edisonmail.com/privacy) (last revised 23 September 2026), mostly paraphrased. Policies change, so read the current version yourself before relying on this. This is not legal advice.
+Edison Mail is a popular free email app with features similar to the ones this project has. Its business model works differently, though. The summary below comes from Edison's own [privacy policy](https://www.edisonmail.com/privacy) (last revised 23 September 2026), mostly paraphrased. Policies change, so read the current version yourself before relying on this. This is not legal advice.
 
 ### Edison processes your mail, not just your phone
 - When you connect an account, the policy says you authorize Edison to access and process the email in it. Edison also collects the content you receive.
