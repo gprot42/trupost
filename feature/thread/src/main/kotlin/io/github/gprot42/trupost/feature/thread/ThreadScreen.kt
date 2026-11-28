@@ -9,6 +9,7 @@ import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -393,9 +395,8 @@ fun ThreadScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = actions.onArchive) { Icon(MailIcons.Archive, stringResource(R.string.thread_archive)) }
+                    // Archive and Delete live in the bottom bar, in reach of a thumb.
                     IconButton(onClick = { snoozing = true }) { Icon(MailIcons.Clock, stringResource(R.string.thread_snooze)) }
-                    IconButton(onClick = actions.onDelete) { Icon(MailIcons.Trash, stringResource(R.string.thread_delete)) }
                     SettingsButton(onOpenSettings)
                     ThreadMenu(muted, sender, place, actions)
                 },
@@ -411,6 +412,8 @@ fun ThreadScreen(
                     suggestions = suggestions,
                     onSuggestion = { text -> onSmartReply(latest, text) },
                     onReply = { kind -> actions.onReply(latest, kind) },
+                    onArchive = actions.onArchive,
+                    onDelete = actions.onDelete,
                 )
             }
         },
@@ -713,10 +716,16 @@ private fun AssistantCardView(card: AssistantCard, onTrack: (String) -> Unit, on
     }
 }
 
-/** Reply actions pinned to the bottom, where thumbs are. Reply is the primary action. */
+/**
+ * The things people do most with a message, pinned to the bottom where thumbs are. Answering comes first, with
+ * Reply as the primary action; putting the message away comes last, with Delete in the far corner, as far from
+ * Reply as it can be, so a slip of the thumb doesn't land on it.
+ */
 @Composable
 private fun ReplyBar(
     onReply: (ReplyKind) -> Unit,
+    onArchive: () -> Unit = {},
+    onDelete: () -> Unit = {},
     suggestions: List<String> = emptyList(),
     onSuggestion: (String) -> Unit = {},
     /** The message went to more than one person, so "Reply all" differs from "Reply". */
@@ -750,6 +759,8 @@ private fun ReplyBar(
                 ReplyChoice(MailIcons.ReplyAll, stringResource(R.string.thread_reply_all)) { onReply(ReplyKind.REPLY_ALL) }
             }
             ReplyChoice(MailIcons.Forward, stringResource(R.string.thread_forward)) { onReply(ReplyKind.FORWARD) }
+            TidyChoice(MailIcons.Archive, stringResource(R.string.thread_archive), onClick = onArchive)
+            TidyChoice(MailIcons.Trash, stringResource(R.string.thread_delete), destructive = true, onClick = onDelete)
         }
         }
     }
@@ -773,6 +784,23 @@ private fun RowScope.ReplyChoice(icon: ImageVector, label: String, primary: Bool
         Button(onClick, modifier, contentPadding = padding, shape = MaterialTheme.shapes.medium, content = content)
     } else {
         FilledTonalButton(onClick, modifier, contentPadding = padding, shape = MaterialTheme.shapes.medium, content = content)
+    }
+}
+
+/**
+ * Archive or Delete in the reply bar: icon only, because both pictures are familiar and the names would crowd
+ * out the reply buttons' names. Quieter than the reply buttons, and Delete is in the warning colour.
+ */
+@Composable
+private fun TidyChoice(icon: ImageVector, label: String, destructive: Boolean = false, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick,
+        Modifier.size(width = 52.dp, height = 56.dp),
+        contentPadding = PaddingValues(0.dp),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Icon(icon, label, Modifier.size(22.dp), tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
