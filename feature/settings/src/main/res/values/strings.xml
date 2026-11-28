@@ -539,4 +539,9 @@
     </plurals>
     <string name="carddav_save">Save</string>
     <string name="carddav_needs_password">The server didn\'t accept the password, or it needs one after a restore. Tap to enter it.</string>
+    <string name="pop3_removal">Remove mail from the server</string>
+    <string name="pop3_removal_help">POP3 servers keep mail until it is removed. Before anything is removed, this phone keeps a whole copy of the message (encrypted), attachments included. Mail removed from the server won\'t reach your other devices any more.</string>
+    <string name="pop3_removal_keep">Never: leave everything on the server</string>
+    <string name="pop3_removal_after_download">Once it is on this phone</string>
+    <string name="pop3_removal_when_deleted">When I delete it here</string>
 </resources>

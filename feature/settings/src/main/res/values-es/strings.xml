@@ -522,4 +522,9 @@
     </plurals>
     <string name="carddav_save">Guardar</string>
     <string name="carddav_needs_password">El servidor no aceptó la contraseña, o necesita una tras restaurar. Toca para escribirla.</string>
+    <string name="pop3_removal">Eliminar el correo del servidor</string>
+    <string name="pop3_removal_help">Los servidores POP3 guardan el correo hasta que se elimina. Antes de eliminar nada, este teléfono guarda una copia completa del mensaje (cifrada), adjuntos incluidos. El correo eliminado del servidor ya no llegará a tus otros dispositivos.</string>
+    <string name="pop3_removal_keep">Nunca: dejar todo en el servidor</string>
+    <string name="pop3_removal_after_download">Cuando esté en este teléfono</string>
+    <string name="pop3_removal_when_deleted">Cuando lo elimine aquí</string>
 </resources>

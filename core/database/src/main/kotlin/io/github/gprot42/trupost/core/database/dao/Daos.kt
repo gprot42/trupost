@@ -444,6 +444,15 @@ interface MessageDao {
     @Query("SELECT remoteId FROM messages WHERE accountId = :accountId AND substr(remoteId, 1, length(:prefix)) = :prefix")
     suspend fun remoteIdsWithPrefix(accountId: String, prefix: String): List<String>
 
+    /** Remote IDs starting with [prefix] of the account's messages that carry [labelId] (e.g. those in Trash). */
+    @Query(
+        """
+        SELECT m.remoteId FROM messages m JOIN message_labels l ON l.messageId = m.id
+        WHERE m.accountId = :accountId AND l.labelId = :labelId AND substr(m.remoteId, 1, length(:prefix)) = :prefix
+        """,
+    )
+    suspend fun remoteIdsWithLabel(accountId: String, labelId: String, prefix: String): List<String>
+
     @Query("DELETE FROM messages WHERE accountId = :accountId AND remoteId IN (:remoteIds)")
     suspend fun deleteByRemoteIds(accountId: String, remoteIds: List<String>)
 

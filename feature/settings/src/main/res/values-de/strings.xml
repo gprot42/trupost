@@ -516,4 +516,9 @@
     </plurals>
     <string name="carddav_save">Speichern</string>
     <string name="carddav_needs_password">Der Server hat das Passwort nicht akzeptiert, oder nach einer Wiederherstellung fehlt es. Tippe, um es einzugeben.</string>
+    <string name="pop3_removal">Mails vom Server entfernen</string>
+    <string name="pop3_removal_help">POP3-Server behalten Mails, bis sie entfernt werden. Bevor etwas entfernt wird, speichert dieses Telefon eine vollständige Kopie der Nachricht (verschlüsselt), samt Anhängen. Vom Server entfernte Mails erreichen deine anderen Geräte nicht mehr.</string>
+    <string name="pop3_removal_keep">Nie: alles auf dem Server lassen</string>
+    <string name="pop3_removal_after_download">Sobald sie auf diesem Telefon ist</string>
+    <string name="pop3_removal_when_deleted">Wenn ich sie hier lösche</string>
 </resources>

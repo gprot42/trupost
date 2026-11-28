@@ -81,4 +81,22 @@ class Pop3ClientTest {
     fun `a wrong password is an authentication failure`() {
         assertThrows(AuthenticationFailedException::class.java) { Pop3Client(config, "wrong").use { it.connect() } }
     }
+
+    @Test
+    fun `deletes only the messages asked for, and fetches several whole`() {
+        deliver("keep")
+        deliver("remove")
+        Pop3Client(config, "secret").use { c ->
+            val bySubject = c.headers(c.uids().toSet()).entries.associate { (uid, m) -> m.subject to uid }
+            val whole = c.raws(bySubject.values.toSet())
+            assertEquals(2, whole.size)
+            assertTrue(String(whole.getValue(bySubject.getValue("remove"))).contains("Hello from remove"))
+            assertEquals(1, c.delete(setOf(bySubject.getValue("remove"))))
+        }
+        Pop3Client(config, "secret").use { c ->
+            val left = c.headers(c.uids().toSet()).values.map { it.subject }
+            assertEquals(listOf("keep"), left)
+            assertEquals(0, c.delete(emptySet()))
+        }
+    }
 }

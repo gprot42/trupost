@@ -197,6 +197,7 @@ fun AccountSettingsRoute(
                             onClick = { onEditServer(account.id) },
                         )
                     }
+                    if (account.provider == Provider.POP3) row { Pop3RemovalRow(account) }
                 }
             }
 

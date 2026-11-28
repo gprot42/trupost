@@ -52,7 +52,7 @@ switch that on, and stay on the phone.
 ## Features
 
 **Accounts**
-- Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud, Fastmail and other JMAP servers, any IMAP server, and POP3 for providers without IMAP, several at once
+- Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud, Fastmail and other JMAP servers, any IMAP server, and POP3 for providers without IMAP (leaving mail on the server, or removing it once it is on the phone or when you delete it here; the phone keeps a whole encrypted copy first), several at once
 - JMAP accounts sync only what changed and get new mail pushed by the server, with no push service in between
 - Google sign-in three ways: one tap (Google Play services), in the browser (no Play services needed), or with an app password
 - Runs on stock Android and on GrapheneOS and other de-Googled phones

@@ -11,6 +11,7 @@ android {
 dependencies {
     implementation(projects.core.data)
     implementation(projects.providers.carddav)
+    implementation(projects.providers.imap)
     implementation(projects.core.sync)
     implementation(projects.core.ai)
     implementation(projects.core.security)

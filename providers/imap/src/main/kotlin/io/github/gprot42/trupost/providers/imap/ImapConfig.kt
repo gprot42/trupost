@@ -22,6 +22,8 @@ data class ImapConfig(
     val appendSentCopy: Boolean = true,
     /** With POP3, [imapHost], [imapPort] and [imapSecurity] describe the POP3 server. */
     val incoming: Incoming = Incoming.IMAP,
+    /** POP3 only: whether mail is deleted from the server, and when. */
+    val pop3Removal: Pop3Removal = Pop3Removal.KEEP,
 ) {
     fun toJson(): String = json.encodeToString(serializer(), this)
 
@@ -29,6 +31,19 @@ data class ImapConfig(
         private val json = Json { ignoreUnknownKeys = true }
         fun fromJson(s: String): ImapConfig = json.decodeFromString(serializer(), s)
     }
+}
+
+/** When a POP3 account deletes mail from the server. The phone always keeps a whole copy first. */
+@Serializable
+enum class Pop3Removal {
+    /** Never: other devices still get everything (the default). */
+    KEEP,
+
+    /** Once a message is downloaded in full to this phone. */
+    AFTER_DOWNLOAD,
+
+    /** When you delete it in this app (move it to Trash). */
+    WHEN_DELETED,
 }
 
 data class ImapPreset(
