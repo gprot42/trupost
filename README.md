@@ -1,6 +1,28 @@
 # Mail (working title)
 
-A privacy-first Android email client. It keeps your mail on your phone: the app talks straight to your mail provider, no server of ours sits in between, and we never see your email.
+A privacy-enhanced email client for Android, for Gmail, Outlook, Yahoo, AOL, iCloud and any IMAP account.
+
+Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
+their systems, and used for analytics or advertising. This one works the other way round.
+
+- **Your mail goes to your mail provider and nowhere else.** The app talks straight to Gmail, Outlook or your IMAP
+  server. There is no server of ours in between, no account with us, no analytics and no advertising.
+- **It stops mail from reporting on you.** Tracking pixels are removed, remote images stay off until you ask, and
+  every message shows what was blocked and whether the sender is who they claim to be.
+- **You don't have to take our word for it.** The whole app is open source under the MIT licence: read the code, check
+  what it sends, build it yourself, change it, or contribute. The [tests](providers/gmail/src/test) even enforce
+  some of the promises, such as never being able to permanently delete your Gmail.
+
+### What leaves your phone
+
+| What | Where it goes | When |
+|---|---|---|
+| Your mail, drafts and changes (read, archive, send) | Your own mail provider | Always: that is what an email app does |
+| A question or text you hand to the AI assistant | The AI provider you chose, with your own key | Only when you use it; off by default |
+| Nothing else | Nobody | The app has no servers, trackers or crash reporters |
+
+The optional on-device suggested replies use Google's ML Kit library; they are off by default and labelled, because
+that library can contact Google. Contacts are read only if you switch that on, and stay on the phone.
 
 See [PLAN.md](PLAN.md) for the roadmap and architecture.
 
@@ -29,7 +51,10 @@ This project is not a copy of Edison:
 | **Suggested replies that stay on the phone** *(built, optional)* | Short replies under conversations with people, worked out on the device. Off by default and clearly labelled, because the ML Kit library it uses checks in with Google. |
 | **AI with your own key** *(built, optional)* | Summarise a conversation, ask a question about it, or draft and rewrite messages with Grok (including Heavy thinking), Gemini or OpenRouter. Off by default. This is the one feature that sends mail text off the phone: only the conversation or draft you use it on, only when you tap, straight to the provider you chose with your own API key (for Grok, optionally your SuperGrok or SuperGrok Heavy sign-in instead of a key). The app asks before the first send to each provider. |
 | **Formatted writing and drafts everywhere** *(built)* | Bold, italic, underline, lists and links when you write. Unfinished messages are saved to your mail account's own Drafts folder, so you can finish them in any mail app, and drafts started elsewhere appear here. |
-| **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. |
+| **People and Attachments, no contacts permission** *(built)* | Everyone who writes to you and every file they sent, built from mail already on the phone. Suggesting recipients from the phone's contacts is a separate switch, off by default. |
+| **Themes and readable mail** *(built)* | Light, Dark and Tokyo Midnight. Messages can be shown dark too, and pinching a message (or a setting) enlarges its text for easier reading. |
+| **Instant notifications without a push server** *(built, optional)* | A small service on the phone listens to IMAP servers and checks Gmail and Outlook every minute, so new mail arrives promptly with no server of ours involved. Off by default, because it uses more battery. |
+| **Storage in your hands** *(built)* | See how much space the app uses, choose how long downloaded attachments are kept, and clear them in one tap. |
 | **Remote images off by default** *(built)* | Email HTML is sanitised and shown with scripts and network access disabled. You choose when to load images. |
 
 ## Design direction
@@ -104,3 +129,9 @@ and scrolling with and without it.
 
 Releasing: [docs/release-checklist.md](docs/release-checklist.md) (signing, Google and Microsoft verification,
 Play Console), [docs/privacy-policy.md](docs/privacy-policy.md) and [docs/store-listing.md](docs/store-listing.md).
+
+## Licence
+
+[MIT](LICENSE). You may use, copy, modify and distribute this app, including commercially, as long as the copyright
+and licence notice stay with it. The libraries it uses keep their own licences, listed in the app under
+Settings → About → Open-source licences.

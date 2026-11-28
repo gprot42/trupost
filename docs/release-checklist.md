@@ -76,3 +76,12 @@ These use IMAP with app passwords, so there's no review to pass. Test one real a
       or open testing. Check the current numbers in the Play Console.
 - [ ] **Open testing**: Phase 7's finish line. Requires the Gmail verification (step 3) to be done, or
       Gmail sign-in fails for everyone not on the test-user list.
+
+## Permissions Google Play asks about
+
+- [ ] **Foreground service (special use).** "Instant notifications" runs a foreground service of type `specialUse`.
+      Play Console asks for a description and a short video of the feature; the reason is in the manifest
+      (`core/data/src/main/AndroidManifest.xml`).
+- [ ] **Contacts.** `READ_CONTACTS` is optional and asked only when the user switches on contact suggestions;
+      declare it in the Data safety form as "not collected" (read on the device only).
+

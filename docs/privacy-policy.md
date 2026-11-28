@@ -24,6 +24,11 @@ All of this stays on your phone, in the app's private storage:
 | Your settings, VIPs, blocked senders, screener decisions, snoozes | So the app behaves the way you set it up |
 | Items the Assistant finds (deliveries, trips, bills) | To show them in the Today strip. Worked out on the phone from mail already there. |
 
+**Phone contacts (optional).** If you switch on "Suggest people from this phone's contacts", the app reads the names
+and email addresses in your phone's contacts when you write a message, to suggest recipients. They are read on the
+phone each time, not copied into the app's storage, and never sent anywhere. The setting is off by default, and
+Android asks for your permission first.
+
 Android backup is turned off for the app, so none of this is copied to a cloud backup by the app.
 Uninstalling the app, or removing an account in it (Settings → the account → Remove account), deletes that
 account's mail, drafts, downloaded attachments, settings and sign-in from the phone. For a Google account,
