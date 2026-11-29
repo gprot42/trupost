@@ -598,4 +598,15 @@
         <item quantity="one">%d forwarded</item>
         <item quantity="other">%d forwarded</item>
     </plurals>
+    <string name="settings_message_buttons">Buttons under a message</string>
+    <string name="settings_message_buttons_help">Left to right, as they appear under a message. Reply all, when a message went to several people, sits next to Reply.</string>
+    <string name="settings_move_earlier">Move %1$s left</string>
+    <string name="settings_move_later">Move %1$s right</string>
+    <string name="settings_message_buttons_reset">Back to the usual order</string>
+    <string name="settings_message_buttons_done">Done</string>
+    <string name="settings_button_delete">Delete</string>
+    <string name="settings_button_reply">Reply</string>
+    <string name="settings_button_forward">Forward</string>
+    <string name="settings_button_archive">Archive</string>
+    <string name="settings_keywords_message_buttons">buttons order reply forward archive delete bottom bar arrange</string>
 </resources>

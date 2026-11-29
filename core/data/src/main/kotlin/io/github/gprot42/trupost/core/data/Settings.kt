@@ -20,6 +20,25 @@ import io.github.gprot42.trupost.core.common.NetworkRoute
 
 enum class SwipeAction { ARCHIVE, DELETE, READ_TOGGLE, SNOOZE, NONE }
 
+/** The buttons under a message, in the order you chose. "Reply all" rides with Reply when it applies. */
+enum class MessageButton {
+    DELETE,
+    REPLY,
+    FORWARD,
+    ARCHIVE,
+    ;
+
+    companion object {
+        val DEFAULT_ORDER = listOf(DELETE, REPLY, FORWARD, ARCHIVE)
+
+        /** Reads a stored order; unknown names are dropped and missing buttons come back at the end, so none is lost. */
+        fun parse(stored: String?): List<MessageButton> {
+            val chosen = stored.orEmpty().split(',').mapNotNull { name -> entries.firstOrNull { it.name == name.trim() } }.distinct()
+            return chosen + DEFAULT_ORDER.filterNot { it in chosen }
+        }
+    }
+}
+
 enum class NotifyMode { ALL, VIP_ONLY, OFF }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, TOKYO_MIDNIGHT }
@@ -42,6 +61,8 @@ enum class ProxyMode { OFF, TOR, CUSTOM }
 data class MailSettings(
     /** Swipe from right to left (the most common, easiest one-handed gesture). */
     val swipeLeft: SwipeAction = SwipeAction.ARCHIVE,
+    /** The buttons under a message, left to right. */
+    val messageButtons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
     /** Swipe from left to right. */
     val swipeRight: SwipeAction = SwipeAction.READ_TOGGLE,
     val undoSendSeconds: Int = 10,
@@ -146,6 +167,7 @@ class SettingsRepository @Inject constructor(
     private val accountDao: AccountDao,
 ) {
     private val swipeLeftKey = stringPreferencesKey("swipe_left")
+    private val messageButtonsKey = stringPreferencesKey("message_buttons")
     private val swipeRightKey = stringPreferencesKey("swipe_right")
     private val undoKey = intPreferencesKey("undo_send_seconds")
     private val notifyKey = stringPreferencesKey("notify_mode")
@@ -184,6 +206,7 @@ class SettingsRepository @Inject constructor(
         val defaults = MailSettings()
         MailSettings(
             swipeLeft = p[swipeLeftKey].toSwipe() ?: defaults.swipeLeft,
+            messageButtons = MessageButton.parse(p[messageButtonsKey]),
             swipeRight = p[swipeRightKey].toSwipe() ?: defaults.swipeRight,
             undoSendSeconds = p[undoKey]?.takeIf { it in MailSettings.UNDO_SEND_CHOICES } ?: defaults.undoSendSeconds,
             notifyMode = p[notifyKey]?.let { runCatching { NotifyMode.valueOf(it) }.getOrNull() } ?: defaults.notifyMode,
@@ -247,6 +270,10 @@ class SettingsRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    suspend fun setMessageButtons(order: List<MessageButton>) {
+        context.settingsStore.edit { it[messageButtonsKey] = MessageButton.parse(order.joinToString(",") { b -> b.name }).joinToString(",") { b -> b.name } }
     }
 
     suspend fun setSwipeLeft(action: SwipeAction) {

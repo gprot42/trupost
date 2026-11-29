@@ -87,6 +87,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_swipe_right, SettingsPage.INBOX, R.string.settings_keywords_swipe),
         Entry(R.string.settings_density, SettingsPage.INBOX, R.string.settings_keywords_density),
         Entry(R.string.settings_grouping, SettingsPage.INBOX, R.string.settings_keywords_grouping),
+        Entry(R.string.settings_message_buttons, SettingsPage.INBOX, R.string.settings_keywords_message_buttons),
         Entry(R.string.settings_after_action, SettingsPage.INBOX),
         Entry(R.string.settings_confirm_delete, SettingsPage.INBOX, R.string.settings_keywords_confirm),
         Entry(R.string.settings_rules, SettingsPage.INBOX, R.string.settings_keywords_rules),
@@ -197,6 +198,7 @@ private fun InboxPage(state: SettingsUiState, viewModel: SettingsViewModel, onDi
                 onChange = viewModel::setGroupConversations,
             )
         }
+        row { MessageButtonsRow(s.messageButtons, viewModel::setMessageButtons) }
     }
     SettingsGroup(stringResource(R.string.settings_swipe)) {
         row {

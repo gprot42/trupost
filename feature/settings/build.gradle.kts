@@ -10,6 +10,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(projects.providers.carddav)
     implementation(projects.providers.imap)
     implementation(projects.providers.masked)

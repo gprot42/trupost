@@ -583,4 +583,15 @@
         <item quantity="many">%d reenviados</item>
         <item quantity="other">%d reenviados</item>
     </plurals>
+    <string name="settings_message_buttons">Botones bajo un mensaje</string>
+    <string name="settings_message_buttons_help">De izquierda a derecha, como aparecen bajo un mensaje. Responder a todos, cuando el mensaje fue a varias personas, va junto a Responder.</string>
+    <string name="settings_move_earlier">Mover %1$s a la izquierda</string>
+    <string name="settings_move_later">Mover %1$s a la derecha</string>
+    <string name="settings_message_buttons_reset">Volver al orden habitual</string>
+    <string name="settings_message_buttons_done">Listo</string>
+    <string name="settings_button_delete">Eliminar</string>
+    <string name="settings_button_reply">Responder</string>
+    <string name="settings_button_forward">Reenviar</string>
+    <string name="settings_button_archive">Archivar</string>
+    <string name="settings_keywords_message_buttons">botones orden responder reenviar archivar eliminar barra inferior</string>
 </resources>

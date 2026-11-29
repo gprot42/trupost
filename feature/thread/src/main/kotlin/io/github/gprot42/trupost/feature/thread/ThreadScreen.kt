@@ -97,6 +97,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gprot42.trupost.core.designsystem.component.AttachmentTile
 import io.github.gprot42.trupost.providers.masked.Masked
+import io.github.gprot42.trupost.core.data.MessageButton
 import io.github.gprot42.trupost.core.designsystem.component.ListDivider
 import io.github.gprot42.trupost.core.designsystem.component.Notice
 import io.github.gprot42.trupost.core.designsystem.component.NoticeTone
@@ -219,6 +220,7 @@ fun ThreadRoute(
         LocalLinkMenu provides { linkMenu = it },
     ) {
         ThreadScreen(
+            buttons = settings.messageButtons,
             messages = messages,
             bodyLoadFailed = failed,
             actions = ThreadActions(
@@ -415,6 +417,8 @@ fun ThreadScreen(
     onAlwaysLoadImages: (String) -> Unit = {},
     place: ThreadPlace? = null,
     inviteAnswers: Map<String, InviteAnswer> = emptyMap(),
+    /** The buttons under the message, in the order chosen in Settings. */
+    buttons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
 ) {
     var snoozing by remember { mutableStateOf(false) }
     val onBack = actions.onBack
@@ -444,6 +448,7 @@ fun ThreadScreen(
             val latest = last?.id
             if (latest != null) {
                 ReplyBar(
+                    buttons = buttons,
                     others = EmailAddress.parseList(last.to).size + EmailAddress.parseList(last.cc).size > 1,
                     suggestions = suggestions,
                     onSuggestion = { text -> onSmartReply(latest, text) },
@@ -749,13 +754,14 @@ private fun AssistantCardView(card: AssistantCard, onTrack: (String) -> Unit, on
 }
 
 /**
- * The things people do most with a message, pinned to the bottom where thumbs are. Answering comes first, with
- * Reply as the primary action; putting the message away comes last, with Delete in the far corner, as far from
- * Reply as it can be, so a slip of the thumb doesn't land on it.
+ * The things people do most with a message, pinned to the bottom where thumbs are, in the order chosen in Settings
+ * (by default Delete, Reply, Forward, Archive). Reply is the primary action; Archive and Delete are icons, quieter
+ * than the reply buttons, and Delete is in the warning colour.
  */
 @Composable
 private fun ReplyBar(
     onReply: (ReplyKind) -> Unit,
+    buttons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
     onArchive: () -> Unit = {},
     onDelete: () -> Unit = {},
     suggestions: List<String> = emptyList(),
@@ -785,14 +791,20 @@ private fun ReplyBar(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-            // Three named choices of equal weight. "Reply all" only appears when it would reach someone else.
-            ReplyChoice(MailIcons.Reply, stringResource(R.string.thread_reply), primary = true) { onReply(ReplyKind.REPLY) }
-            if (others) {
-                ReplyChoice(MailIcons.ReplyAll, stringResource(R.string.thread_reply_all)) { onReply(ReplyKind.REPLY_ALL) }
+            // Named reply choices of equal weight. "Reply all" only appears when it would reach someone else.
+            buttons.forEach { button ->
+                when (button) {
+                    MessageButton.REPLY -> {
+                        ReplyChoice(MailIcons.Reply, stringResource(R.string.thread_reply), primary = true) { onReply(ReplyKind.REPLY) }
+                        if (others) {
+                            ReplyChoice(MailIcons.ReplyAll, stringResource(R.string.thread_reply_all)) { onReply(ReplyKind.REPLY_ALL) }
+                        }
+                    }
+                    MessageButton.FORWARD -> ReplyChoice(MailIcons.Forward, stringResource(R.string.thread_forward)) { onReply(ReplyKind.FORWARD) }
+                    MessageButton.ARCHIVE -> TidyChoice(MailIcons.Archive, stringResource(R.string.thread_archive), onClick = onArchive)
+                    MessageButton.DELETE -> TidyChoice(MailIcons.Trash, stringResource(R.string.thread_delete), destructive = true, onClick = onDelete)
+                }
             }
-            ReplyChoice(MailIcons.Forward, stringResource(R.string.thread_forward)) { onReply(ReplyKind.FORWARD) }
-            TidyChoice(MailIcons.Archive, stringResource(R.string.thread_archive), onClick = onArchive)
-            TidyChoice(MailIcons.Trash, stringResource(R.string.thread_delete), destructive = true, onClick = onDelete)
         }
         }
     }

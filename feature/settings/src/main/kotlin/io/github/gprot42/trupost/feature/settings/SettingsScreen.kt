@@ -48,6 +48,7 @@ import io.github.gprot42.trupost.core.data.MailSettings
 import io.github.gprot42.trupost.core.data.NotifyMode
 import io.github.gprot42.trupost.core.data.RemoteImages
 import io.github.gprot42.trupost.core.data.SenderPrefs
+import io.github.gprot42.trupost.core.data.MessageButton
 import io.github.gprot42.trupost.core.data.SettingsRepository
 import io.github.gprot42.trupost.core.data.SmartReplySource
 import io.github.gprot42.trupost.core.data.SwipeAction
@@ -141,6 +142,7 @@ class SettingsViewModel @Inject constructor(
     fun removeVip(address: String) = viewModelScope.launch { rules.setVip(address, false) }
 
     fun setSwipeLeft(a: SwipeAction) = viewModelScope.launch { repo.setSwipeLeft(a) }
+    fun setMessageButtons(order: List<MessageButton>) = viewModelScope.launch { repo.setMessageButtons(order) }
     fun setSwipeRight(a: SwipeAction) = viewModelScope.launch { repo.setSwipeRight(a) }
     fun setUndoSend(s: Int) = viewModelScope.launch { repo.setUndoSendSeconds(s) }
     fun setDefaultAccount(id: AccountId) = viewModelScope.launch { repo.setDefaultAccount(id) }

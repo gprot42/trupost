@@ -575,4 +575,15 @@
         <item quantity="one">%d weitergeleitet</item>
         <item quantity="other">%d weitergeleitet</item>
     </plurals>
+    <string name="settings_message_buttons">Schaltflächen unter einer Nachricht</string>
+    <string name="settings_message_buttons_help">Von links nach rechts, wie sie unter einer Nachricht erscheinen. Allen antworten steht, wenn eine Nachricht an mehrere ging, neben Antworten.</string>
+    <string name="settings_move_earlier">%1$s nach links</string>
+    <string name="settings_move_later">%1$s nach rechts</string>
+    <string name="settings_message_buttons_reset">Zurück zur üblichen Reihenfolge</string>
+    <string name="settings_message_buttons_done">Fertig</string>
+    <string name="settings_button_delete">Löschen</string>
+    <string name="settings_button_reply">Antworten</string>
+    <string name="settings_button_forward">Weiterleiten</string>
+    <string name="settings_button_archive">Archivieren</string>
+    <string name="settings_keywords_message_buttons">schaltflächen reihenfolge antworten weiterleiten archivieren löschen leiste unten</string>
 </resources>

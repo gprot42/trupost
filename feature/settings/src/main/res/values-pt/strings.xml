@@ -583,4 +583,15 @@
         <item quantity="many">%d encaminhados</item>
         <item quantity="other">%d encaminhados</item>
     </plurals>
+    <string name="settings_message_buttons">Botões sob uma mensagem</string>
+    <string name="settings_message_buttons_help">Da esquerda para a direita, como aparecem sob uma mensagem. Responder a todos, quando a mensagem foi para várias pessoas, fica ao lado de Responder.</string>
+    <string name="settings_move_earlier">Mover %1$s para a esquerda</string>
+    <string name="settings_move_later">Mover %1$s para a direita</string>
+    <string name="settings_message_buttons_reset">Voltar à ordem habitual</string>
+    <string name="settings_message_buttons_done">Pronto</string>
+    <string name="settings_button_delete">Excluir</string>
+    <string name="settings_button_reply">Responder</string>
+    <string name="settings_button_forward">Encaminhar</string>
+    <string name="settings_button_archive">Arquivar</string>
+    <string name="settings_keywords_message_buttons">botões ordem responder encaminhar arquivar excluir barra inferior</string>
 </resources>
