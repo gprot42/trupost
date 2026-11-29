@@ -1,5 +1,5 @@
-0.2.2
-Version code: 202
+0.2.3
+Version code: 203
 
 The app's version. The build reads the first line, so keep it as just the number: major.minor.patch.
 The Android version code is worked out from it (major × 10000 + minor × 100 + patch), so each part stays below 100.
