@@ -1,0 +1,3 @@
+• Follow-up reminders (on by default): "remind me if nobody replies by Friday"; a reply cancels it
+• Blocking on JMAP servers that offer Sieve filters
+• A resent message keeps the same Message-ID

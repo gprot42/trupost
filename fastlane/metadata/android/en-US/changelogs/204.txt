@@ -1,0 +1,1 @@
+• Fixed: signing in to Google or Microsoft in the browser closed the app on the way back

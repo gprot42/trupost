@@ -1,0 +1,1 @@
+• Behoben: Nach der Anmeldung bei Google oder Microsoft im Browser schloss sich die App beim Zurückkehren

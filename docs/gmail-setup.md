@@ -77,7 +77,7 @@ Workspace organisation, for its own members) have no publishing status and no we
 
 1. Open <https://console.cloud.google.com/auth/audience>, signed in with the Google account that owns the project.
 2. Check the project picker at the top shows your Trupost project. Its number is the start of your Client ID
-   (`764679494247-…` means project number 764679494247).
+   (a Client ID `123456789012-abc….apps.googleusercontent.com` belongs to project number 123456789012).
 3. Under **Publishing status** it says **Testing**. Click **Publish app**.
 4. Google explains that the app will be available to any Google account and may need verification. Click
    **Confirm** (shown as **Push to production** on some consoles).

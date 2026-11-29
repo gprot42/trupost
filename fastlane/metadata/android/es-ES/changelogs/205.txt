@@ -1,0 +1,4 @@
+• El correo nuevo de Gmail se comprueba cada 30 segundos mientras la app está abierta
+• Las notificaciones ya no esperan a las descargas
+• Una conexión atascada se abandona y se reintenta en segundos
+• Outlook aparece como no disponible si esta versión no está registrada en Microsoft

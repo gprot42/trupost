@@ -15,20 +15,18 @@ RepoType: git
 Repo: https://github.com/gprot42/trupost.git
 
 Builds:
-  - versionName: 0.2.0
-    versionCode: 200
-    commit: v0.2.0
+  - versionName: 0.2.6
+    versionCode: 206
+    commit: v0.2.6
     subdir: app
     gradle:
       - yes
-    # Optional: OAuth client IDs, so Gmail (browser sign-in) and Outlook work in this build. See docs/fdroid.md.
-    # gradleprops:
-    #   - trupost.google.clientId=…
-    #   - trupost.microsoft.clientId=…
+    # No OAuth client IDs, on purpose: the project's Google sign-in is for its own organisation only, and there
+    # is no Microsoft registration yet. Gmail connects with an app password; see docs/fdroid.md.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 # version.md: the first line is the version name, the second "Version code: N" (the build checks they agree).
 UpdateCheckData: version.md|Version code:\s*(\d+)|version.md|^(\d+\.\d+\.\d+)
-CurrentVersion: 0.2.0
-CurrentVersionCode: 200
+CurrentVersion: 0.2.6
+CurrentVersionCode: 206

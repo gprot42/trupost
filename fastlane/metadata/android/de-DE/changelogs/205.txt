@@ -1,0 +1,4 @@
+• Neue Gmail-Mails werden alle 30 Sekunden geprüft, solange die App offen ist
+• Benachrichtigungen warten nicht mehr auf Downloads
+• Eine hängende Verbindung wird nach Sekunden aufgegeben und neu versucht
+• Outlook wird als nicht verfügbar angezeigt, wenn diese Version nicht bei Microsoft registriert ist

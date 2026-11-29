@@ -1,0 +1,4 @@
+• Uma única versão de código aberto para todos, assinada com a chave do projeto; 14 MB
+• Imagens no texto: insira uma foto onde está o cursor, no tamanho certo para e-mail
+• Imagens dentro de e-mails recebidos agora aparecem no lugar
+• Uma bússola de atualização maior

@@ -1,0 +1,4 @@
+• New Gmail mail is checked every 30 seconds while the app is open
+• Notifications no longer wait for downloads
+• A stalled connection is dropped and retried within seconds
+• Outlook shows as not available when this version isn't registered with Microsoft

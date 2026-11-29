@@ -1,0 +1,2 @@
+• Schnelleres Gmail: Nachrichten werden zu 40 auf einmal geladen, so kommen die erste Synchronisierung und neue Mails bei langsamen Verbindungen viel schneller
+• Eine Schritt-für-Schritt-Anleitung zur Einrichtung im README

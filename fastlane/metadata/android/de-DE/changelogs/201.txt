@@ -1,0 +1,4 @@
+• Ein neuer Aktualisierungs-Indikator: eine goldene Kompassrose
+• Wischen von rechts nach links tut nichts, bis du eine Aktion wählst – so wird nichts aus Versehen archiviert
+• Löschen, Antworten und Archivieren in Benachrichtigungen, in der Reihenfolge deiner Schaltflächen
+• Blockieren gilt auch auf dem Server

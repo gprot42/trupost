@@ -1,4 +1,4 @@
-<p>Trupost é um app de e-mail que mantém seu e-mail privado. Funciona com Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail e qualquer outra conta JMAP, IMAP ou POP3.</p>
+<p>Trupost é um app de e-mail que mantém seu e-mail privado. Funciona com Gmail, Yahoo, AOL, iCloud, Fastmail, o servidor Exchange da sua organização e qualquer outra conta JMAP, IMAP ou POP3.</p>
 
 <p><b>Seu e-mail vai para o seu provedor e para nenhum outro lugar.</b> O app fala diretamente com o seu provedor. Não há servidor nosso no meio, nem conta conosco, nem análises, nem anúncios, nem relatórios de falhas.</p>
 
@@ -32,4 +32,4 @@
 
 <p><b>IA só se você quiser.</b> Adicione sua própria chave do Grok, Gemini ou OpenRouter para resumir conversas longas e rascunhar respostas. Desligada por padrão; o texto só é enviado quando você toca, e só para o provedor que você escolheu.</p>
 
-<p>Esta versão do F-Droid não contém Google Play Services nem ML Kit. O Gmail faz login pelo navegador ou com uma senha de app; as respostas sugeridas, que precisam do ML Kit, não estão incluídas.</p>
+<p>O Trupost contém apenas código aberto: nada de Google Play Services, ML Kit ou Firebase. Nesta versão, o Gmail se conecta com uma senha de app, e o Outlook.com e o Microsoft 365 ainda não estão disponíveis: os dois exigem que o app seja registrado no Google e na Microsoft.</p>

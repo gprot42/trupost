@@ -1,0 +1,4 @@
+• Un nuevo indicador de actualización: una rosa de los vientos dorada
+• Deslizar de derecha a izquierda no hace nada hasta que eliges una acción, así no archivas correo sin querer
+• Eliminar, Responder y Archivar en las notificaciones, en el orden de tus botones
+• Bloquear a un remitente también lo bloquea en el servidor

@@ -1,4 +1,4 @@
-<p>Trupost is an email app that keeps your mail private. It works with Gmail, Outlook, Yahoo, AOL, iCloud, Fastmail and any other JMAP, IMAP or POP3 account.</p>
+<p>Trupost is an email app that keeps your mail private. It works with Gmail, Yahoo, AOL, iCloud, Fastmail, your organisation's own Exchange server, and any other JMAP, IMAP or POP3 account.</p>
 
 <p><b>Your mail goes to your mail provider and nowhere else.</b> The app talks straight to your provider. There is no server of ours in between, no account with us, no analytics, no ads and no crash reporter.</p>
 
@@ -32,4 +32,4 @@
 
 <p><b>AI only if you want it.</b> Add your own key for Grok, Gemini or OpenRouter to summarise long conversations and draft replies. Off by default; text is sent only when you tap, and only to the provider you chose.</p>
 
-<p>This F-Droid build contains no Google Play services and no ML Kit. Gmail signs in through the browser or with an app password; suggested replies, which need ML Kit, are not included.</p>
+<p>Trupost contains only open-source code: no Google Play services, ML Kit or Firebase. In this build Gmail connects with an app password, and Outlook.com and Microsoft 365 are not available yet: both need the app to be registered with Google and Microsoft.</p>

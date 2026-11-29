@@ -1,0 +1,4 @@
+• Novos e-mails do Gmail são verificados a cada 30 segundos com o app aberto
+• As notificações não esperam mais pelos downloads
+• Uma conexão travada é abandonada e tentada de novo em segundos
+• O Outlook aparece como indisponível quando esta versão não está registrada na Microsoft

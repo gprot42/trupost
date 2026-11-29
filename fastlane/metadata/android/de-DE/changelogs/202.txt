@@ -1,0 +1,4 @@
+• Eine quelloffene Version für alle, signiert mit dem Schlüssel des Projekts; 14 MB
+• Bilder im Text: ein Foto dort einfügen, wo der Cursor steht, passend verkleinert
+• Bilder in empfangenen Mails werden jetzt an ihrer Stelle angezeigt
+• Ein größerer Aktualisierungs-Kompass

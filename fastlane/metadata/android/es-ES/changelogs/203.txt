@@ -1,0 +1,3 @@
+• Recordatorios de seguimiento (activados de serie): «recuérdame si nadie responde antes del viernes»; una respuesta lo cancela
+• Bloqueo en servidores JMAP con filtros Sieve
+• Un mensaje reenviado conserva el mismo Message-ID

@@ -1,0 +1,4 @@
+• Una sola versión de código abierto para todos, firmada con la clave del proyecto; 14 MB
+• Imágenes dentro del texto: inserta una foto donde está el cursor, con el tamaño justo para el correo
+• Las imágenes dentro del correo recibido ya se ven en su sitio
+• Una brújula de actualización más grande

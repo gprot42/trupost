@@ -1,0 +1,4 @@
+• Um novo indicador de atualização: uma rosa dos ventos dourada
+• Deslizar da direita para a esquerda não faz nada até você escolher uma ação, para não arquivar e-mails sem querer
+• Excluir, Responder e Arquivar nas notificações, na ordem dos seus botões
+• Bloquear um remetente também o bloqueia no servidor

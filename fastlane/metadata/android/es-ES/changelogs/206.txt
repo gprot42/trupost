@@ -1,0 +1,2 @@
+• Gmail más rápido: los mensajes se descargan de 40 en 40, así que la primera sincronización y el correo nuevo llegan mucho antes con conexiones lentas
+• Una guía de configuración paso a paso en el README

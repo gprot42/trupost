@@ -1,0 +1,4 @@
+• A new refresh spinner: a gold compass rose
+• Swiping right to left does nothing until you choose an action, so mail isn't archived by accident
+• Delete, Reply and Archive on notifications, in the order of your message buttons
+• Blocking a sender also blocks them on the server: Gmail filter, Outlook or Exchange inbox rule, or Sieve

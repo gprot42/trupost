@@ -1,0 +1,3 @@
+• Lembretes de acompanhamento (ativados por padrão): "lembrar se ninguém responder até sexta"; uma resposta cancela
+• Bloqueio em servidores JMAP com filtros Sieve
+• Uma mensagem reenviada mantém o mesmo Message-ID

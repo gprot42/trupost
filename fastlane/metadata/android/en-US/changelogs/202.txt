@@ -1,0 +1,4 @@
+• One open-source build for everyone, signed with the project's key; 14 MB
+• Pictures in the message text: insert a photo where the cursor is, sized for email
+• Pictures inside received mail now show in place
+• A bigger refresh compass

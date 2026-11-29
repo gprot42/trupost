@@ -1,0 +1,2 @@
+• Faster Gmail: messages are fetched 40 at a time, so the first sync and new mail arrive much sooner on slow connections
+• A step-by-step setup guide in the README
