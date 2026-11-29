@@ -81,19 +81,8 @@ android {
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${providers.gradleProperty("mail.privacyPolicyUrl").getOrElse("")}\"")
     }
 
-    // Two builds of the same app. "play" can use Google Play services sign-in and ML Kit suggested replies,
-    // both closed source (proprietary/google). "fdroid" has only open-source code: Gmail signs in through the
-    // browser or with an app password, and suggested replies are hidden. Everything else is identical.
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("play") {
-            dimension = "distribution"
-            isDefault = true
-        }
-        create("fdroid") {
-            dimension = "distribution"
-        }
-    }
+    // One build for everyone, Google Play and F-Droid alike: open-source code only. Gmail signs in through the
+    // browser or with an app password.
 
     // No dependency list encrypted for Google in the APK's signing block: F-Droid can't read or check it.
     // App bundles only ever go to Play, which uses it to warn about outdated libraries.
@@ -167,8 +156,6 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
     baselineProfile(projects.baselineprofile)
-    // Only in the "play" build, and only while the folder exists (F-Droid's recipe deletes it).
-    findProject(":proprietary:google")?.let { "playImplementation"(it) }
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.junit)

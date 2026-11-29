@@ -65,7 +65,7 @@ These use IMAP with app passwords, so there's no review to pass. Test one real a
 ## 7. Before every release build
 - [ ] `./gradlew check :app:verifyRoborazziDebug` (unit tests, lint, screenshots) and
       `./gradlew connectedDebugAndroidTest` on a device or emulator.
-- [ ] Regenerate the baseline profile after big UI changes: `./gradlew :app:generatePlayReleaseBaselineProfile`
+- [ ] Regenerate the baseline profile after big UI changes: `./gradlew :app:generateReleaseBaselineProfile`
       (with only one device connected, or set `ANDROID_SERIAL`). Commit `app/src/release/generated/`.
 - [ ] Smoke-test the **release** build on a real phone: add each account type, read, archive, undo, send,
       notifications, widget, app lock. R8 shrinking can break things the debug build doesn't show.

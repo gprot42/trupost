@@ -47,8 +47,7 @@ sources and compares the two. Trupost is not a copy of Edison: its name, design 
 | A connection check | The Tor Project's check service | Only when you tap "Check the connection" |
 | Anything else | Nobody | The app has no servers, trackers or crash reporters |
 
-Two optional features involve Google: suggested replies use Google's ML Kit library, which can contact Google, and
-one-tap Gmail sign-in goes through Google Play services. Both are labelled in the app. Contacts are read only if you
+The app contains no closed-source code: no Google Play services, no ML Kit, no Firebase. Contacts are read only if you
 switch that on, and stay on the phone.
 
 ## Features
@@ -57,7 +56,7 @@ switch that on, and stay on the phone.
 - Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud, Fastmail and other JMAP servers, any IMAP server, and POP3 for providers without IMAP (leaving mail on the server, or removing it once it is on the phone or when you delete it here; the phone keeps a whole encrypted copy first), several at once
 - Exchange on your organisation's own servers (2010 SP1 and later, through Exchange Web Services): Windows sign-in (NTLMv2) or a password, over HTTPS only
 - JMAP accounts sync only what changed and get new mail pushed by the server, with no push service in between
-- Google sign-in three ways: one tap (Google Play services), in the browser (no Play services needed), or with an app password
+- Google sign-in in the browser or with an app password; no Google Play services needed
 - Runs on stock Android and on GrapheneOS and other de-Googled phones
 
 **Privacy and safety**
@@ -115,7 +114,6 @@ switch that on, and stay on the phone.
 **Optional extras, all off by default**
 - Today cards: flights, parcels and bills picked out of your mail, on the phone; switching them off erases what was found
 - AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft; it asks before the first send to each provider
-- Suggested replies worked out on the phone
 
 **Your phone, your rules**
 - See how much storage the app uses; choose how long downloaded attachments are kept
@@ -128,8 +126,8 @@ switch that on, and stay on the phone.
 ### Limits worth knowing
 
 - **Tor routing** covers every connection the app makes itself, and if the proxy stops nothing goes out directly.
-  It can't cover pages that open in your browser, Google sign-in through Play services, or suggested replies; for
-  those, use Orbot's VPN mode or Gmail with an app password.
+  It can't cover pages that open in your browser, such as Google's sign-in page; for those, use Orbot's VPN mode or
+  Gmail with an app password.
 - **Encrypted storage** covers messages, drafts and the search index; downloaded attachments have their own switch.
   Files attached to a draft you're writing (including ones copied in when forwarding) stay as they are until it is
   sent or discarded.
@@ -167,10 +165,8 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradle
 
 The version comes from the first line of [version.md](version.md).
 
-There are two builds of the same app. **play** can use Google Play services for one-tap Gmail sign-in and ML Kit
-for suggested replies; both are closed source and live in [proprietary/google](proprietary/google). **fdroid**
-leaves them out and contains only open-source code: `./gradlew :app:assembleFdroidRelease`. Publishing on F-Droid
-is described in [docs/fdroid.md](docs/fdroid.md). How layouts are checked on phones, foldables and tablets is in
+There is one build for everyone, wherever it is installed from, and it contains only open-source code:
+`./gradlew :app:assembleRelease`. Publishing on F-Droid is described in [docs/fdroid.md](docs/fdroid.md). How layouts are checked on phones, foldables and tablets is in
 [docs/screen-sizes.md](docs/screen-sizes.md).
 
 Gmail with an app password needs no setup. One-tap Google sign-in needs an OAuth client registered once by whoever

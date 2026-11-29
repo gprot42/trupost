@@ -5,15 +5,10 @@ all open source. This page says what is ready in this repository and what someon
 
 ## What is ready
 
-- **An open-source build.** The app has two builds ("flavours"):
-  - **play** can use Google Play services for one-tap Gmail sign-in and ML Kit for suggested replies. Both are
-    closed source, and both live in [`proprietary/google`](../proprietary/google).
-  - **fdroid** leaves them out: `./gradlew :app:assembleFdroidRelease`. Gmail signs in through the browser or with
-    an app password. Suggested replies are hidden, since they need ML Kit.
-
-  The rest of the app is identical. The recipe also deletes `proprietary/`, which removes every mention of those
-  libraries from the build files F-Droid's scanner reads.
-- **Checked.** The fdroid build's dependency tree contains no Play services, ML Kit, Firebase or Google data
+- **One open-source build.** The app has a single build, the same one on F-Droid, Google Play and GitHub:
+  `./gradlew :app:assembleRelease`. It contains no closed-source code. Gmail signs in through the browser or with
+  an app password.
+- **Checked.** The build's dependency tree contains no Play services, ML Kit, Firebase or Google data
   transport, and a search of the built APK finds none of their code.
 - **Reproducible.** Two clean copies of the repository in different folders produced byte-identical unsigned
   APKs. That was on one Mac with one JDK; F-Droid's Linux build server is the real test.
@@ -47,10 +42,10 @@ all open source. This page says what is ready in this repository and what someon
    Without the tools installed, you can open a "Request for packaging" issue at
    <https://gitlab.com/fdroid/rfp> instead. It is slower.
 5. **Optional: publish under your own signature.** By default F-Droid signs the app with its own key, so the
-   F-Droid and Play versions can't update each other. Since the build is reproducible, F-Droid can ship your
+   Copies signed by F-Droid and by you can't update each other. Since the build is reproducible, F-Droid can ship your
    signed APK instead:
    - create the release key ([release-checklist.md](release-checklist.md));
-   - attach your signed `app-fdroid-release.apk` to each GitHub release;
+   - attach your signed `app-release.apk` to each GitHub release;
    - add `Binaries:` and `AllowedAPKSigningKeys:` to the recipe.
 
 ## Things reviewers may raise

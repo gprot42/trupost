@@ -20,7 +20,7 @@ All of this stays on your phone, in the app's private storage:
 | Data | Why |
 |---|---|
 | Your messages, attachments you open, drafts | So you can read and write mail, including offline. Drafts are also saved to the Drafts folder of your own mail account (at your provider, not with us) so you can finish them on another device; sending or discarding a draft removes that copy. |
-| Account sign-in tokens or passwords | To connect to your provider. Gmail tokens are held by Google Play services. Other credentials are encrypted with a key kept in the phone's secure hardware. |
+| Account sign-in tokens or passwords | To connect to your provider. They are encrypted with a key kept in the phone's secure hardware. |
 | Your settings, VIPs, blocked senders, screener decisions, snoozes | So the app behaves the way you set it up |
 | Items the optional "Today cards" feature finds (deliveries, trips, bills) | To show them above the inbox. Off by default; worked out on the phone from mail already there, and erased when the feature is switched off. |
 
@@ -50,18 +50,13 @@ The app only connects to other parties for the following, and only when needed:
    `offline_access`, plus basic profile to show your address.
    IMAP/SMTP accounts: the server you enter. What your provider does with your mail is covered by its own
    privacy policy.
-2. **Google sign-in** (Google Play services) and **Microsoft sign-in**, when you add an account.
+2. **Google sign-in** and **Microsoft sign-in** (in your browser), when you add an account.
 3. **Senders' servers, only when you ask**: loading remote images in a message you opened, opening a link,
    tracking a package, or unsubscribing from a mailing list. Remote images are blocked by default and known
    tracking pixels are removed, so senders can't tell when you read their mail unless you choose to load
    their content: for one message, always for a sender you pick, or for all mail if you turn that on in
    Settings. Known tracking pixels stay blocked even then.
-4. **Google ML Kit, only if you turn on Suggested replies** (off by default). The suggestions are worked out
-   on your phone and your mail text is not sent anywhere. The ML Kit library itself contacts Google to
-   register an installation ID, fetch its settings and send usage and diagnostic statistics about the library.
-   Turning the setting off stops the library from running.
-
-5. **An AI provider, only if you set one up** (off by default). In Settings → AI assistant you can choose xAI
+4. **An AI provider, only if you set one up** (off by default). In Settings → AI assistant you can choose xAI
    (Grok), Google (Gemini) or OpenRouter and add your own API key. After that, when you tap an AI action
    (summarise, ask a question, write or rewrite a message), the text of that one conversation or draft,
    including sender names and addresses, is sent straight from your phone to that provider and handled under
