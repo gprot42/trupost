@@ -90,10 +90,13 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
-        <!-- Google sign-in in the browser comes back here (AppAuth's receiver; its other scheme is Microsoft's). -->
+        <!-- Google sign-in in the browser comes back here (AppAuth's receiver; its other scheme is Microsoft's).
+             It is an AppCompat activity, so it needs an AppCompat theme: without one it crashes on the way back from
+             the sign-in page. This is AppAuth's own invisible theme. -->
         <activity
             android:name="net.openid.appauth.RedirectUriReceiverActivity"
             android:exported="true"
+            android:theme="@style/Theme.AppCompat.Translucent.NoTitleBar"
             tools:node="merge">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
