@@ -11,7 +11,7 @@ import jakarta.mail.internet.MimeUtility
 import java.util.Date
 
 /** Reading a message's headers, body and attachments: the same for IMAP and POP3. */
-internal object MimeReading {
+object MimeReading {
     /** The headers the app keeps about a message; [seen] and [flagged] come from the server where it has them. */
     fun headers(m: jakarta.mail.internet.MimeMessage, uid: Long, seen: Boolean, flagged: Boolean): ImapMessage {
         val from = (m.from?.firstOrNull() as? InternetAddress)?.let { EmailAddress(it.address, it.personal) }

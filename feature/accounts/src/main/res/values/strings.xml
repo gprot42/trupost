@@ -73,4 +73,17 @@
     <string name="jmap_help">Fastmail: Settings → Privacy &amp; Security → Manage API tokens → New API token, with access to Email and Email submission. Other servers may take your password.</string>
     <string name="jmap_error_secret">The server refused that token or password.</string>
     <string name="jmap_error_other">Couldn\'t reach a JMAP server there. %1$s</string>
+    <string name="accounts_exchange">Exchange (on-premises)</string>
+    <string name="accounts_exchange_subtitle">Your company\'s own Exchange server (2010 and later)</string>
+    <string name="exchange_title">Add an Exchange account</string>
+    <string name="exchange_help">For an Exchange server your organisation runs itself. For Microsoft 365 or Outlook.com, go back and choose Outlook instead.</string>
+    <string name="exchange_server">Server</string>
+    <string name="exchange_server_help">Often mail.yourcompany.com: the address of Outlook on the web, without /owa. Your IT department can tell you.</string>
+    <string name="exchange_username">Username (optional)</string>
+    <string name="exchange_username_help">If it isn\'t your email address: DOMAIN\\name, as you sign in to Windows at work.</string>
+    <string name="exchange_error_missing">Fill in your email address, the server and your password.</string>
+    <string name="exchange_error_password">The server refused that username or password.</string>
+    <string name="exchange_error_reach">Couldn\'t find that server. Check the name, and that your phone is on a network that can reach it (some need the company VPN).</string>
+    <string name="exchange_error_tls">Couldn\'t make a secure connection to that server: its certificate isn\'t trusted by your phone.</string>
+    <string name="exchange_error_other">Couldn\'t reach Exchange there. %1$s</string>
 </resources>

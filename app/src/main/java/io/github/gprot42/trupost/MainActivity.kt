@@ -15,6 +15,7 @@ import io.github.gprot42.trupost.core.designsystem.theme.MailLook
 import io.github.gprot42.trupost.feature.settings.AccountSettingsRoute
 import io.github.gprot42.trupost.feature.settings.LicencesRoute
 import io.github.gprot42.trupost.feature.settings.SortRulesRoute
+import io.github.gprot42.trupost.feature.accounts.ExchangeSetupRoute
 import io.github.gprot42.trupost.feature.accounts.JmapSetupRoute
 import io.github.gprot42.trupost.feature.settings.SortRulesViewModel
 import io.github.gprot42.trupost.feature.settings.AutoReplyRoute
@@ -308,6 +309,9 @@ class MainActivity : FragmentActivity() {
                     composable(Routes.JMAP_SETUP) {
                         JmapSetupRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) })
                     }
+                    composable(Routes.EXCHANGE_SETUP) {
+                        ExchangeSetupRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) })
+                    }
                     composable(Routes.SUBSCRIPTIONS) {
                         SubscriptionsRoute(onBack = { nav.popBackStack() }, onOpenSettings = { nav.openSettings() })
                     }
@@ -470,6 +474,7 @@ private object Routes {
     const val NO_SELECTION = "no-selection"
     const val SUBSCRIPTIONS = "subscriptions"
     const val JMAP_SETUP = "accounts/jmap"
+    const val EXCHANGE_SETUP = "accounts/exchange"
     const val IMAP_SETUP = "accounts/imap/{${ImapSetupViewModel.ARG_PRESET}}"
     const val LICENCES = "settings/licences"
     const val RULES = "settings/rules?${SortRulesViewModel.ARG_FROM}={${SortRulesViewModel.ARG_FROM}}" +
@@ -510,7 +515,11 @@ private fun NavHostController.compose(
 }
 
 /** The setup screen for an "Add account" choice: JMAP has its own, the rest share the IMAP/POP3 one. */
-private fun setupRoute(preset: String) = if (preset == "jmap") Routes.JMAP_SETUP else "accounts/imap/$preset"
+private fun setupRoute(preset: String) = when (preset) {
+    "jmap" -> Routes.JMAP_SETUP
+    "exchange" -> Routes.EXCHANGE_SETUP
+    else -> "accounts/imap/$preset"
+}
 
 /** A new sorting rule, filled in with [address] as the sender to look for, in [accountId]. */
 private fun NavHostController.makeRule(address: String, accountId: String) =

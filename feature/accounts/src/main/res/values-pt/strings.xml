@@ -73,4 +73,17 @@
     <string name="jmap_help">Fastmail: Configurações → Privacidade e segurança → Gerenciar tokens de API → Novo token de API, com acesso a E-mail e Envio de e-mail. Outros servidores podem aceitar sua senha.</string>
     <string name="jmap_error_secret">O servidor recusou esse token ou senha.</string>
     <string name="jmap_error_other">Não foi encontrado um servidor JMAP aí. %1$s</string>
+    <string name="accounts_exchange">Exchange (local)</string>
+    <string name="accounts_exchange_subtitle">O servidor Exchange da sua empresa (2010 ou mais recente)</string>
+    <string name="exchange_title">Adicionar uma conta do Exchange</string>
+    <string name="exchange_help">Para um servidor Exchange mantido pela sua própria organização. Para Microsoft 365 ou Outlook.com, volte e escolha Outlook.</string>
+    <string name="exchange_server">Servidor</string>
+    <string name="exchange_server_help">Muitas vezes mail.suaempresa.com: o endereço do Outlook na Web, sem /owa. O departamento de TI pode informar.</string>
+    <string name="exchange_username">Usuário (opcional)</string>
+    <string name="exchange_username_help">Se não for seu endereço de e-mail: DOMINIO\\nome, como você entra no Windows no trabalho.</string>
+    <string name="exchange_error_missing">Preencha seu endereço de e-mail, o servidor e sua senha.</string>
+    <string name="exchange_error_password">O servidor recusou esse usuário ou senha.</string>
+    <string name="exchange_error_reach">Não foi possível encontrar esse servidor. Verifique o nome e se o celular está em uma rede que o alcança (alguns exigem a VPN da empresa).</string>
+    <string name="exchange_error_tls">Não foi possível fazer uma conexão segura com esse servidor: o celular não confia no certificado dele.</string>
+    <string name="exchange_error_other">Não foi possível acessar o Exchange nesse endereço. %1$s</string>
 </resources>

@@ -73,4 +73,17 @@
     <string name="jmap_help">Fastmail: Einstellungen → Datenschutz &amp; Sicherheit → API-Tokens verwalten → Neues API-Token, mit Zugriff auf E-Mail und E-Mail-Versand. Andere Server nehmen eventuell dein Passwort.</string>
     <string name="jmap_error_secret">Der Server hat dieses Token oder Passwort abgelehnt.</string>
     <string name="jmap_error_other">Dort wurde kein JMAP-Server gefunden. %1$s</string>
+    <string name="accounts_exchange">Exchange (eigener Server)</string>
+    <string name="accounts_exchange_subtitle">Der eigene Exchange-Server deiner Firma (ab 2010)</string>
+    <string name="exchange_title">Exchange-Konto hinzufügen</string>
+    <string name="exchange_help">Für einen Exchange-Server, den deine Organisation selbst betreibt. Für Microsoft 365 oder Outlook.com geh zurück und wähle Outlook.</string>
+    <string name="exchange_server">Server</string>
+    <string name="exchange_server_help">Oft mail.deinefirma.de: die Adresse von Outlook im Web, ohne /owa. Deine IT-Abteilung kann sie dir sagen.</string>
+    <string name="exchange_username">Benutzername (optional)</string>
+    <string name="exchange_username_help">Wenn es nicht deine E-Mail-Adresse ist: DOMÄNE\\name, wie bei der Windows-Anmeldung im Büro.</string>
+    <string name="exchange_error_missing">Gib deine E-Mail-Adresse, den Server und dein Passwort ein.</string>
+    <string name="exchange_error_password">Der Server hat diesen Benutzernamen oder dieses Passwort abgelehnt.</string>
+    <string name="exchange_error_reach">Dieser Server wurde nicht gefunden. Prüfe den Namen und ob dein Handy in einem Netz ist, das ihn erreicht (manche brauchen das Firmen-VPN).</string>
+    <string name="exchange_error_tls">Es konnte keine sichere Verbindung aufgebaut werden: Dein Handy vertraut dem Zertifikat des Servers nicht.</string>
+    <string name="exchange_error_other">Exchange war dort nicht erreichbar. %1$s</string>
 </resources>

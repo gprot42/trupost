@@ -63,6 +63,7 @@
     <string name="settings_provider_imap">IMAP</string>
     <string name="settings_provider_pop3">POP3</string>
     <string name="settings_provider_jmap">JMAP</string>
+    <string name="settings_provider_exchange">Exchange (EWS)</string>
     <string name="settings_provider_demo">Buzón de demostración</string>
     <string name="settings_notify_all_accounts_hint">Para todas las cuentas. Cada cuenta puede tener su propio ajuste en Cuentas.</string>
 
