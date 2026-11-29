@@ -59,8 +59,11 @@ enum class AttachmentDownload { ON_TAP, WIFI, ALWAYS }
 enum class ProxyMode { OFF, TOR, CUSTOM }
 
 data class MailSettings(
-    /** Swipe from right to left (the most common, easiest one-handed gesture). */
-    val swipeLeft: SwipeAction = SwipeAction.ARCHIVE,
+    /**
+     * Swipe from right to left. Off unless you choose an action: it is the gesture most easily made by accident
+     * (scrolling with a thumb), so out of the box it does nothing.
+     */
+    val swipeLeft: SwipeAction = SwipeAction.NONE,
     /** The buttons under a message, left to right. */
     val messageButtons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
     /** Accounts (IDs) whose server runs your sorting rules itself, as mail arrives (Sieve). */
