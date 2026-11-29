@@ -160,12 +160,12 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { liveUpdates.run() }
         }
-        // And everything is checked every couple of minutes (background sync is every 15).
+        // And everything is checked every 30 seconds while the app is open (background sync is every 15 minutes).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     syncScheduler.syncNow()
-                    delay(FOREGROUND_SYNC_MS)
+                    delay(ForegroundSyncMs)
                 }
             }
         }
@@ -460,7 +460,7 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private const val FOREGROUND_SYNC_MS = 2 * 60 * 1000L
+private const val ForegroundSyncMs = 30 * 1000L
 
 private object Routes {
     const val INBOX = "inbox"

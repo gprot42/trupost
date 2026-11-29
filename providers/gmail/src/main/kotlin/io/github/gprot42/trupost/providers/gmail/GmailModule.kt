@@ -21,9 +21,15 @@ object GmailNetworkModule {
         // Deliberately no HTTP logging interceptor: bodies contain mail and headers contain tokens.
         OkHttpClient.Builder()
             .addInterceptor(GmailPacing())
+            .eventListenerFactory { TimingEvents() }
             .proxySelector(NetworkRoute.proxySelector)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            // A stalled connection (a flaky network, a VPN that reconnected) is given up quickly and the request
+            // tried again on a fresh one, rather than hanging the check for a minute. Pings notice a dead HTTP/2
+            // connection before a request is sent down it.
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
+            .pingInterval(15, TimeUnit.SECONDS)
             .build(),
     )
 }

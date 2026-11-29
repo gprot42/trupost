@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.data.SettingsRepository
 import io.github.gprot42.trupost.core.data.SyncScheduler
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -51,6 +52,9 @@ class MailApplication : Application(), Configuration.Provider {
                     MailLog.Level.ERROR -> Log.e(tag, message, t)
                 }
             }
+        } else {
+            // Release builds log only how long checking for mail takes: durations and counts, nothing personal.
+            MailLog.install { _, tag, message, _ -> if (tag == SyncTiming.TAG) Log.i(tag, message) }
         }
         // Idempotent (UPDATE keeps the timing). The worker does nothing when there are no accounts.
         @OptIn(DelicateCoroutinesApi::class)

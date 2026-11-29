@@ -18,6 +18,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.sync.SyncCompanion
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,10 +39,18 @@ class SyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val shouldRetry = syncer.syncAll()
-        draftSync.pullAll()
-        storage.tidy()
-        companions.forEach { task -> runCatching { task.run() }.onFailure { MailLog.w("SyncWorker", "${task.javaClass.simpleName} failed", it) } }
+        val asked = SyncTiming.requestedAt.getAndSet(0)
+        SyncTiming.note(if (asked > 0) "start, ${System.currentTimeMillis() - asked}ms after it was asked for" else "start (scheduled)")
+        val start = System.currentTimeMillis()
+        val shouldRetry = SyncTiming.measure("mail") { syncer.syncAll() }
+        SyncTiming.measure("drafts") { draftSync.pullAll() }
+        SyncTiming.measure("tidy") { storage.tidy() }
+        companions.forEach { task ->
+            SyncTiming.measure(task.javaClass.simpleName) {
+                runCatching { task.run() }.onFailure { MailLog.w("SyncWorker", "${task.javaClass.simpleName} failed", it) }
+            }
+        }
+        SyncTiming.note("done ${System.currentTimeMillis() - start}ms")
         return if (shouldRetry && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }
 
@@ -79,6 +88,7 @@ class SyncScheduler @Inject constructor(
      * internet access, which a LAN-only mail server or captive Wi-Fi never passes. Failures just retry.
      */
     fun syncNow() {
+        SyncTiming.requestedAt.compareAndSet(0, System.currentTimeMillis())
         val request = OneTimeWorkRequestBuilder<SyncWorker>().build()
         workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
     }

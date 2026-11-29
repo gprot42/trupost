@@ -1,6 +1,7 @@
 package io.github.gprot42.trupost.providers.gmail
 
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
 import io.github.gprot42.trupost.core.database.dao.PendingOpDao
@@ -77,6 +78,7 @@ class GmailEngine @Inject constructor(
             ?: return fullResync(account, window, clearFirst = false)
 
         return withAuth(account) { auth ->
+            val historyStart = System.currentTimeMillis()
             val history = mutableListOf<History>()
             var latest = cursor
             var page: String? = null
@@ -93,9 +95,10 @@ class GmailEngine @Inject constructor(
                 throw e
             }
 
+            SyncTiming.note("gmail history ${System.currentTimeMillis() - historyStart}ms entries=${history.size}")
             val delta = HistoryDelta.from(history)
             delta.removed.map { localId(account, it) }.chunked(SQL_CHUNK).forEach { messageDao.delete(it) }
-            val stored = fetchAndStore(account, auth, delta.changed.toList())
+            val stored = SyncTiming.measure("gmail fetch", { n -> "messages=$n" }) { fetchAndStore(account, auth, delta.changed.toList()) }
             accountDao.updateCursor(account.id.value, latest, System.currentTimeMillis())
             SyncResult(changed = stored, removed = delta.removed.size, cursor = latest)
         }
@@ -413,7 +416,7 @@ class GmailEngine @Inject constructor(
 
     /** Runs [block] with a fresh `Bearer` header; a 401 from Gmail means the grant is gone. */
     private suspend inline fun <T> withAuth(account: Account, block: (String) -> T): T {
-        val token = authorizer.accessToken(account)
+        val token = SyncTiming.measure("gmail token") { authorizer.accessToken(account) }
         return try {
             block("Bearer $token")
         } catch (e: HttpException) {

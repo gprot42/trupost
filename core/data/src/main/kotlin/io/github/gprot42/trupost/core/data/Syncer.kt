@@ -1,6 +1,7 @@
 package io.github.gprot42.trupost.core.data
 
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.entity.toModel
 import io.github.gprot42.trupost.core.model.Account
@@ -36,14 +37,20 @@ class Syncer @Inject constructor(
     suspend fun syncAll(): Boolean {
         var retry = false
         val window = SyncSettings.window(settings.current().syncWindowDays)
+        // Downloading bodies and attachments ahead can take a while on a slow network; it waits until new mail
+        // has been checked everywhere and notified, so it never holds up a notification.
+        val checked = mutableListOf<Pair<MailEngine, io.github.gprot42.trupost.core.model.Account>>()
         for (account in accountDao.getAll().map { it.toModel() }) {
             if (account.needsReauth) continue
             try {
                 val engine = engines.forAccount(account)
+                val who = account.provider.name.lowercase()
                 // Push local edits first so the server state we pull already includes them.
-                if (opsRunner.drain(account.id.value)) retry = true
-                engine.deltaSync(account, window)
-                prefetcher.run(engine, account)
+                if (SyncTiming.measure("$who push changes") { opsRunner.drain(account.id.value) }) retry = true
+                SyncTiming.measure("$who check", { r -> "changed=${r.changed} removed=${r.removed}${if (r.fullResync) " full" else ""}" }) {
+                    engine.deltaSync(account, window)
+                }
+                checked += engine to account
             } catch (e: ReauthRequiredException) {
                 MailLog.w(TAG, "account needs sign-in again", e)
                 accountDao.setNeedsReauth(account.id.value, true)
@@ -53,10 +60,21 @@ class Syncer @Inject constructor(
             }
         }
         // Rules first (block, mute, snooze wake-ups), so notifications only cover what stays in the inbox.
-        runCatching { rules.afterSync() }.onFailure { MailLog.w(TAG, "rules failed", it) }
-        runCatching { assistant.processPending() }.onFailure { MailLog.w(TAG, "assistant failed", it) }
-        runCatching { notifier.notifyNew() }.onFailure { MailLog.w(TAG, "notifications failed", it) }
+        SyncTiming.measure("rules") { runCatching { rules.afterSync() }.onFailure { MailLog.w(TAG, "rules failed", it) } }
+        SyncTiming.measure("today cards") { runCatching { assistant.processPending() }.onFailure { MailLog.w(TAG, "assistant failed", it) } }
+        SyncTiming.measure("notify") { runCatching { notifier.notifyNew() }.onFailure { MailLog.w(TAG, "notifications failed", it) } }
         listeners.forEach { l -> runCatching { l.onMailboxChanged() }.onFailure { MailLog.w(TAG, "listener failed", it) } }
+        for ((engine, account) in checked) {
+            try {
+                SyncTiming.measure("${account.provider.name.lowercase()} download ahead") { prefetcher.run(engine, account) }
+            } catch (e: ReauthRequiredException) {
+                MailLog.w(TAG, "account needs sign-in again", e)
+                accountDao.setNeedsReauth(account.id.value, true)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // as above: retried with the next sync
+                MailLog.w(TAG, "download ahead failed", e)
+                retry = true
+            }
+        }
         return retry
     }
 

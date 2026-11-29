@@ -43,6 +43,7 @@ class GmailPacing(
             val wait = response.header("Retry-After")?.toLongOrNull()?.times(SECOND_MS)?.coerceAtMost(MAX_WAIT_MS)
                 ?: ((backoffMillis shl attempt) + Random.nextLong(backoffMillis + 1))
             MailLog.i(TAG, "Gmail said ${response.code} $reason; waiting $wait ms (retry ${attempt + 1})")
+            io.github.gprot42.trupost.core.common.SyncTiming.note("gmail refused ${response.code} ($reason): waiting ${wait}ms")
             response.close()
             pushBack(wait)
             attempt++
