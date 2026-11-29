@@ -15,9 +15,9 @@ RepoType: git
 Repo: https://github.com/gprot42/trupost.git
 
 Builds:
-  - versionName: 0.2.6
-    versionCode: 206
-    commit: v0.2.6
+  - versionName: 0.2.7
+    versionCode: 207
+    commit: v0.2.7
     subdir: app
     gradle:
       - yes
@@ -28,5 +28,5 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 # version.md: the first line is the version name, the second "Version code: N" (the build checks they agree).
 UpdateCheckData: version.md|Version code:\s*(\d+)|version.md|^(\d+\.\d+\.\d+)
-CurrentVersion: 0.2.6
-CurrentVersionCode: 206
+CurrentVersion: 0.2.7
+CurrentVersionCode: 207

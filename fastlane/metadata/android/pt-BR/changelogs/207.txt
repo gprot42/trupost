@@ -1,0 +1,2 @@
+• Primeira versão no F-Droid: o mesmo app da 0.2.6, com a página da loja atualizada
+• Gmail mais rápido (mensagens de 40 em 40), lembretes de acompanhamento, imagens nas mensagens e bloqueio no servidor

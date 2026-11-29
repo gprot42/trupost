@@ -1,0 +1,2 @@
+• First version on F-Droid: the same app as 0.2.6, with an updated store listing
+• Faster Gmail (messages fetched 40 at a time), follow-up reminders, pictures in messages, and blocking on the server
