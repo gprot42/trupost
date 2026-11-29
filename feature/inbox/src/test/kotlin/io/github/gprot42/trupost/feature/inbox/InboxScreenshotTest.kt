@@ -1,7 +1,9 @@
 package io.github.gprot42.trupost.feature.inbox
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.gprot42.trupost.core.designsystem.ScreenSizes
 import io.github.gprot42.trupost.core.designsystem.theme.MailTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.model.AccountId
 import io.github.gprot42.trupost.core.model.EmailAddress
@@ -61,5 +63,55 @@ class InboxScreenshotTest {
 
     @Test fun welcome_light() = captureRoboImage("src/test/screenshots/welcome_light.png") {
         MailTheme(darkTheme = false) { InboxScreen(InboxUiState(loading = false, demoAvailable = true), InboxActions()) }
+    }
+
+    // ---- Sizes: the narrowest phones with large text, a foldable, tablets, a phone on its side ----
+
+    /** On wide screens the app shows the conversation beside the list (ListDetailLayout); the same here. */
+    @androidx.compose.runtime.Composable
+    private fun BesideConversation() = io.github.gprot42.trupost.core.designsystem.component.ListDetailLayout(
+        list = { InboxScreen(state, InboxActions()) },
+        detail = {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize(),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) { androidx.compose.material3.Text("Conversation") }
+        },
+    )
+
+    @Test
+    @Config(qualifiers = ScreenSizes.SMALL_PHONE, fontScale = 1.3f)
+    fun inbox_small_phone_large_text() = captureRoboImage("src/test/screenshots/inbox_small_font130.png") {
+        MailTheme(darkTheme = false) { InboxScreen(state, InboxActions()) }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.SMALL_PHONE, fontScale = 2.0f)
+    fun inbox_small_phone_largest_text() = captureRoboImage("src/test/screenshots/inbox_small_font200.png") {
+        MailTheme(darkTheme = false) { InboxScreen(state, InboxActions()) }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.FOLDABLE_OPEN)
+    fun inbox_foldable_open() = captureRoboImage("src/test/screenshots/inbox_foldable.png") {
+        MailTheme(darkTheme = false) { BesideConversation() }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.TABLET_LANDSCAPE)
+    fun inbox_tablet_landscape() = captureRoboImage("src/test/screenshots/inbox_tablet_landscape.png") {
+        MailTheme(darkTheme = false) { BesideConversation() }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.TABLET_PORTRAIT)
+    fun inbox_tablet_portrait() = captureRoboImage("src/test/screenshots/inbox_tablet_portrait.png") {
+        MailTheme(darkTheme = false) { BesideConversation() }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.PHONE_LANDSCAPE)
+    fun inbox_phone_landscape() = captureRoboImage("src/test/screenshots/inbox_phone_landscape.png") {
+        MailTheme(darkTheme = false) { BesideConversation() }
     }
 }

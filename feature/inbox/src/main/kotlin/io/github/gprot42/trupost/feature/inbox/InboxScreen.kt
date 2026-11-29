@@ -213,6 +213,18 @@ data class InboxActions(
     val onCardNotCorrect: (AssistantCard) -> Unit = {},
 )
 
+/**
+ * Drafts, Sent, a folder or the People and Updates tabs are views of the inbox screen, so Android's back gesture
+ * would leave the app from them. Back goes to the inbox (or the All tab) first; only from there does it leave.
+ */
+@Composable
+private fun BackToInbox(state: InboxUiState, actions: InboxActions, enabled: Boolean) {
+    val away = state.mailbox != Mailbox.INBOX || state.filter != InboxFilter.ALL
+    BackHandler(enabled = enabled && away) {
+        if (state.mailbox != Mailbox.INBOX) actions.onSelectMailbox(Mailbox.INBOX) else actions.onFilter(InboxFilter.ALL)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: ThreadId? = null) {
@@ -222,12 +234,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     var snoozing by remember { mutableStateOf<ThreadSummary?>(null) }
     var deleting by remember { mutableStateOf<ThreadSummary?>(null) }
     val selection = rememberInboxSelection(state, actions)
-    // Drafts, Sent, a folder or the People and Updates tabs are views of this one screen, so Android's back gesture
-    // would leave the app from them. Back goes to the inbox first; only from there does it leave.
-    val awayFromInbox = state.mailbox != Mailbox.INBOX || state.filter != InboxFilter.ALL
-    BackHandler(enabled = awayFromInbox && !selection.active) {
-        if (state.mailbox != Mailbox.INBOX) actions.onSelectMailbox(Mailbox.INBOX) else actions.onFilter(InboxFilter.ALL)
-    }
+    BackToInbox(state, actions, enabled = !selection.active)
     var moving by remember { mutableStateOf(false) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val tooLate = stringResource(R.string.inbox_send_too_late)
