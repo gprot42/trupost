@@ -241,7 +241,7 @@
     <string name="autoreply_saving">Salvando…</string>
     <string name="autoreply_saved_on">Salvo. Quem escrever para você recebe esta resposta.</string>
     <string name="autoreply_saved_off">Salvo. As respostas automáticas estão desativadas.</string>
-    <string name="autoreply_not_supported">As contas IMAP não deixam os apps configurarem isto. Ative no site do seu provedor.</string>
+    <string name="autoreply_not_supported">O servidor desta conta não deixa os apps configurarem isto. Ative no site do seu provedor.</string>
     <string name="autoreply_sign_in_again">Você precisa entrar de novo nesta conta para permitir isto. Remova a conta e adicione de novo, ou use o aviso “Entrar” na caixa de entrada.</string>
     <string name="autoreply_failed">Não foi possível falar com o seu provedor. Confira sua conexão e tente de novo.</string>
 
@@ -619,4 +619,12 @@
     <string name="folders_not_empty">Essa pasta ainda tem e-mails ou outras pastas, por isso ficou como estava. Mova ou exclua esse conteúdo antes.</string>
     <string name="folders_sign_in">Entre nesta conta novamente e tente outra vez.</string>
     <string name="folders_failed">Não funcionou: %1$s</string>
+    <string name="autoreply_other_filters">Seu servidor já executa filtros configurados em outro lugar (“%1$s”) e não consegue executar esta resposta junto com eles. Ative a resposta onde esses filtros foram criados.</string>
+    <string name="server_rules">Regras de organização no servidor</string>
+    <string name="server_rules_checking">Perguntando ao seu servidor se ele consegue…</string>
+    <string name="server_rules_unavailable">Seu servidor não aceita filtros de apps (sem ManageSieve), por isso as regras rodam neste celular a cada verificação de e-mails.</string>
+    <string name="server_rules_on">Seu servidor organiza os e-mails novos assim que chegam, mesmo com o celular desligado. As regras “Aplicar marcador” ficam no celular.</string>
+    <string name="server_rules_off">Desativado: as regras rodam neste celular a cada verificação de e-mails. Ative para que seu servidor organize os e-mails assim que chegam.</string>
+    <string name="server_rules_other">Seu servidor já executa filtros configurados em outro lugar (“%1$s”) e não consegue executar estes junto com eles, por isso nada foi alterado.</string>
+    <string name="server_rules_failed">Não funcionou: %1$s</string>
 </resources>

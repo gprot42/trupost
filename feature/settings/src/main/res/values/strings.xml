@@ -240,7 +240,7 @@
     <string name="autoreply_saving">Saving…</string>
     <string name="autoreply_saved_on">Saved. People who write to you get this reply.</string>
     <string name="autoreply_saved_off">Saved. Automatic replies are off.</string>
-    <string name="autoreply_not_supported">IMAP accounts don\'t let apps set this. Turn it on on your provider\'s website.</string>
+    <string name="autoreply_not_supported">This account\'s server doesn\'t let apps set this. Turn it on on your provider\'s website.</string>
     <string name="autoreply_sign_in_again">This account needs you to sign in again to allow it. Remove and add it again, or use the "Sign in" notice in the inbox.</string>
     <string name="autoreply_failed">Couldn\'t reach your provider. Check your connection and try again.</string>
 
@@ -634,4 +634,12 @@
     <string name="folders_not_empty">That folder still has mail or other folders in it, so it was left as it is. Move or delete them first.</string>
     <string name="folders_sign_in">Sign in to this account again, then try once more.</string>
     <string name="folders_failed">That didn’t work: %1$s</string>
+    <string name="autoreply_other_filters">Your server already runs filters set up somewhere else (“%1$s”) and can\'t run this reply alongside them. Turn the reply on where those filters were made.</string>
+    <string name="server_rules">Sorting rules run on the server</string>
+    <string name="server_rules_checking">Asking your server whether it can…</string>
+    <string name="server_rules_unavailable">Your server doesn\'t take filters from apps (no ManageSieve), so the rules run on this phone after each check for mail.</string>
+    <string name="server_rules_on">Your server sorts new mail as it arrives, even while the phone is off. “Apply label” rules stay on the phone.</string>
+    <string name="server_rules_off">Off: the rules run on this phone after each check for mail. Turn on to have your server sort mail as it arrives.</string>
+    <string name="server_rules_other">Your server already runs filters set up somewhere else (“%1$s”) and can\'t run these alongside them, so nothing was changed.</string>
+    <string name="server_rules_failed">That didn’t work: %1$s</string>
 </resources>

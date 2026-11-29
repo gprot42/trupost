@@ -240,7 +240,7 @@
     <string name="autoreply_saving">Wird gespeichert…</string>
     <string name="autoreply_saved_on">Gespeichert. Wer dir schreibt, bekommt diese Antwort.</string>
     <string name="autoreply_saved_off">Gespeichert. Automatische Antworten sind aus.</string>
-    <string name="autoreply_not_supported">Bei IMAP-Konten können Apps das nicht einstellen. Schalte es auf der Website deines Anbieters ein.</string>
+    <string name="autoreply_not_supported">Der Server dieses Kontos lässt Apps das nicht einstellen. Schalte es auf der Website deines Anbieters ein.</string>
     <string name="autoreply_sign_in_again">Bei diesem Konto musst du dich neu anmelden, um das zu erlauben. Entferne es und füge es wieder hinzu, oder nutze den Hinweis „Anmelden“ im Posteingang.</string>
     <string name="autoreply_failed">Dein Anbieter ist nicht erreichbar. Prüfe deine Verbindung und versuche es noch einmal.</string>
 
@@ -611,4 +611,12 @@
     <string name="folders_not_empty">Dieser Ordner enthält noch Mails oder andere Ordner und wurde deshalb nicht verändert. Verschiebe oder lösche sie zuerst.</string>
     <string name="folders_sign_in">Melde dich erneut bei diesem Konto an und versuche es noch einmal.</string>
     <string name="folders_failed">Das hat nicht geklappt: %1$s</string>
+    <string name="autoreply_other_filters">Dein Server führt schon Filter aus, die woanders eingerichtet wurden („%1$s“), und kann diese Antwort nicht zusätzlich ausführen. Schalte die Antwort dort ein, wo diese Filter erstellt wurden.</string>
+    <string name="server_rules">Sortierregeln auf dem Server</string>
+    <string name="server_rules_checking">Dein Server wird gefragt, ob er das kann…</string>
+    <string name="server_rules_unavailable">Dein Server nimmt keine Filter von Apps an (kein ManageSieve). Die Regeln laufen deshalb nach jedem Mailabruf auf diesem Handy.</string>
+    <string name="server_rules_on">Dein Server sortiert neue Mails, sobald sie ankommen, auch wenn das Handy aus ist. Regeln mit „Label anwenden“ bleiben auf dem Handy.</string>
+    <string name="server_rules_off">Aus: Die Regeln laufen nach jedem Mailabruf auf diesem Handy. Schalte es ein, damit dein Server Mails sortiert, sobald sie ankommen.</string>
+    <string name="server_rules_other">Dein Server führt schon Filter aus, die woanders eingerichtet wurden („%1$s“), und kann diese nicht zusätzlich ausführen. Es wurde nichts geändert.</string>
+    <string name="server_rules_failed">Das hat nicht geklappt: %1$s</string>
 </resources>

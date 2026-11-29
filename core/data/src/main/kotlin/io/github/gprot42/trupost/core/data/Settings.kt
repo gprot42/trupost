@@ -63,6 +63,8 @@ data class MailSettings(
     val swipeLeft: SwipeAction = SwipeAction.ARCHIVE,
     /** The buttons under a message, left to right. */
     val messageButtons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
+    /** Accounts (IDs) whose server runs your sorting rules itself, as mail arrives (Sieve). */
+    val serverRuleAccounts: Set<String> = emptySet(),
     /** Swipe from left to right. */
     val swipeRight: SwipeAction = SwipeAction.READ_TOGGLE,
     val undoSendSeconds: Int = 10,
@@ -168,6 +170,7 @@ class SettingsRepository @Inject constructor(
 ) {
     private val swipeLeftKey = stringPreferencesKey("swipe_left")
     private val messageButtonsKey = stringPreferencesKey("message_buttons")
+    private val serverRulesKey = stringSetPreferencesKey("server_rule_accounts")
     private val swipeRightKey = stringPreferencesKey("swipe_right")
     private val undoKey = intPreferencesKey("undo_send_seconds")
     private val notifyKey = stringPreferencesKey("notify_mode")
@@ -207,6 +210,7 @@ class SettingsRepository @Inject constructor(
         MailSettings(
             swipeLeft = p[swipeLeftKey].toSwipe() ?: defaults.swipeLeft,
             messageButtons = MessageButton.parse(p[messageButtonsKey]),
+            serverRuleAccounts = p[serverRulesKey].orEmpty(),
             swipeRight = p[swipeRightKey].toSwipe() ?: defaults.swipeRight,
             undoSendSeconds = p[undoKey]?.takeIf { it in MailSettings.UNDO_SEND_CHOICES } ?: defaults.undoSendSeconds,
             notifyMode = p[notifyKey]?.let { runCatching { NotifyMode.valueOf(it) }.getOrNull() } ?: defaults.notifyMode,
@@ -274,6 +278,13 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setMessageButtons(order: List<MessageButton>) {
         context.settingsStore.edit { it[messageButtonsKey] = MessageButton.parse(order.joinToString(",") { b -> b.name }).joinToString(",") { b -> b.name } }
+    }
+
+    suspend fun setServerRules(accountId: AccountId, on: Boolean) {
+        context.settingsStore.edit {
+            val now = it[serverRulesKey].orEmpty()
+            it[serverRulesKey] = if (on) now + accountId.value else now - accountId.value
+        }
     }
 
     suspend fun setSwipeLeft(action: SwipeAction) {
@@ -455,6 +466,7 @@ class SettingsRepository @Inject constructor(
         context.settingsStore.edit {
             it.remove(longPreferencesKey("notified_$id"))
             it.remove(stringPreferencesKey(ACCOUNT_NOTIFY_PREFIX + id))
+            it[serverRulesKey] = it[serverRulesKey].orEmpty() - id
             if (it[defaultAccountKey] == id) it.remove(defaultAccountKey)
         }
     }

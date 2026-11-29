@@ -53,6 +53,7 @@ import io.github.gprot42.trupost.core.designsystem.theme.Space
 import io.github.gprot42.trupost.core.model.AccountId
 import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.MorePermissionNeededException
+import io.github.gprot42.trupost.core.sync.OtherFiltersException
 import io.github.gprot42.trupost.core.sync.ReauthRequiredException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -65,7 +66,7 @@ import java.util.Date
 import java.util.TimeZone
 import javax.inject.Inject
 
-enum class AutoReplyError { NOT_SUPPORTED, SIGN_IN_AGAIN, FAILED }
+enum class AutoReplyError { NOT_SUPPORTED, SIGN_IN_AGAIN, OTHER_FILTERS, FAILED }
 
 data class AutoReplyState(
     val loading: Boolean = true,
@@ -73,6 +74,8 @@ data class AutoReplyState(
     val saving: Boolean = false,
     val saved: Boolean = false,
     val error: AutoReplyError? = null,
+    /** With [AutoReplyError.OTHER_FILTERS]: the name of the filters the server already runs. */
+    val otherFilters: String? = null,
 )
 
 @HiltViewModel
@@ -128,6 +131,10 @@ class AutoReplyViewModel @Inject constructor(
             } catch (e: ReauthRequiredException) {
                 MailLog.w(TAG, "out-of-office needs sign-in", e)
                 AutoReplyError.SIGN_IN_AGAIN
+            } catch (e: OtherFiltersException) {
+                MailLog.i(TAG, "server already runs other filters")
+                _state.update { it.copy(saving = false, error = AutoReplyError.OTHER_FILTERS, otherFilters = e.name) }
+                return@launch
             } catch (e: Exception) {
                 MailLog.w(TAG, "could not save out-of-office", e)
                 AutoReplyError.FAILED
@@ -190,7 +197,11 @@ private fun AutoReplyForm(state: AutoReplyState, viewModel: AutoReplyViewModel, 
     val reply = state.reply
     state.error?.let { error ->
         Notice(
-            text = stringResource(if (error == AutoReplyError.SIGN_IN_AGAIN) R.string.autoreply_sign_in_again else R.string.autoreply_failed),
+            text = when (error) {
+                AutoReplyError.SIGN_IN_AGAIN -> stringResource(R.string.autoreply_sign_in_again)
+                AutoReplyError.OTHER_FILTERS -> stringResource(R.string.autoreply_other_filters, state.otherFilters.orEmpty())
+                else -> stringResource(R.string.autoreply_failed)
+            },
             tone = NoticeTone.Warning,
         )
     }

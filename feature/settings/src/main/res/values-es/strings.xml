@@ -241,7 +241,7 @@
     <string name="autoreply_saving">Guardando…</string>
     <string name="autoreply_saved_on">Guardado. Quienes te escriban recibirán esta respuesta.</string>
     <string name="autoreply_saved_off">Guardado. Las respuestas automáticas están desactivadas.</string>
-    <string name="autoreply_not_supported">Las cuentas IMAP no permiten que las apps configuren esto. Actívalo en el sitio web de tu proveedor.</string>
+    <string name="autoreply_not_supported">El servidor de esta cuenta no permite que las apps configuren esto. Actívalo en el sitio web de tu proveedor.</string>
     <string name="autoreply_sign_in_again">Tienes que volver a iniciar sesión en esta cuenta para permitirlo. Quítala y añádela de nuevo, o usa el aviso “Iniciar sesión” de la bandeja de entrada.</string>
     <string name="autoreply_failed">No se pudo conectar con tu proveedor. Revisa tu conexión y vuelve a intentarlo.</string>
 
@@ -619,4 +619,12 @@
     <string name="folders_not_empty">Esa carpeta todavía contiene correo u otras carpetas, así que se ha dejado como estaba. Muévelos o elimínalos antes.</string>
     <string name="folders_sign_in">Vuelve a iniciar sesión en esta cuenta e inténtalo otra vez.</string>
     <string name="folders_failed">No ha funcionado: %1$s</string>
+    <string name="autoreply_other_filters">Tu servidor ya ejecuta filtros configurados en otro sitio («%1$s») y no puede ejecutar esta respuesta junto a ellos. Activa la respuesta donde se crearon esos filtros.</string>
+    <string name="server_rules">Reglas de orden en el servidor</string>
+    <string name="server_rules_checking">Preguntando a tu servidor si puede…</string>
+    <string name="server_rules_unavailable">Tu servidor no acepta filtros de apps (no tiene ManageSieve), así que las reglas se ejecutan en este teléfono cada vez que se comprueba el correo.</string>
+    <string name="server_rules_on">Tu servidor ordena el correo nuevo en cuanto llega, aunque el teléfono esté apagado. Las reglas «Aplicar etiqueta» se quedan en el teléfono.</string>
+    <string name="server_rules_off">Desactivado: las reglas se ejecutan en este teléfono cada vez que se comprueba el correo. Actívalo para que tu servidor ordene el correo en cuanto llega.</string>
+    <string name="server_rules_other">Tu servidor ya ejecuta filtros configurados en otro sitio («%1$s») y no puede ejecutar estos junto a ellos, así que no se ha cambiado nada.</string>
+    <string name="server_rules_failed">No ha funcionado: %1$s</string>
 </resources>

@@ -14,7 +14,8 @@ import java.util.Properties
 /**
  * Local IMAP/SMTP server for manual testing on the emulator (which reaches this machine at 10.0.2.2).
  * Run: ./gradlew :providers:imap:runDevMailServer
- * Account: dev@local.test / password from DEV_PASSWORD below. Ports: IMAP 3143, SMTP 3025, no TLS.
+ * Account: dev@local.test / password from DEV_PASSWORD below. Ports: IMAP 3143, SMTP 3025, POP3 3110,
+ * ManageSieve 4190 (out-of-office and server rules), no TLS.
  * Prints each folder's contents whenever they change, so app actions can be checked server-side.
  */
 object DevMailServer {
@@ -100,7 +101,9 @@ object DevMailServer {
                 }
             }
         }.apply { isDaemon = true }.start()
-        println("Dev mail server running. IMAP :3143, SMTP :3025, user $USER. Inject mail: http://localhost:8091/deliver")
+        val sieve =
+            FakeManageSieve(mapOf(USER to DEV_PASSWORD), port = 4190, bind = java.net.InetAddress.getByName("0.0.0.0"))
+        println("Dev mail server running. IMAP :3143, SMTP :3025, ManageSieve :4190, user $USER. Inject mail: http://localhost:8091/deliver")
 
         var last = ""
         while (true) {
@@ -112,7 +115,10 @@ object DevMailServer {
                         "  $f: [$items]"
                     }
                 } + "\n  friend@local.test received: " + greenMail.receivedMessages.filter { m -> m.allRecipients.any { it.toString() == "friend@local.test" } }.map { it.subject } +
-                    "\n  unsub@local.test received: " + greenMail.receivedMessages.filter { m -> m.allRecipients.any { it.toString() == "unsub@local.test" } }.map { it.subject }
+                    "\n  unsub@local.test received: " + greenMail.receivedMessages.filter { m -> m.allRecipients.any { it.toString() == "unsub@local.test" } }.map { it.subject } +
+                    "\n  Sieve (active: ${sieve.active[USER] ?: "none"}):\n" + sieve.scripts[USER].orEmpty().entries.joinToString("\n") { (name, text) ->
+                        "  --- $name ---\n" + text.lineSequence().filterNot { it.startsWith("# trupost-settings") }.joinToString("\n") { "    $it" }
+                    }
             }.getOrElse { "  (snapshot failed: ${it.message})" }
             if (snapshot != last) {
                 println("[${java.time.LocalTime.now().withNano(0)}] server state:\n$snapshot")

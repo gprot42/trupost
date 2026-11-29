@@ -75,6 +75,8 @@ class SortRules @Inject constructor(
     private val dao: SortRuleDao,
     private val messageDao: io.github.gprot42.trupost.core.database.dao.MessageDao,
     private val actions: MailActions,
+    /** Accounts whose server runs the rules get the new set after every change. */
+    private val serverRules: ServerRules,
 ) {
     val rules: Flow<List<SortRule>> = dao.observeAll().map { rows -> rows.map { it.toModel() } }
 
@@ -96,12 +98,19 @@ class SortRules @Inject constructor(
             createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis(),
         )
         dao.upsert(entity)
+        serverRules.rulesChanged()
         return entity.toModel()
     }
 
-    suspend fun delete(id: String) = dao.delete(id)
+    suspend fun delete(id: String) {
+        dao.delete(id)
+        serverRules.rulesChanged()
+    }
 
-    suspend fun setEnabled(id: String, enabled: Boolean) = dao.setEnabled(id, enabled)
+    suspend fun setEnabled(id: String, enabled: Boolean) {
+        dao.setEnabled(id, enabled)
+        serverRules.rulesChanged()
+    }
 
     /** Runs one rule on everything already in the inbox. Returns how many messages it changed. */
     suspend fun runOnInbox(rule: SortRule): Int {

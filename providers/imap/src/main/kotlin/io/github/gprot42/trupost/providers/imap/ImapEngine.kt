@@ -35,6 +35,10 @@ import io.github.gprot42.trupost.core.sync.FolderEditing
 import io.github.gprot42.trupost.core.sync.FolderExistsException
 import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
+import io.github.gprot42.trupost.core.sync.AutoReply
+import io.github.gprot42.trupost.core.sync.ServerFilter
+import io.github.gprot42.trupost.core.sync.ServerFilterAction
+import io.github.gprot42.trupost.core.sync.ServerFilters
 import io.github.gprot42.trupost.core.sync.RemoteDraft
 import io.github.gprot42.trupost.core.sync.RemoteFolder
 import io.github.gprot42.trupost.core.sync.ServerDrafts
@@ -71,7 +75,8 @@ class ImapEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine, ServerDrafts, FolderEditing {
+    private val sieve: ImapSieve,
+) : MailEngine, ServerDrafts, FolderEditing, ServerFilters {
 
     override val provider = Provider.IMAP
 
@@ -326,6 +331,40 @@ class ImapEngine @Inject constructor(
         val separator = c.separator(name)
         if (!c.deleteEmptyFolder(name)) throw FolderNotEmptyException()
         forgetFolder(account, name, separator)
+    }
+
+    // ---- what the server runs as mail arrives (ManageSieve), when it offers that ----
+
+    override suspend fun autoReply(account: Account): AutoReply? = sieve.autoReply(account)
+
+    override suspend fun setAutoReply(account: Account, reply: AutoReply) = sieve.setAutoReply(account, reply)
+
+    override suspend fun serverFiltersAvailable(account: Account): Boolean = sieve.filtersAvailable(account)
+
+    /** Archive and Trash become this server's folders for them, by name, as the server files mail by name. */
+    override suspend fun setServerFilters(account: Account, filters: List<ServerFilter>) {
+        // The server files into folders that exist; make Archive or Trash first if a rule needs one that doesn't.
+        val needsArchive = filters.any { it.action == ServerFilterAction.ARCHIVE }
+        val needsTrash = filters.any { it.action == ServerFilterAction.TRASH }
+        val (archive, trash) = if (needsArchive || needsTrash) {
+            withClient(account) { c, _ ->
+                val roles = c.roles()
+                (if (needsArchive) roles.archive ?: c.ensureFolder("Archive") else null) to (if (needsTrash) roles.trash ?: c.ensureFolder("Trash") else null)
+            }
+        } else {
+            null to null
+        }
+        val resolved = filters.map { f ->
+            val folder = when (f.action) {
+                ServerFilterAction.MOVE -> f.folderLabelId?.takeIf { it.startsWith(SystemLabels.FOLDER_PREFIX) }?.removePrefix(SystemLabels.FOLDER_PREFIX)
+                    ?: throw PermanentFailureException("a rule's folder isn't on this server")
+                ServerFilterAction.ARCHIVE -> archive
+                ServerFilterAction.TRASH -> trash
+                ServerFilterAction.READ, ServerFilterAction.STAR -> null
+            }
+            SieveFilter(f.fromContains, f.subjectContains, f.toContains, f.action, folder)
+        }
+        sieve.setFilters(account, resolved)
     }
 
     private suspend fun forgetFolder(account: Account, folder: String, separator: Char) {

@@ -140,6 +140,33 @@ interface FolderEditing {
     suspend fun deleteFolder(account: Account, labelId: String)
 }
 
+/**
+ * For engines whose server can run your sorting rules itself, as mail arrives (IMAP servers with Sieve), so mail
+ * is sorted even while the phone is off.
+ */
+interface ServerFilters {
+    /** Whether this account's server takes filters from apps. Needs the network; false if it can't be reached. */
+    suspend fun serverFiltersAvailable(account: Account): Boolean
+
+    /** Replaces the filters this app keeps on the server with [filters], in order; an empty list removes them. */
+    suspend fun setServerFilters(account: Account, filters: List<ServerFilter>)
+}
+
+/** One sorting rule as the server runs it: every condition that isn't blank must match. The first match decides. */
+data class ServerFilter(
+    val fromContains: String,
+    val subjectContains: String,
+    val toContains: String,
+    val action: ServerFilterAction,
+    /** The folder's label for [ServerFilterAction.MOVE] (`folder:…`). */
+    val folderLabelId: String? = null,
+)
+
+enum class ServerFilterAction { MOVE, ARCHIVE, TRASH, READ, STAR }
+
+/** The server already runs filters made somewhere else ([name]), and can't run ours alongside them. */
+class OtherFiltersException(val name: String) : Exception("the server already runs other filters: $name")
+
 class FolderExistsException(name: String) : Exception("a folder called \"$name\" already exists")
 
 class FolderNotEmptyException : Exception("folder isn't empty")

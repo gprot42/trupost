@@ -189,19 +189,7 @@ fun AccountSettingsRoute(
             SmimeSection(account)
             ExportSection(account)
 
-            if (account.provider in SERVER_ACCOUNTS) {
-                SettingsGroup(stringResource(R.string.account_connection)) {
-                    row {
-                        SettingRow(
-                            title = stringResource(R.string.account_server),
-                            subtitle = stringResource(R.string.account_server_detail),
-                            chevron = true,
-                            onClick = { onEditServer(account.id) },
-                        )
-                    }
-                    if (account.provider == Provider.POP3) row { Pop3RemovalRow(account) }
-                }
-            }
+            ConnectionSection(account, onEditServer)
 
             SettingsGroup {
                 row {
@@ -220,6 +208,24 @@ fun AccountSettingsRoute(
         }
 
         AccountDialogs(dialog, state, account, viewModel, onDone = { dialog = null })
+    }
+}
+
+/** IMAP and POP3: the server settings, and what the server does for this account. */
+@Composable
+private fun ConnectionSection(account: Account, onEditServer: (AccountId) -> Unit) {
+    if (account.provider !in SERVER_ACCOUNTS) return
+    SettingsGroup(stringResource(R.string.account_connection)) {
+        row {
+            SettingRow(
+                title = stringResource(R.string.account_server),
+                subtitle = stringResource(R.string.account_server_detail),
+                chevron = true,
+                onClick = { onEditServer(account.id) },
+            )
+        }
+        if (account.provider == Provider.POP3) row { Pop3RemovalRow(account) }
+        if (account.provider == Provider.IMAP && !account.needsReauth) row { ServerRulesRow(account) }
     }
 }
 
@@ -390,7 +396,7 @@ private fun AddAliasDialog(onAdd: (EmailAddress) -> Unit, onDismiss: () -> Unit)
     )
 }
 
-/** Notifications for this account, its out-of-office reply (Gmail, Outlook) and Android's sound settings. */
+/** Notifications for this account, its out-of-office reply (where the provider takes one from apps) and sounds. */
 @Composable
 private fun NotificationSection(
     account: Account,
@@ -401,7 +407,7 @@ private fun NotificationSection(
 ) {
     SettingsGroup(stringResource(R.string.account_notifications)) {
         row { SettingRow(stringResource(R.string.settings_notify_for), notifyLabel, onClick = onNotify) }
-        if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.JMAP, Provider.DEMO)) {
+        if (account.provider in setOf(Provider.GMAIL, Provider.MICROSOFT, Provider.JMAP, Provider.IMAP, Provider.DEMO)) {
             row {
                 SettingRow(stringResource(R.string.autoreply_row), stringResource(R.string.autoreply_row_detail), chevron = true, onClick = onAutoReply)
             }
