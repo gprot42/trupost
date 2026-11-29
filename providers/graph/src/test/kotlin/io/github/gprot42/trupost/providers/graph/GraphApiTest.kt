@@ -84,6 +84,35 @@ class GraphApiTest {
     }
 
     @Test
+    fun `folder create, rename and delete have the right shape`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"id":"F1","displayName":"Receipts","totalItemCount":0,"childFolderCount":0}"""))
+        val made = api.createFolder("Bearer t", GraphFolderName("Receipts"))
+        assertEquals("F1", made.id)
+        val create = server.takeRequest()
+        assertEquals("POST", create.method)
+        assertEquals("/v1.0/me/mailFolders", create.path)
+        assertEquals("""{"displayName":"Receipts"}""", create.body.readUtf8())
+
+        server.enqueue(MockResponse().setBody("""{"id":"F1","displayName":"Bills"}"""))
+        api.renameFolder("Bearer t", "F1", GraphFolderName("Bills"))
+        val rename = server.takeRequest()
+        assertEquals("PATCH", rename.method)
+        assertEquals("/v1.0/me/mailFolders/F1", rename.path)
+
+        server.enqueue(MockResponse().setBody("""{"id":"F1","totalItemCount":3,"childFolderCount":1}"""))
+        val counted = api.folder("Bearer t", "F1")
+        assertEquals(3, counted.totalItemCount)
+        assertEquals(1, counted.childFolderCount)
+        server.takeRequest()
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        api.deleteFolder("Bearer t", "F1")
+        val delete = server.takeRequest()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/v1.0/me/mailFolders/F1", delete.path)
+    }
+
+    @Test
     fun `folder list parses names and hidden flag`() = runTest {
         server.enqueue(
             MockResponse().setBody(

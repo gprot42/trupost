@@ -14,6 +14,8 @@ import io.github.gprot42.trupost.core.model.EmailAddress
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.SystemLabels
+import io.github.gprot42.trupost.core.sync.FolderEditing
+import io.github.gprot42.trupost.core.sync.FolderExistsException
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.RemoteDraft
@@ -45,7 +47,7 @@ class GmailEngine @Inject constructor(
     private val accountDao: AccountDao,
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
-) : MailEngine, ServerDrafts {
+) : MailEngine, ServerDrafts, FolderEditing {
 
     override val provider = Provider.GMAIL
 
@@ -108,6 +110,29 @@ class GmailEngine @Inject constructor(
         api.labels(auth).labels.orEmpty()
             .filter { it.type == "user" }
             .map { RemoteFolder(labelId = it.id, name = it.name, isLabel = true) }
+    }
+
+    override suspend fun createFolder(account: Account, name: String): RemoteFolder = withAuth(account) { auth ->
+        val made = labelCall(name) { api.createLabel(auth, NewLabel(name.trim())) }
+        RemoteFolder(made.id, made.name, isLabel = true)
+    }
+
+    override suspend fun renameFolder(account: Account, labelId: String, name: String): RemoteFolder = withAuth(account) { auth ->
+        val renamed = labelCall(name) { api.renameLabel(auth, labelId, NewLabel(name.trim())) }
+        RemoteFolder(renamed.id, renamed.name, isLabel = true)
+    }
+
+    override suspend fun deleteFolder(account: Account, labelId: String) = withAuth(account) { auth ->
+        permanentOn4xx { ignore404 { api.deleteLabel(auth, labelId) } }
+    }
+
+    /** Gmail answers 409 when a label with that name exists. */
+    private inline fun <T> labelCall(name: String, block: () -> T): T = try {
+        block()
+    } catch (e: HttpException) {
+        if (e.code() == HTTP_CONFLICT) throw FolderExistsException(name)
+        if (e.code() == HTTP_BAD_REQUEST) throw PermanentFailureException("Gmail refused the label name", e)
+        throw e
     }
 
     /** Recent mail with one label, including Spam (which normal listing leaves out). ARCHIVE means "not in Inbox". */
@@ -391,6 +416,8 @@ class GmailEngine @Inject constructor(
         const val BATCH_MODIFY_LIMIT = 1000
         const val SEARCH_LIMIT = 50
         const val HTTP_NOT_FOUND = 404
+        const val HTTP_CONFLICT = 409
+        const val HTTP_BAD_REQUEST = 400
         const val DRAFT_LABEL = "DRAFT"
 
         fun localId(account: Account, remoteId: String) = "${account.id.value}|$remoteId"

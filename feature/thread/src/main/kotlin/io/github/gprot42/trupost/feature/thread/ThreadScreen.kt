@@ -83,6 +83,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -174,6 +175,8 @@ fun ThreadRoute(
                     Toast.LENGTH_LONG,
                 ).show()
                 ThreadEvent.MaskedFailed -> Toast.makeText(context, R.string.masked_switch_failed, Toast.LENGTH_LONG).show()
+                ThreadEvent.FolderExists -> Toast.makeText(context, R.string.thread_folder_exists, Toast.LENGTH_LONG).show()
+                ThreadEvent.FolderFailed -> Toast.makeText(context, R.string.thread_folder_failed, Toast.LENGTH_LONG).show()
                 is ThreadEvent.KeysSaved -> {
                     val who = event.addresses.joinToString(", ")
                     val text = if (who.isEmpty()) context.getString(R.string.pgp_key_none) else context.getString(R.string.pgp_key_saved, who)
@@ -305,7 +308,13 @@ fun ThreadRoute(
         ThreadAiSheet(ai, onAsk = aiViewModel::ask, onConsent = aiViewModel::consent, onDismiss = { aiViewModel.cancel(); aiOpen = false })
     }
 
-    place?.let { p -> ThreadPickers(picking, p, onMove = viewModel::moveTo, onLabel = viewModel::setLabel, onDismiss = { picking = null }) }
+    place?.let { p ->
+        ThreadPickers(
+            picking, p,
+            onMove = viewModel::moveTo, onNewFolder = viewModel::moveToNewFolder, onLabel = viewModel::setLabel,
+            onDismiss = { picking = null },
+        )
+    }
 
     if (confirmDelete) {
         AlertDialog(
@@ -863,6 +872,8 @@ private fun openFile(context: Context, uri: android.net.Uri, mimeType: String) {
 
 private enum class ThreadPicker { MOVE, LABELS }
 
+private const val NewFolderKey = "\u0000new-folder"
+
 private val ReplyBarMax = 640.dp
 
 /** "Move to…" (Inbox, Archive, Spam, your folders) and Gmail's "Label as…" (tick labels on and off). */
@@ -871,9 +882,18 @@ private fun ThreadPickers(
     picking: ThreadPicker?,
     place: ThreadPlace,
     onMove: (String) -> Unit,
+    onNewFolder: (String) -> Unit,
     onLabel: (String, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var naming by remember { mutableStateOf(false) }
+    if (naming) {
+        NewFolderDialog(
+            label = place.folders.any { it.isLabel },
+            onSave = { naming = false; onNewFolder(it) },
+            onDismiss = { naming = false },
+        )
+    }
     when (picking) {
         null -> Unit
         ThreadPicker.MOVE -> {
@@ -883,12 +903,16 @@ private fun ThreadPickers(
                 PickerOption(SystemLabels.ARCHIVE, stringResource(R.string.thread_box_archive), MailIcons.Archive),
                 PickerOption(SystemLabels.SPAM, stringResource(R.string.thread_box_spam), MailIcons.Spam),
             ).filterNot { it.key == SystemLabels.INBOX && place.inInbox || it.key == SystemLabels.SPAM && place.inSpam } +
-                place.folders.filter { it.labelId !in here }.map { PickerOption(it.labelId, it.name, if (it.isLabel) MailIcons.Label else MailIcons.Folder) }
+                place.folders.filter { it.labelId !in here }.map { PickerOption(it.labelId, it.name, if (it.isLabel) MailIcons.Label else MailIcons.Folder) } +
+                listOfNotNull(if (place.canMakeFolder) PickerOption(NewFolderKey, stringResource(R.string.thread_new_folder), MailIcons.Plus) else null)
             PickerDialog(
                 title = stringResource(R.string.thread_move_title),
                 options = options,
                 cancelLabel = stringResource(R.string.thread_cancel),
-                onPick = { onDismiss(); onMove(it.key) },
+                onPick = {
+                    onDismiss()
+                    if (it.key == NewFolderKey) naming = true else onMove(it.key)
+                },
                 onDismiss = onDismiss,
             )
         }
@@ -901,6 +925,23 @@ private fun ThreadPickers(
             onDismiss = onDismiss,
         )
     }
+}
+
+/** Names a new folder (a label on Gmail) for Move to; the conversation goes into it once it's made. */
+@Composable
+private fun NewFolderDialog(label: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (label) R.string.thread_new_label_title else R.string.thread_new_folder_title)) },
+        text = {
+            OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.thread_folder_name)) })
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text(stringResource(R.string.thread_folder_create)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.thread_cancel)) } },
+    )
 }
 
 /** The ⋮ menu: everything that isn't a toolbar button. */

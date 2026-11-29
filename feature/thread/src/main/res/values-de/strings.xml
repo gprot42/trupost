@@ -194,4 +194,11 @@
     <string name="masked_switched_off">%1$s ist ausgeschaltet. Mails an diese Adresse erreichen dich nicht mehr.</string>
     <string name="masked_switched_on">%1$s ist wieder eingeschaltet.</string>
     <string name="masked_switch_failed">Der Dienst für maskierte Adressen war nicht erreichbar. Versuche es gleich noch einmal.</string>
+    <string name="thread_new_folder">Neuer Ordner…</string>
+    <string name="thread_new_folder_title">Neuer Ordner</string>
+    <string name="thread_new_label_title">Neues Label</string>
+    <string name="thread_folder_name">Name</string>
+    <string name="thread_folder_create">Erstellen und verschieben</string>
+    <string name="thread_folder_exists">Es gibt schon einen Ordner mit diesem Namen.</string>
+    <string name="thread_folder_failed">Der Ordner konnte nicht erstellt werden. Prüfe die Verbindung und versuche es erneut.</string>
 </resources>

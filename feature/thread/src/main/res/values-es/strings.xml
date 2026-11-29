@@ -198,4 +198,11 @@
     <string name="masked_switched_off">%1$s está desactivada. El correo enviado a ella ya no te llegará.</string>
     <string name="masked_switched_on">%1$s vuelve a estar activada.</string>
     <string name="masked_switch_failed">No se pudo contactar con el servicio de direcciones enmascaradas. Inténtalo de nuevo en un momento.</string>
+    <string name="thread_new_folder">Nueva carpeta…</string>
+    <string name="thread_new_folder_title">Nueva carpeta</string>
+    <string name="thread_new_label_title">Nueva etiqueta</string>
+    <string name="thread_folder_name">Nombre</string>
+    <string name="thread_folder_create">Crear y mover</string>
+    <string name="thread_folder_exists">Ya hay una carpeta con ese nombre.</string>
+    <string name="thread_folder_failed">No se ha podido crear la carpeta. Comprueba la conexión e inténtalo de nuevo.</string>
 </resources>

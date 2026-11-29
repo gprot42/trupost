@@ -28,6 +28,7 @@ import io.github.gprot42.trupost.core.data.MailSelection
 import io.github.gprot42.trupost.core.model.AccountId
 import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.model.MailFolder
+import io.github.gprot42.trupost.core.data.FolderEditResult
 import io.github.gprot42.trupost.core.data.FolderRepository
 import io.github.gprot42.trupost.core.data.MailSettings
 import kotlinx.coroutines.CancellationException
@@ -71,7 +72,13 @@ data class SenderInfo(
 private val MessageDetail.unsubscribe: UnsubscribeOptions?
     get() = UnsubscribeOptions.parse(summary.listUnsubscribe, summary.listUnsubscribePost)
 
-data class ThreadPlace(val accountId: AccountId, val labels: Set<String>, val folders: List<MailFolder>) {
+data class ThreadPlace(
+    val accountId: AccountId,
+    val labels: Set<String>,
+    val folders: List<MailFolder>,
+    /** Whether Move to can offer "New folder…" (the provider lets apps make folders). */
+    val canMakeFolder: Boolean = false,
+) {
     val inSpam: Boolean get() = SystemLabels.SPAM in labels
     val inInbox: Boolean get() = SystemLabels.INBOX in labels
 
@@ -83,6 +90,8 @@ sealed interface ThreadEvent {
     data class OpenFile(val uri: android.net.Uri, val mimeType: String) : ThreadEvent
     data class MaskedSwitched(val email: String, val enabled: Boolean) : ThreadEvent
     data object MaskedFailed : ThreadEvent
+    data object FolderExists : ThreadEvent
+    data object FolderFailed : ThreadEvent
     data object AttachmentFailed : ThreadEvent
 
     /** Public keys were saved for these addresses (none: the file held no key). */
@@ -114,7 +123,7 @@ class ThreadViewModel @Inject constructor(
     private val actions: MailActions,
     private val rules: MailRules,
     private val unsubscriber: Unsubscriber,
-    accounts: AccountRepository,
+    private val accounts: AccountRepository,
     private val assistant: AssistantRepository,
     private val securityRepo: SecurityRepository,
     /** Absent in the F-Droid build: the only implementation is Google's closed-source ML Kit. */
@@ -273,7 +282,10 @@ class ThreadViewModel @Inject constructor(
             if (account == null) {
                 flowOf(null)
             } else {
-                combine(mail.observeThreadLabels(threadId), folderRepo.observe(account)) { labels, folders -> ThreadPlace(account, labels, folders) }
+                combine(mail.observeThreadLabels(threadId), folderRepo.observe(account), accounts.accounts) { labels, folders, all ->
+                    val editable = all.firstOrNull { it.id == account }?.let { !it.needsReauth && folderRepo.canEdit(it) } == true
+                    ThreadPlace(account, labels, folders, canMakeFolder = editable)
+                }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -310,6 +322,19 @@ class ThreadViewModel @Inject constructor(
     }
 
     fun moveTo(label: String) = closeAfter(moveOn = true) { actions.moveTo(target, label) }
+
+    /** Move to's "New folder…": makes the folder on the server, then moves the conversation into it. */
+    fun moveToNewFolder(name: String) {
+        viewModelScope.launch {
+            val accountId = place.value?.accountId ?: return@launch
+            val account = accounts.accounts.first().firstOrNull { it.id == accountId } ?: return@launch
+            when (val made = folderRepo.create(account, name)) {
+                is FolderEditResult.Done -> made.labelId?.let(::moveTo)
+                FolderEditResult.Exists -> _events.send(ThreadEvent.FolderExists)
+                else -> _events.send(ThreadEvent.FolderFailed)
+            }
+        }
+    }
 
     fun setLabel(labelId: String, on: Boolean) {
         viewModelScope.launch { actions.setLabel(target, labelId, on) }

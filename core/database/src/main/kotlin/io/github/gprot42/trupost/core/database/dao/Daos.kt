@@ -373,6 +373,10 @@ interface MessageDao {
     @Query("DELETE FROM message_labels WHERE messageId IN (:messageIds)")
     suspend fun clearLabels(messageIds: List<String>)
 
+    /** Takes a label that no longer exists (a deleted folder or Gmail label) off the account's messages. */
+    @Query("DELETE FROM message_labels WHERE labelId = :labelId AND messageId IN (SELECT id FROM messages WHERE accountId = :accountId)")
+    suspend fun removeLabel(accountId: String, labelId: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLabels(labels: List<MessageLabelEntity>)
 

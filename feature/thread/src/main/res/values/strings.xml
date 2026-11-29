@@ -194,4 +194,11 @@
     <string name="masked_switched_off">%1$s is switched off. Mail sent to it won\'t reach you any more.</string>
     <string name="masked_switched_on">%1$s is switched on again.</string>
     <string name="masked_switch_failed">Couldn\'t reach the masked-address service. Try again in a moment.</string>
+    <string name="thread_new_folder">New folder…</string>
+    <string name="thread_new_folder_title">New folder</string>
+    <string name="thread_new_label_title">New label</string>
+    <string name="thread_folder_name">Name</string>
+    <string name="thread_folder_create">Create and move</string>
+    <string name="thread_folder_exists">There is already a folder with that name.</string>
+    <string name="thread_folder_failed">Couldn’t make the folder. Check your connection and try again.</string>
 </resources>

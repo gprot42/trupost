@@ -50,6 +50,28 @@ class GmailApiTest {
     }
 
     @Test
+    fun `label create, rename and delete have the right shape`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"id":"Label_7","name":"Receipts","type":"user"}"""))
+        assertEquals("Label_7", api.createLabel("Bearer t", NewLabel("Receipts")).id)
+        val create = server.takeRequest()
+        assertEquals("POST", create.method)
+        assertEquals("/gmail/v1/users/me/labels", create.path)
+        assertEquals("""{"name":"Receipts"}""", create.body.readUtf8())
+
+        server.enqueue(MockResponse().setBody("""{"id":"Label_7","name":"Bills"}"""))
+        assertEquals("Bills", api.renameLabel("Bearer t", "Label_7", NewLabel("Bills")).name)
+        val rename = server.takeRequest()
+        assertEquals("PATCH", rename.method)
+        assertEquals("/gmail/v1/users/me/labels/Label_7", rename.path)
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        api.deleteLabel("Bearer t", "Label_7")
+        val delete = server.takeRequest()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/gmail/v1/users/me/labels/Label_7", delete.path)
+    }
+
+    @Test
     fun `history response tolerates missing fields`() = runTest {
         server.enqueue(MockResponse().setBody("""{"historyId":"42"}"""))
         val resp = api.listHistory("Bearer t", startHistoryId = "40")

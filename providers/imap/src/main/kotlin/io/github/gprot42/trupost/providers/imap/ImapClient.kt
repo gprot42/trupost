@@ -5,6 +5,8 @@ import io.github.gprot42.trupost.core.model.SearchFilters
 import jakarta.mail.FetchProfile
 import jakarta.mail.Flags
 import jakarta.mail.Folder
+import jakarta.mail.FolderNotFoundException
+import jakarta.mail.MessagingException
 import jakarta.mail.Message
 import jakarta.mail.Session
 import jakarta.mail.Transport
@@ -73,6 +75,7 @@ data class ImapBody(val html: String?, val plainText: String?, val attachments: 
  * Thin, blocking IMAP/SMTP client over Angus Mail. One instance = one connection; always [close] it.
  * Contains no Android or database code, so it can be tested against a real server (GreenMail).
  */
+@Suppress("TooManyFunctions") // one method per mail-server operation
 class ImapClient(
     private val config: ImapConfig,
     private val password: String,
@@ -120,6 +123,36 @@ class ImapClient(
         if (!folder.exists()) folder.create(Folder.HOLDS_MESSAGES)
         return folder.fullName
     }
+
+    /** A new top-level folder; null if one with that name exists. */
+    fun createFolder(name: String): String? {
+        val folder = store.getFolder(name)
+        if (folder.exists()) return null
+        if (!folder.create(Folder.HOLDS_MESSAGES)) throw MessagingException("server refused to create the folder")
+        return folder.fullName
+    }
+
+    /** Renames [from] (and the folders inside it) to [to] in the same parent; null if [to] exists. */
+    fun renameFolder(from: String, to: String): String? {
+        val folder = store.getFolder(from)
+        if (!folder.exists()) throw FolderNotFoundException(folder, from)
+        val parent = from.substringBeforeLast(folder.separator, "")
+        val target = store.getFolder(if (parent.isEmpty()) to else "$parent${folder.separator}$to")
+        if (target.exists()) return null
+        if (!folder.renameTo(target)) throw MessagingException("server refused to rename the folder")
+        return target.fullName
+    }
+
+    /** False (and nothing removed) if the folder holds mail or other folders. */
+    fun deleteEmptyFolder(name: String): Boolean {
+        val folder = store.getFolder(name) as IMAPFolder
+        if (!folder.exists()) return true
+        if (folder.messageCount > 0 || folder.list("%").isNotEmpty()) return false
+        if (!folder.delete(false)) throw MessagingException("server refused to delete the folder")
+        return true
+    }
+
+    fun separator(name: String): Char = store.getFolder(name).separator
 
     /** CONDSTORE (RFC 7162): the server numbers every change, so "nothing changed" costs one STATUS command. */
     val supportsCondstore: Boolean by lazy { store.hasCapability("CONDSTORE") || store.hasCapability("QRESYNC") }

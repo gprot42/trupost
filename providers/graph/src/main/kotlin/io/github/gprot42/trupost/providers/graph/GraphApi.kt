@@ -22,6 +22,7 @@ import retrofit2.http.Streaming
 import retrofit2.http.Url
 
 /** Microsoft Graph v1.0 mail surface. Every request asks for immutable IDs, so a message keeps its ID when moved. */
+@Suppress("TooManyFunctions") // one function per Graph endpoint
 interface GraphApi {
     @GET("me")
     suspend fun me(@Header("Authorization") auth: String): GraphUser
@@ -39,6 +40,16 @@ interface GraphApi {
 
     @GET("me/mailFolders/{folder}")
     suspend fun folder(@Header("Authorization") auth: String, @Path("folder") wellKnown: String): GraphFolder
+
+    @POST("me/mailFolders")
+    suspend fun createFolder(@Header("Authorization") auth: String, @Body folder: GraphFolderName): GraphFolder
+
+    @PATCH("me/mailFolders/{id}")
+    suspend fun renameFolder(@Header("Authorization") auth: String, @Path("id") id: String, @Body folder: GraphFolderName): GraphFolder
+
+    /** Outlook moves a deleted folder to Deleted Items. */
+    @DELETE("me/mailFolders/{id}")
+    suspend fun deleteFolder(@Header("Authorization") auth: String, @Path("id") id: String)
 
     /** First page or a nextLink/deltaLink returned by a previous page. */
     @GET
@@ -119,7 +130,16 @@ interface GraphApi {
 data class GraphUser(val mail: String? = null, val userPrincipalName: String? = null, val displayName: String? = null)
 
 @Serializable
-data class GraphFolder(val id: String, val displayName: String? = null, val isHidden: Boolean? = null)
+data class GraphFolder(
+    val id: String,
+    val displayName: String? = null,
+    val isHidden: Boolean? = null,
+    val totalItemCount: Int? = null,
+    val childFolderCount: Int? = null,
+)
+
+@Serializable
+data class GraphFolderName(val displayName: String)
 
 @Serializable
 // No default for timeZone: the JSON encoder drops fields equal to their default, and Graph needs it.

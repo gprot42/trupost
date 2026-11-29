@@ -611,4 +611,27 @@
     <string name="settings_keywords_message_buttons">buttons order reply forward archive delete bottom bar arrange</string>
     <string name="masked_save_key">Save</string>
     <string name="masked_needs_key">The service needs its API key (it was refused, or a restored backup didn\'t include it). Tap to enter it.</string>
+    <!-- Folders and labels -->
+    <string name="folders_title">Folders</string>
+    <string name="folders_labels_title">Labels</string>
+    <string name="folders_footer">Changes are made on the server, so your other mail apps see them too. Only empty folders can be deleted.</string>
+    <string name="folders_labels_footer">Changes are made in Gmail, so they show everywhere you use it. Deleting a label keeps the mail.</string>
+    <string name="folders_new">New folder</string>
+    <string name="folders_new_label">New label</string>
+    <string name="folders_tap_to_change">Tap to rename or delete</string>
+    <string name="folders_rename">Rename</string>
+    <string name="folders_delete">Delete</string>
+    <string name="folders_rename_title">Rename “%1$s”</string>
+    <string name="folders_delete_title">Delete “%1$s”?</string>
+    <string name="folders_delete_body">The folder is removed from the server. A folder that still has mail or other folders in it is left as it is: move or delete that first.</string>
+    <string name="folders_delete_label_body">The label is taken off every message and removed. The messages themselves stay where they are.</string>
+    <string name="folders_name">Name</string>
+    <string name="folders_save">Save</string>
+    <string name="folders_ok">OK</string>
+    <string name="folders_done">Done. Your folders are up to date.</string>
+    <string name="folders_done_label">Done. Your labels are up to date.</string>
+    <string name="folders_exists">There is already one with that name.</string>
+    <string name="folders_not_empty">That folder still has mail or other folders in it, so it was left as it is. Move or delete them first.</string>
+    <string name="folders_sign_in">Sign in to this account again, then try once more.</string>
+    <string name="folders_failed">That didn’t work: %1$s</string>
 </resources>

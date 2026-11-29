@@ -198,4 +198,11 @@
     <string name="masked_switched_off">%1$s está desligado. E-mails enviados para ele não chegarão mais.</string>
     <string name="masked_switched_on">%1$s está ligado de novo.</string>
     <string name="masked_switch_failed">Não foi possível falar com o serviço de endereços mascarados. Tente de novo daqui a pouco.</string>
+    <string name="thread_new_folder">Nova pasta…</string>
+    <string name="thread_new_folder_title">Nova pasta</string>
+    <string name="thread_new_label_title">Novo marcador</string>
+    <string name="thread_folder_name">Nome</string>
+    <string name="thread_folder_create">Criar e mover</string>
+    <string name="thread_folder_exists">Já existe uma pasta com esse nome.</string>
+    <string name="thread_folder_failed">Não foi possível criar a pasta. Verifique a conexão e tente novamente.</string>
 </resources>

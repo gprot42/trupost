@@ -596,4 +596,27 @@
     <string name="settings_keywords_message_buttons">botões ordem responder encaminhar arquivar excluir barra inferior</string>
     <string name="masked_save_key">Salvar</string>
     <string name="masked_needs_key">O serviço precisa da chave de API (foi recusada, ou um backup restaurado não a incluía). Toque para digitá-la.</string>
+    <!-- Folders and labels -->
+    <string name="folders_title">Pastas</string>
+    <string name="folders_labels_title">Marcadores</string>
+    <string name="folders_footer">As alterações são feitas no servidor, por isso também aparecem nos seus outros apps de e-mail. Só é possível excluir pastas vazias.</string>
+    <string name="folders_labels_footer">As alterações são feitas no Gmail, por isso aparecem em todos os lugares onde você o usa. Excluir um marcador mantém os e-mails.</string>
+    <string name="folders_new">Nova pasta</string>
+    <string name="folders_new_label">Novo marcador</string>
+    <string name="folders_tap_to_change">Toque para renomear ou excluir</string>
+    <string name="folders_rename">Renomear</string>
+    <string name="folders_delete">Excluir</string>
+    <string name="folders_rename_title">Renomear “%1$s”</string>
+    <string name="folders_delete_title">Excluir “%1$s”?</string>
+    <string name="folders_delete_body">A pasta é removida do servidor. Uma pasta que ainda tenha e-mails ou outras pastas fica como está: mova ou exclua esse conteúdo antes.</string>
+    <string name="folders_delete_label_body">O marcador é retirado de todas as mensagens e removido. As mensagens ficam onde estão.</string>
+    <string name="folders_name">Nome</string>
+    <string name="folders_save">Salvar</string>
+    <string name="folders_ok">OK</string>
+    <string name="folders_done">Pronto. Suas pastas estão atualizadas.</string>
+    <string name="folders_done_label">Pronto. Seus marcadores estão atualizados.</string>
+    <string name="folders_exists">Já existe um com esse nome.</string>
+    <string name="folders_not_empty">Essa pasta ainda tem e-mails ou outras pastas, por isso ficou como estava. Mova ou exclua esse conteúdo antes.</string>
+    <string name="folders_sign_in">Entre nesta conta novamente e tente outra vez.</string>
+    <string name="folders_failed">Não funcionou: %1$s</string>
 </resources>

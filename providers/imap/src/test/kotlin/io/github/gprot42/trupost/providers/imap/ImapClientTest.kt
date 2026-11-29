@@ -60,6 +60,29 @@ class ImapClientTest {
         )
 
     @Test
+    fun `folders can be made, renamed and removed only when empty`() {
+        client().use { c ->
+            assertEquals("Receipts", c.createFolder("Receipts"))
+            assertNull("a second one with the same name is refused", c.createFolder("Receipts"))
+            assertTrue("Receipts" in c.folders())
+
+            assertEquals("Bills", c.renameFolder("Receipts", "Bills"))
+            assertTrue("Bills" in c.folders())
+            assertFalse("Receipts" in c.folders())
+            assertNull("can't rename onto an existing folder", c.renameFolder("Bills", "Trash"))
+
+            c.append("Bills", MimeBuilder.build(msg("Invoice")), seen = true)
+            assertFalse("a folder with mail stays", c.deleteEmptyFolder("Bills"))
+            assertTrue("Bills" in c.folders())
+
+            c.createFolder("Empty")
+            assertTrue(c.deleteEmptyFolder("Empty"))
+            assertFalse("Empty" in c.folders())
+            assertTrue("already gone is fine", c.deleteEmptyFolder("Empty"))
+        }
+    }
+
+    @Test
     fun `wrong password is an authentication failure`() {
         try {
             client("nope").use { it.connect() }

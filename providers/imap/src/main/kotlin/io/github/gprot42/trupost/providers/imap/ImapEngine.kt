@@ -31,6 +31,9 @@ import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.security.TokenStore
+import io.github.gprot42.trupost.core.sync.FolderEditing
+import io.github.gprot42.trupost.core.sync.FolderExistsException
+import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.RemoteDraft
 import io.github.gprot42.trupost.core.sync.RemoteFolder
@@ -68,7 +71,7 @@ class ImapEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine, ServerDrafts {
+) : MailEngine, ServerDrafts, FolderEditing {
 
     override val provider = Provider.IMAP
 
@@ -299,6 +302,36 @@ class ImapEngine @Inject constructor(
             setOfNotNull(roles.inbox, roles.sent, roles.trash, roles.archive, roles.spam, roles.drafts, "Drafts", "Outbox")
         c.folders().filter { f -> system.none { it.equals(f, ignoreCase = true) } && !f.equals("INBOX", ignoreCase = true) }
             .map { RemoteFolder(SystemLabels.FOLDER_PREFIX + it, it, isLabel = false) }
+    }
+
+    override suspend fun createFolder(account: Account, name: String): RemoteFolder = withClient(account) { c, _ ->
+        val made = c.createFolder(name.trim()) ?: throw FolderExistsException(name)
+        RemoteFolder(SystemLabels.FOLDER_PREFIX + made, made, isLabel = false)
+    }
+
+    /**
+     * IMAP names a message by its folder's path, so the copies kept here of mail in the old folder (and folders
+     * inside it) are dropped and fetched again under the new name.
+     */
+    override suspend fun renameFolder(account: Account, labelId: String, name: String): RemoteFolder = withClient(account) { c, _ ->
+        val old = labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+        val separator = c.separator(old)
+        val renamed = c.renameFolder(old, name.trim()) ?: throw FolderExistsException(name)
+        forgetFolder(account, old, separator)
+        RemoteFolder(SystemLabels.FOLDER_PREFIX + renamed, renamed, isLabel = false)
+    }
+
+    override suspend fun deleteFolder(account: Account, labelId: String) = withClient(account) { c, _ ->
+        val name = labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+        val separator = c.separator(name)
+        if (!c.deleteEmptyFolder(name)) throw FolderNotEmptyException()
+        forgetFolder(account, name, separator)
+    }
+
+    private suspend fun forgetFolder(account: Account, folder: String, separator: Char) {
+        val acct = account.id.value
+        val stale = messageDao.remoteIdsWithPrefix(acct, "$folder${ImapRef.SEP}") + messageDao.remoteIdsWithPrefix(acct, "$folder$separator")
+        stale.chunked(SQL_CHUNK).forEach { messageDao.deleteByRemoteIds(acct, it) }
     }
 
     override suspend fun syncLabel(account: Account, labelId: String, window: Duration) = withClient(account) { c, _ ->

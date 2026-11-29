@@ -588,4 +588,27 @@
     <string name="settings_keywords_message_buttons">schaltflächen reihenfolge antworten weiterleiten archivieren löschen leiste unten</string>
     <string name="masked_save_key">Speichern</string>
     <string name="masked_needs_key">Der Dienst braucht seinen API-Schlüssel (er wurde abgelehnt, oder eine wiederhergestellte Sicherung enthielt ihn nicht). Tippe, um ihn einzugeben.</string>
+    <!-- Folders and labels -->
+    <string name="folders_title">Ordner</string>
+    <string name="folders_labels_title">Labels</string>
+    <string name="folders_footer">Änderungen werden auf dem Server vorgenommen, deine anderen Mail-Apps sehen sie also auch. Nur leere Ordner können gelöscht werden.</string>
+    <string name="folders_labels_footer">Änderungen werden in Gmail vorgenommen und sind überall sichtbar, wo du es nutzt. Beim Löschen eines Labels bleiben die Mails erhalten.</string>
+    <string name="folders_new">Neuer Ordner</string>
+    <string name="folders_new_label">Neues Label</string>
+    <string name="folders_tap_to_change">Tippen zum Umbenennen oder Löschen</string>
+    <string name="folders_rename">Umbenennen</string>
+    <string name="folders_delete">Löschen</string>
+    <string name="folders_rename_title">„%1$s“ umbenennen</string>
+    <string name="folders_delete_title">„%1$s“ löschen?</string>
+    <string name="folders_delete_body">Der Ordner wird vom Server entfernt. Ein Ordner, der noch Mails oder andere Ordner enthält, bleibt, wie er ist: Verschiebe oder lösche sie zuerst.</string>
+    <string name="folders_delete_label_body">Das Label wird von allen Nachrichten entfernt und gelöscht. Die Nachrichten selbst bleiben, wo sie sind.</string>
+    <string name="folders_name">Name</string>
+    <string name="folders_save">Speichern</string>
+    <string name="folders_ok">OK</string>
+    <string name="folders_done">Erledigt. Deine Ordner sind auf dem neuesten Stand.</string>
+    <string name="folders_done_label">Erledigt. Deine Labels sind auf dem neuesten Stand.</string>
+    <string name="folders_exists">Es gibt schon einen mit diesem Namen.</string>
+    <string name="folders_not_empty">Dieser Ordner enthält noch Mails oder andere Ordner und wurde deshalb nicht verändert. Verschiebe oder lösche sie zuerst.</string>
+    <string name="folders_sign_in">Melde dich erneut bei diesem Konto an und versuche es noch einmal.</string>
+    <string name="folders_failed">Das hat nicht geklappt: %1$s</string>
 </resources>

@@ -122,6 +122,28 @@ interface ServerDrafts {
     suspend fun fetchDraft(account: Account, remoteId: String): ByteArray?
 }
 
+/**
+ * For engines that can make, rename and remove the user's own folders (IMAP, Outlook, JMAP) or labels (Gmail).
+ * Never used on Inbox, Sent, Trash and the like: only what [MailEngine.listFolders] returns.
+ */
+interface FolderEditing {
+    /** Throws [FolderExistsException] if there is already one with that name. */
+    suspend fun createFolder(account: Account, name: String): RemoteFolder
+
+    /** The folder under its new name; its labelId may change (IMAP names folders by their path). */
+    suspend fun renameFolder(account: Account, labelId: String, name: String): RemoteFolder
+
+    /**
+     * Removes a folder. A folder that still holds mail, or other folders, is refused with [FolderNotEmptyException]
+     * so nothing is lost by accident; a Gmail label can always go, since the mail itself stays.
+     */
+    suspend fun deleteFolder(account: Account, labelId: String)
+}
+
+class FolderExistsException(name: String) : Exception("a folder called \"$name\" already exists")
+
+class FolderNotEmptyException : Exception("folder isn't empty")
+
 /** A draft's copy on the server. [version] changes whenever its content does. */
 data class RemoteDraft(val remoteId: String, val version: String)
 

@@ -9,6 +9,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Header
@@ -16,6 +17,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 /** Minimal Gmail REST v1 surface. Every call takes the access token so one client serves all accounts. */
+@Suppress("TooManyFunctions") // one function per Gmail endpoint
 interface GmailApi {
 
     @GET("gmail/v1/users/me/profile")
@@ -33,6 +35,16 @@ interface GmailApi {
 
     @GET("gmail/v1/users/me/labels")
     suspend fun labels(@Header("Authorization") auth: String): LabelsResponse
+
+    @POST("gmail/v1/users/me/labels")
+    suspend fun createLabel(@Header("Authorization") auth: String, @Body label: NewLabel): GmailLabel
+
+    @PATCH("gmail/v1/users/me/labels/{id}")
+    suspend fun renameLabel(@Header("Authorization") auth: String, @Path("id") id: String, @Body label: NewLabel): GmailLabel
+
+    /** Takes the label off every message; the messages themselves stay. */
+    @DELETE("gmail/v1/users/me/labels/{id}")
+    suspend fun deleteLabel(@Header("Authorization") auth: String, @Path("id") id: String)
 
     /** Verified addresses you can send from. Readable with gmail.modify. */
     @GET("gmail/v1/users/me/settings/sendAs")
@@ -119,6 +131,10 @@ data class LabelsResponse(val labels: List<GmailLabel>? = null)
 /** type is "system" (INBOX, SPAM…) or "user". */
 @Serializable
 data class GmailLabel(val id: String, val name: String, val type: String? = null)
+
+/** A label to make or rename. Gmail shows a new label in its list and on messages unless told otherwise. */
+@Serializable
+data class NewLabel(val name: String)
 
 @Serializable
 data class SendAsResponse(val sendAs: List<GmailSendAs>? = null)

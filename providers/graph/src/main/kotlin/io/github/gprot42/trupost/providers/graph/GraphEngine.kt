@@ -19,6 +19,9 @@ import io.github.gprot42.trupost.core.model.OutgoingMessage
 import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.model.SearchFilters
+import io.github.gprot42.trupost.core.sync.FolderEditing
+import io.github.gprot42.trupost.core.sync.FolderExistsException
+import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.RemoteDraft
@@ -62,7 +65,7 @@ class GraphEngine @Inject constructor(
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
-) : MailEngine, ServerDrafts {
+) : MailEngine, ServerDrafts, FolderEditing {
 
     override val provider = Provider.MICROSOFT
 
@@ -81,6 +84,42 @@ class GraphEngine @Inject constructor(
         api.folders(bearer).value
             .filter { it.id !in system && it.isHidden != true && !it.displayName.isNullOrBlank() }
             .map { RemoteFolder(SystemLabels.FOLDER_PREFIX + it.id, it.displayName.orEmpty(), isLabel = false) }
+    }
+
+    override suspend fun createFolder(account: Account, name: String): RemoteFolder = withAuth(account) { bearer ->
+        val made = folderCall(name) { api.createFolder(bearer, GraphFolderName(name.trim())) }
+        RemoteFolder(SystemLabels.FOLDER_PREFIX + made.id, made.displayName ?: name.trim(), isLabel = false)
+    }
+
+    override suspend fun renameFolder(account: Account, labelId: String, name: String): RemoteFolder = withAuth(account) { bearer ->
+        val id = labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+        val renamed = folderCall(name) { api.renameFolder(bearer, id, GraphFolderName(name.trim())) }
+        RemoteFolder(labelId, renamed.displayName ?: name.trim(), isLabel = false)
+    }
+
+    override suspend fun deleteFolder(account: Account, labelId: String) = withAuth(account) { bearer ->
+        val id = labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+        val folder = try {
+            api.folder(bearer, id)
+        } catch (e: HttpException) {
+            if (e.code() == HTTP_NOT_FOUND) return@withAuth
+            throw e
+        }
+        if ((folder.totalItemCount ?: 0) > 0 || (folder.childFolderCount ?: 0) > 0) throw FolderNotEmptyException()
+        try {
+            api.deleteFolder(bearer, id)
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+        }
+    }
+
+    /** Outlook answers 409 (ErrorFolderExists) for a name already in use, and 400 for one it won't take. */
+    private inline fun <T> folderCall(name: String, block: () -> T): T = try {
+        block()
+    } catch (e: HttpException) {
+        if (e.code() == HTTP_CONFLICT) throw FolderExistsException(name)
+        if (e.code() == HTTP_BAD_REQUEST) throw PermanentFailureException("Outlook refused the folder name", e)
+        throw e
     }
 
     override suspend fun syncLabel(account: Account, labelId: String, window: Duration) = withAuth(account) { bearer ->
@@ -412,6 +451,8 @@ class GraphEngine @Inject constructor(
     companion object {
         private const val SEARCH_LIMIT = 25
         private const val HTTP_NOT_FOUND = 404
+        private const val HTTP_CONFLICT = 409
+        private const val HTTP_BAD_REQUEST = 400
         /** Well-known Graph folder names and the labels they become. */
         val FOLDERS = listOf(
             "inbox" to SystemLabels.INBOX,

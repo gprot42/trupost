@@ -25,6 +25,9 @@ import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.SearchFilters
 import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.security.TokenStore
+import io.github.gprot42.trupost.core.sync.FolderEditing
+import io.github.gprot42.trupost.core.sync.FolderExistsException
+import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.PermanentFailureException
@@ -66,7 +69,7 @@ class JmapEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine, ServerDrafts {
+) : MailEngine, ServerDrafts, FolderEditing {
     override val provider = Provider.JMAP
 
     /** How a client is made; tests point it at a server that advertises an address they can't reach directly. */
@@ -425,6 +428,43 @@ class JmapEngine @Inject constructor(
         val system = boxes.byRole.values.toSet()
         boxes.names.filterKeys { it !in system }.map { (id, name) -> RemoteFolder(SystemLabels.FOLDER_PREFIX + id, name, isLabel = false) }
             .sortedBy { it.name.lowercase() }
+    }
+
+    override suspend fun createFolder(account: Account, name: String): RemoteFolder = withClient(account) { c ->
+        val clean = name.trim()
+        if (mailboxes(c).names.values.any { it.equals(clean, ignoreCase = true) }) throw FolderExistsException(clean)
+        val r = c.call("Mailbox/set" to buildJsonObject { put("create", buildJsonObject { put("n", buildJsonObject { put("name", clean) }) }) })
+            .getValue("c0")
+        r.obj("notCreated")?.takeIf { it.isNotEmpty() }?.let { throw PermanentFailureException("server refused the folder: $it") }
+        val id = r.obj("created")?.get("n")?.jsonObject?.string("id") ?: throw PermanentFailureException("server gave the folder no id")
+        RemoteFolder(SystemLabels.FOLDER_PREFIX + id, clean, isLabel = false)
+    }
+
+    override suspend fun renameFolder(account: Account, labelId: String, name: String): RemoteFolder = withClient(account) { c ->
+        val id = labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+        val clean = name.trim()
+        if (mailboxes(c).names.any { (other, n) -> other != id && n.equals(clean, ignoreCase = true) }) throw FolderExistsException(clean)
+        val r = c.call("Mailbox/set" to buildJsonObject { put("update", buildJsonObject { put(id, buildJsonObject { put("name", clean) }) }) })
+            .getValue("c0")
+        r.obj("notUpdated")?.takeIf { it.isNotEmpty() }?.let { throw PermanentFailureException("server refused the new name: $it") }
+        RemoteFolder(labelId, clean, isLabel = false)
+    }
+
+    /** onDestroyRemoveEmails false: the server refuses (mailboxHasEmail) rather than deleting mail with the folder. */
+    override suspend fun deleteFolder(account: Account, labelId: String) = withClient(account) { c ->
+        val id = labelId.removePrefix(SystemLabels.FOLDER_PREFIX)
+        val r = c.call(
+            "Mailbox/set" to buildJsonObject {
+                put("destroy", buildJsonArray { add(id) })
+                put("onDestroyRemoveEmails", false)
+            },
+        ).getValue("c0")
+        val error = r.obj("notDestroyed")?.get(id)?.jsonObject?.string("type") ?: return@withClient
+        when (error) {
+            "notFound" -> Unit
+            "mailboxHasEmail", "mailboxHasChild" -> throw FolderNotEmptyException()
+            else -> throw PermanentFailureException("server refused to delete the folder: $error")
+        }
     }
 
     /** New mail pushed by the server while the app listens; ends quietly if the server has no push. */

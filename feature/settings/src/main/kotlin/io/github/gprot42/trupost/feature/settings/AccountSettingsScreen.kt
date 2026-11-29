@@ -183,6 +183,8 @@ fun AccountSettingsRoute(
                 onSound = { runCatching { context.startActivity(viewModel.soundSettings(account)) } },
             )
 
+            if (!account.needsReauth) FolderSection(account)
+
             PgpSection(account)
             SmimeSection(account)
             ExportSection(account)

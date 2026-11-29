@@ -596,4 +596,27 @@
     <string name="settings_keywords_message_buttons">botones orden responder reenviar archivar eliminar barra inferior</string>
     <string name="masked_save_key">Guardar</string>
     <string name="masked_needs_key">El servicio necesita su clave de API (fue rechazada, o una copia restaurada no la incluía). Toca para escribirla.</string>
+    <!-- Folders and labels -->
+    <string name="folders_title">Carpetas</string>
+    <string name="folders_labels_title">Etiquetas</string>
+    <string name="folders_footer">Los cambios se hacen en el servidor, así que también los verás en tus otras apps de correo. Solo se pueden eliminar las carpetas vacías.</string>
+    <string name="folders_labels_footer">Los cambios se hacen en Gmail, así que se ven en todos los sitios donde lo uses. Al eliminar una etiqueta, el correo se conserva.</string>
+    <string name="folders_new">Nueva carpeta</string>
+    <string name="folders_new_label">Nueva etiqueta</string>
+    <string name="folders_tap_to_change">Toca para cambiar el nombre o eliminar</string>
+    <string name="folders_rename">Cambiar nombre</string>
+    <string name="folders_delete">Eliminar</string>
+    <string name="folders_rename_title">Cambiar el nombre de «%1$s»</string>
+    <string name="folders_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="folders_delete_body">La carpeta se elimina del servidor. Si todavía contiene correo u otras carpetas, se deja como está: muévelos o elimínalos antes.</string>
+    <string name="folders_delete_label_body">La etiqueta se quita de todos los mensajes y se elimina. Los mensajes se quedan donde están.</string>
+    <string name="folders_name">Nombre</string>
+    <string name="folders_save">Guardar</string>
+    <string name="folders_ok">Aceptar</string>
+    <string name="folders_done">Hecho. Tus carpetas están al día.</string>
+    <string name="folders_done_label">Hecho. Tus etiquetas están al día.</string>
+    <string name="folders_exists">Ya hay una con ese nombre.</string>
+    <string name="folders_not_empty">Esa carpeta todavía contiene correo u otras carpetas, así que se ha dejado como estaba. Muévelos o elimínalos antes.</string>
+    <string name="folders_sign_in">Vuelve a iniciar sesión en esta cuenta e inténtalo otra vez.</string>
+    <string name="folders_failed">No ha funcionado: %1$s</string>
 </resources>
