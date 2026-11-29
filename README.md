@@ -16,6 +16,15 @@ Fastmail, your company's own Exchange server, and any other JMAP, IMAP or POP3 a
 
 The screenshots show the made-up mailbox of the local test server, not anyone's real mail.
 
+## Install
+
+Download the APK from [Releases](https://github.com/gprot42/trupost/releases) and open it on your phone (Android 8 or
+later; allow installing from your browser or file manager when asked). Releases from 0.2.2 on are signed with the
+project's key; the certificate's SHA-256 fingerprint is
+`1A:7A:D8:E3:78:11:0D:CF:D6:33:0C:EC:8B:B4:61:BB:CB:FA:F0:2B:87:21:D6:2C:5C:E0:86:37:2F:EC:A3:E9`, and each
+release lists its APK's checksum. Earlier test builds were debug builds that install as a separate app; to move
+over, back up the app's setup in the old one (Settings) and restore it in the new one.
+
 ## Why Trupost
 
 Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
@@ -91,7 +100,7 @@ switch that on, and stay on the phone.
 - Search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
 - Calendar invitations: answer, propose a new time, add to your calendar
 - Previews of photos and the first page of PDFs, drawn on the phone; files are only fetched for a preview when your attachment download setting allows it, or when you tap Preview
-- Snooze, star, archive, move, labels and folders, swipe actions you choose
+- Snooze, star, archive, move, labels and folders, swipe actions you choose (the right-to-left swipe does nothing until you pick an action, so mail isn't archived by accident while scrolling)
 - The buttons under a message (Delete, Reply, Forward, Archive) in the order you choose
 - Back from Drafts or any other mailbox returns to the inbox instead of closing the app
 - Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
@@ -169,8 +178,9 @@ There is one build for everyone, wherever it is installed from, and it contains 
 `./gradlew :app:assembleRelease`. Publishing on F-Droid is described in [docs/fdroid.md](docs/fdroid.md). How layouts are checked on phones, foldables and tablets is in
 [docs/screen-sizes.md](docs/screen-sizes.md).
 
-Gmail with an app password needs no setup. One-tap Google sign-in needs an OAuth client registered once by whoever
-builds the app, and Outlook needs a Microsoft app registration.
+Gmail with an app password needs no setup. Google sign-in in the browser needs an OAuth client registered once for
+the key that signs the build ([docs/gmail-setup.md](docs/gmail-setup.md)), and Outlook needs a Microsoft app
+registration.
 
 ## Documentation
 
