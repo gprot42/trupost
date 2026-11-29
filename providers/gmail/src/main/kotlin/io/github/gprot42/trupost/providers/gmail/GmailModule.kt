@@ -12,12 +12,19 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import io.github.gprot42.trupost.core.common.NetworkRoute
 
+/** The Gmail API's own HTTP client, kept apart from the app's others. */
+@javax.inject.Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class GmailHttp
+
 @Module
 @InstallIn(SingletonComponent::class)
 object GmailNetworkModule {
+    /** One connection pool for the API and its batch calls. */
     @Provides
     @Singleton
-    fun provideGmailApi(): GmailApi = GmailApi.create(
+    @GmailHttp
+    fun provideGmailHttp(): OkHttpClient =
         // Deliberately no HTTP logging interceptor: bodies contain mail and headers contain tokens.
         OkHttpClient.Builder()
             .addInterceptor(GmailPacing())
@@ -30,8 +37,15 @@ object GmailNetworkModule {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .pingInterval(15, TimeUnit.SECONDS)
-            .build(),
-    )
+            .build()
+
+    @Provides
+    @Singleton
+    fun provideGmailApi(@GmailHttp http: OkHttpClient): GmailApi = GmailApi.create(http)
+
+    @Provides
+    @Singleton
+    fun provideGmailBatch(@GmailHttp http: OkHttpClient): GmailBatch = GmailBatch(http)
 }
 
 @Module

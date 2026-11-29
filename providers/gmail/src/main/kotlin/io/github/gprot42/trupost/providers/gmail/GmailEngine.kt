@@ -33,6 +33,7 @@ import io.github.gprot42.trupost.core.sync.SyncResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jsoup.parser.Parser
@@ -49,6 +50,7 @@ class GmailEngine @Inject constructor(
     private val accountDao: AccountDao,
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
+    private val batch: GmailBatch,
 ) : MailEngine, ServerDrafts, FolderEditing, ServerBlocking {
 
     override val provider = Provider.GMAIL
@@ -345,41 +347,98 @@ class GmailEngine @Inject constructor(
         }
     }
 
-    /** Fetches metadata for [remoteIds] in parallel and stores them. Returns how many were stored. */
+    /**
+     * Fetches metadata for [remoteIds] and stores it, newest first as listed. Returns how many were stored.
+     * Goes [BATCH_SIZE] at a time through Gmail's batch endpoint, paced to stay under Google's per-user limit;
+     * lookups Google turns away for speed are asked for again after a pause. If a batch call itself fails, that
+     * part falls back to one request per message.
+     */
     private suspend fun fetchAndStore(account: Account, auth: String, remoteIds: List<String>): Int {
         if (remoteIds.isEmpty()) return 0
-        val permits = Semaphore(PARALLEL_REQUESTS)
-        var stored = 0
-        for (chunk in remoteIds.chunked(SQL_CHUNK)) {
-            val messages = coroutineScope {
-                chunk.map { id ->
-                    async {
-                        permits.withPermit {
-                            try {
-                                api.getMessage(auth, id, GmailApi.FORMAT_METADATA, METADATA_HEADERS)
-                            } catch (e: HttpException) {
-                                if (e.code() == 404) null else throw e // deleted since it was listed
-                            }
-                        }
-                    }
-                }.awaitAll().filterNotNull()
-                    // Drafts live in the Drafts list (see listDrafts), never among a conversation's messages.
-                    .filterNot { DRAFT_LABEL in it.labelIds.orEmpty() }
-            }
-            val gone = chunk.toSet() - messages.map { it.id }.toSet()
-            if (gone.isNotEmpty()) messageDao.delete(gone.map { localId(account, it) })
-
-            // Messages with unconfirmed local edits keep their local state until the edit is applied.
-            val pending = pendingOpDao.pendingMessageIds(account.id.value).toSet()
-            val fresh = messages.filter { localId(account, it.id) !in pending }
-            val rows = fresh.map { it.toEntity(account) }
-            val labels = fresh.flatMap { m ->
-                m.labelIds.orEmpty().map { MessageLabelEntity(localId(account, m.id), it) }
-            }
-            messageDao.upsertWithLabels(rows, labels)
-            stored += rows.size
+        val pace = BatchPace()
+        var round = 0
+        var (stored, again) = batchRound(account, auth, remoteIds, pace)
+        while (again.isNotEmpty() && round < MAX_BATCH_ROUNDS) {
+            delay(BATCH_BACKOFF_MS shl round)
+            round++
+            val (more, left) = batchRound(account, auth, again, pace)
+            stored += more
+            again = left
+        }
+        if (again.isNotEmpty()) {
+            // Still unanswered after the pauses: the slow way, which has its own pacing and retries.
+            SyncTiming.note("gmail batch: ${again.size} unanswered; one by one")
+            stored += fetchOneByOne(account, auth, again)
         }
         return stored
+    }
+
+    /** Keeps batch calls under Google's per-user limit: each lookup counts, so the gap grows with the batch. */
+    private class BatchPace {
+        private var last = 0L
+
+        suspend fun before(lookups: Int) {
+            val wait = last + lookups * MS_PER_LOOKUP - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            last = System.currentTimeMillis()
+        }
+    }
+
+    /** One pass over [ids] in batches: how many were stored, and which to ask for again. */
+    private suspend fun batchRound(account: Account, auth: String, ids: List<String>, pace: BatchPace): Pair<Int, List<String>> {
+        var stored = 0
+        val again = mutableListOf<String>()
+        for (chunk in ids.chunked(BATCH_SIZE)) {
+            pace.before(chunk.size)
+            val result = try {
+                batch.metadata(auth, chunk, METADATA_HEADERS)
+            } catch (e: GmailUnauthorizedException) {
+                throw ReauthRequiredException(account.id, e)
+            } catch (e: java.io.IOException) {
+                MailLog.w(TAG, "batch failed; fetching one by one", e)
+                SyncTiming.note("gmail batch failed (${e.javaClass.simpleName}); one by one for ${chunk.size}")
+                null
+            }
+            if (result == null) {
+                stored += fetchOneByOne(account, auth, chunk)
+            } else {
+                stored += store(account, result.messages, result.gone)
+                again += result.retry
+            }
+        }
+        return stored to again
+    }
+
+    /** The slow way, one request per message: only when a batch call fails outright. */
+    private suspend fun fetchOneByOne(account: Account, auth: String, remoteIds: List<String>): Int {
+        val permits = Semaphore(PARALLEL_REQUESTS)
+        val messages = coroutineScope {
+            remoteIds.map { id ->
+                async {
+                    permits.withPermit {
+                        try {
+                            api.getMessage(auth, id, GmailApi.FORMAT_METADATA, METADATA_HEADERS)
+                        } catch (e: HttpException) {
+                            if (e.code() == 404) null else throw e // deleted since it was listed
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        return store(account, messages, remoteIds.toSet() - messages.map { it.id }.toSet())
+    }
+
+    private suspend fun store(account: Account, fetched: List<GmailMessage>, gone: Set<String>): Int {
+        if (gone.isNotEmpty()) messageDao.delete(gone.map { localId(account, it) })
+        // Drafts live in the Drafts list (see listDrafts), never among a conversation's messages.
+        val messages = fetched.filterNot { DRAFT_LABEL in it.labelIds.orEmpty() }
+        // Messages with unconfirmed local edits keep their local state until the edit is applied.
+        val pending = pendingOpDao.pendingMessageIds(account.id.value).toSet()
+        val fresh = messages.filter { localId(account, it.id) !in pending }
+        val rows = fresh.map { it.toEntity(account) }
+        val labels = fresh.flatMap { m -> m.labelIds.orEmpty().map { MessageLabelEntity(localId(account, m.id), it) } }
+        messageDao.upsertWithLabels(rows, labels)
+        return rows.size
     }
 
     private fun GmailMessage.toEntity(account: Account): MessageEntity {
@@ -430,6 +489,14 @@ class GmailEngine @Inject constructor(
         const val MAX_INITIAL_MESSAGES = 2_000
         const val LABEL_FETCH = 200
         const val PARALLEL_REQUESTS = 8
+
+        /** Lookups per batch call; Google suggests no more than 50. */
+        const val BATCH_SIZE = 40
+
+        /** Google allows about 50 lookups a second per user; this keeps to 40. */
+        const val MS_PER_LOOKUP = 25L
+        const val MAX_BATCH_ROUNDS = 3
+        const val BATCH_BACKOFF_MS = 2_000L
         const val SQL_CHUNK = 200
         val METADATA_HEADERS = listOf(
             "From", "To", "Cc", "Reply-To", "Subject", "Date", "Message-ID", "References",
