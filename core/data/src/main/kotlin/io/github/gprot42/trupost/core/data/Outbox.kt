@@ -195,6 +195,20 @@ class DraftRepository @Inject constructor(
         return ComposeHtml.forSending(draft.bodyHtml, draft.body, original)
     }
 
+    /**
+     * A reply typed into a notification: the usual reply (recipients, subject, threading, signature, quote) with
+     * [text] at the top, sent after the undo delay like any other. With [encrypt] (the conversation was encrypted)
+     * it is kept sealed, so it goes out encrypted, or waits in the outbox saying why if it can't be.
+     */
+    suspend fun replyFromNotification(messageId: MessageId, text: String, encrypt: Boolean): Int {
+        val draft = createReply(messageId, ReplyMode.REPLY)
+        val row = checkNotNull(draftDao.get(draft.id)).draft
+        val plain = text.trim() + "\n" + row.body
+        val body = if (encrypt) crypto.sealDraft(row.accountId, plain) ?: plain else plain
+        draftDao.upsert(row.copy(body = body, bodyHtml = null, updatedAtMillis = System.currentTimeMillis()))
+        return send(draft.id)
+    }
+
     suspend fun createNew(accountId: AccountId): Draft {
         val account = checkNotNull(accountDao.get(accountId.value)) { "account gone" }
         val draft = DraftEntity(

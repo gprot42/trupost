@@ -1,5 +1,7 @@
 package io.github.gprot42.trupost.core.data
 
+import io.github.gprot42.trupost.core.model.MessageId
+import androidx.core.app.RemoteInput
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
@@ -164,6 +166,8 @@ class Notifier @Inject constructor(
                         .build(),
                 )
                 .setContentIntent(openThread(ThreadId(threadId)))
+                // Reply in the notification itself (and from a watch, which shows notification actions).
+                .addAction(replyAction(threadId, latest.id, id))
                 .addAction(0, context.getString(R.string.notif_archive), action(NotificationActionReceiver.ACTION_ARCHIVE, threadId, id))
                 .addAction(0, context.getString(R.string.notif_mark_read), action(NotificationActionReceiver.ACTION_READ, threadId, id))
             if (ms.size > 1) builder.setNumber(ms.size)
@@ -209,6 +213,26 @@ class Notifier @Inject constructor(
         return PendingIntent.getBroadcast(context, (action + threadId).hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    private fun replyAction(threadId: String, messageId: String, notificationId: Int): NotificationCompat.Action {
+        val intent = Intent(context, NotificationActionReceiver::class.java)
+            .setAction(NotificationActionReceiver.ACTION_REPLY)
+            .putExtra(EXTRA_THREAD_ID, threadId)
+            .putExtra(NotificationActionReceiver.EXTRA_MESSAGE_ID, messageId)
+            .putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        // Mutable: Android adds the typed text to it.
+        val pending = PendingIntent.getBroadcast(
+            context, (NotificationActionReceiver.ACTION_REPLY + threadId).hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        val input = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY_TEXT).setLabel(context.getString(R.string.notif_reply_hint)).build()
+        return NotificationCompat.Action.Builder(0, context.getString(R.string.notif_reply), pending)
+            .addRemoteInput(input)
+            .setAllowGeneratedReplies(false)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .build()
+    }
+
     @android.annotation.SuppressLint("MissingPermission") // checked in canPost()
     private fun notifySafely(id: Int, notification: android.app.Notification) {
         if (!canPost()) return
@@ -227,6 +251,14 @@ class Notifier @Inject constructor(
 class NotificationActionReceiver : BroadcastReceiver() {
     @Inject lateinit var actions: MailActions
 
+    @Inject lateinit var drafts: DraftRepository
+
+    @Inject lateinit var mail: MailRepository
+
+    @Inject lateinit var pgpMail: PgpMail
+
+    @Inject lateinit var smimeMail: SmimeMail
+
     override fun onReceive(context: Context, intent: Intent) {
         val threadId = intent.getStringExtra(Notifier.EXTRA_THREAD_ID) ?: return
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
@@ -236,6 +268,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_ARCHIVE -> actions.archive(listOf(ThreadId(threadId)))
                     ACTION_READ -> actions.setRead(listOf(ThreadId(threadId)), read = true)
+                    ACTION_REPLY -> reply(intent, threadId)
                 }
                 NotificationManagerCompat.from(context).cancel(notificationId)
             } finally {
@@ -244,7 +277,21 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
     }
 
+    /** Sends what was typed, then marks the conversation read: you've answered it. */
+    private suspend fun reply(intent: Intent, threadId: String) {
+        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY_TEXT)?.toString()?.takeIf { it.isNotBlank() } ?: return
+        val messageId = MessageId(intent.getStringExtra(EXTRA_MESSAGE_ID) ?: return)
+        val original = mail.messageDetail(messageId)
+        // An encrypted conversation is answered encrypted, never in the clear.
+        val encrypted = original != null && (pgpMail.looksEncrypted(original) || smimeMail.mayBeEncrypted(original))
+        drafts.replyFromNotification(messageId, text, encrypt = encrypted)
+        actions.setRead(listOf(ThreadId(threadId)), read = true)
+    }
+
     companion object {
+        const val ACTION_REPLY = "io.github.gprot42.trupost.action.REPLY"
+        const val KEY_REPLY_TEXT = "reply_text"
+        const val EXTRA_MESSAGE_ID = "message_id"
         const val ACTION_ARCHIVE = "io.github.gprot42.trupost.action.ARCHIVE"
         const val ACTION_READ = "io.github.gprot42.trupost.action.READ"
         const val EXTRA_NOTIFICATION_ID = "notification_id"

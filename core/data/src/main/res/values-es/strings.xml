@@ -32,4 +32,6 @@
         <item quantity="many">%d conversaciones nuevas</item>
         <item quantity="other">%d conversaciones nuevas</item>
     </plurals>
+    <string name="notif_reply">Responder</string>
+    <string name="notif_reply_hint">Tu respuesta</string>
 </resources>

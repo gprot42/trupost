@@ -31,4 +31,6 @@
         <item quantity="one">%d neue Unterhaltung</item>
         <item quantity="other">%d neue Unterhaltungen</item>
     </plurals>
+    <string name="notif_reply">Antworten</string>
+    <string name="notif_reply_hint">Deine Antwort</string>
 </resources>

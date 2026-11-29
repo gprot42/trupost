@@ -30,6 +30,9 @@ class SmimeMail @Inject constructor(
 ) {
     fun concerns(message: MessageDetail): Boolean = container(message) != null || signature(message) != null
 
+    /** Carries an S/MIME container, which is usually encrypted (sometimes only signed): answer it encrypted to be safe. */
+    fun mayBeEncrypted(message: MessageDetail): Boolean = container(message) != null
+
     fun visibleAttachments(message: MessageDetail): List<Attachment> = message.attachments.filterNot { isSmimePart(it) }
 
     suspend fun open(message: MessageDetail): OpenedMail {
