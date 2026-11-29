@@ -74,7 +74,7 @@ fun CompassRefreshIndicator(state: PullToRefreshState, isRefreshing: Boolean, mo
     if (!isRefreshing && fraction <= 0f) return
     Box(
         modifier.graphicsLayer {
-            val reach = PullToRefreshDefaults.PositionalThreshold.toPx()
+            val reach = (PullToRefreshDefaults.PositionalThreshold + RestingDrop).toPx()
             val pulled = if (isRefreshing) reach else min(fraction, 1f) * reach
             translationY = pulled - size.height * Half
             val grow = if (isRefreshing) 1f else min(fraction, 1f)
@@ -167,7 +167,10 @@ private const val MaxSweep = 200f
 private const val MaxPullSweep = 300f
 private const val QuarterTurn = 90f
 private const val Half = 0.5f
-private val IndicatorSize = 44.dp
+private val IndicatorSize = 88.dp
+
+/** How far below the top the compass rests while refreshing: the pull distance plus a little, so all of it shows. */
+private val RestingDrop = 32.dp
 
 // Proportions of the radius, measured off the design.
 private const val Face = 0.86f

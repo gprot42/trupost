@@ -260,7 +260,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
         val pullState = rememberPullToRefreshState()
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                state.loading -> CompassSpinner(Modifier.align(Alignment.Center))
+                state.loading -> CompassSpinner(Modifier.align(Alignment.Center), size = 112.dp)
                 !state.hasAccounts -> {
                     Welcome(actions, Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.TopEnd).padding(Space.xs)) { SettingsButton(actions.onOpenSettings) }
