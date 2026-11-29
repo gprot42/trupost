@@ -120,6 +120,13 @@ class MaskedAddresses @Inject constructor(
         AddMaskedResult.Failed(detail(e))
     }
 
+    /** A new key for a service that refused the old one, or came back from a backup without one. */
+    suspend fun setKey(serviceId: String, key: String) {
+        tokens.put(slot(serviceId), key.trim())
+        dao.refreshed(serviceId, 0, null)
+        refresh(force = true)
+    }
+
     suspend fun remove(serviceId: String) {
         dao.deleteService(serviceId)
         tokens.remove(slot(serviceId))

@@ -10,6 +10,7 @@ import io.github.gprot42.trupost.core.data.securitykey.SecurityKeys
 import io.github.gprot42.trupost.core.database.MailDatabase
 import io.github.gprot42.trupost.core.database.entity.AccountEntity
 import io.github.gprot42.trupost.core.database.entity.AddressBookEntity
+import io.github.gprot42.trupost.core.database.entity.MaskedServiceEntity
 import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.security.TokenStore
 import kotlinx.coroutines.runBlocking
@@ -44,7 +45,7 @@ class SetupBackupTest {
         val pgp = PgpRepository(context, tokens, db.accountDao(), SecurityKeys(context))
         val backup = SetupBackup(
             context, SettingsRepository(context, db.accountDao()), db.accountDao(), db.rulesDao(), db.sortRuleDao(), pgp,
-            SmimeRepository(context, tokens, db.accountDao()), db.addressBookDao(), tokens,
+            SmimeRepository(context, tokens, db.accountDao()), db.addressBookDao(), tokens, db.maskedDao(),
         )
 
         suspend fun account(id: String, email: String) = db.accountDao().insertIfAbsent(AccountEntity(id, Provider.IMAP, email, null))
@@ -74,6 +75,8 @@ class SetupBackupTest {
         old.db.addressBookDao().insert(AddressBookEntity("b2", "https://other.example.test/book/", "someone", "Work", null))
         old.tokens.put("carddav:b1", "dav-password")
         old.tokens.put("carddav:b2", "other-password")
+        old.db.maskedDao().insertService(MaskedServiceEntity("m1", "SIMPLELOGIN", "SimpleLogin", null, null))
+        old.tokens.put("masked:m1", "sl-key")
         old.backup.write(Uri.fromFile(file), "a long passphrase".toCharArray(), includeOwnKeys = false)
         assertFalse("a password went into the backup", file.readText().contains("dav-password"))
 
@@ -95,5 +98,23 @@ class SetupBackupTest {
         // The other asks for its password.
         assertEquals("wrong-password", books.getValue("Work").lastError)
         assertNull(new.tokens.values["carddav:${books.getValue("Work").id}"])
+
+        // The masked-address service came back without its key (not chosen), and asks for it.
+        val service = new.db.maskedDao().services().single()
+        assertEquals("wrong-key", service.lastError)
+        assertNull(new.tokens.values["masked:m1"])
+        assertFalse("a masked-address key went into the backup", file.readText().contains("sl-key"))
+    }
+
+    @Test
+    fun maskedKeysComeBackWhenChosen() = runBlocking {
+        val old = Phone()
+        old.db.maskedDao().insertService(MaskedServiceEntity("m1", "ADDY", "addy.io", null, null))
+        old.tokens.put("masked:m1", "addy-key")
+        old.backup.write(Uri.fromFile(file), "a long passphrase".toCharArray(), includeOwnKeys = true)
+        val new = Phone()
+        new.backup.restore(Uri.fromFile(file), "a long passphrase".toCharArray())
+        assertEquals("addy-key", new.tokens.values["masked:m1"])
+        assertNull(new.db.maskedDao().services().single().lastError)
     }
 }

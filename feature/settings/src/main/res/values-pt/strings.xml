@@ -462,7 +462,7 @@
     <string name="backup_passphrase">Senha</string>
     <string name="backup_passphrase_again">Repita a senha</string>
     <string name="backup_mismatch">As duas senhas são diferentes.</string>
-    <string name="backup_include_keys">Incluir minhas próprias chaves de criptografia (OpenPGP e S/MIME). Quem tiver o arquivo e a senha poderia ler seus e-mails criptografados.</string>
+    <string name="backup_include_keys">Incluir minhas próprias chaves: as de criptografia OpenPGP e S/MIME e as dos serviços de endereços mascarados. Quem tiver o arquivo e a frase-senha poderá ler seus e-mails criptografados e gerenciar seus endereços mascarados.</string>
     <string name="backup_save">Escolher onde salvar</string>
     <string name="backup_cancel">Cancelar</string>
     <string name="backup_restore_help">A senha com que o backup foi salvo.</string>
@@ -594,4 +594,6 @@
     <string name="settings_button_forward">Encaminhar</string>
     <string name="settings_button_archive">Arquivar</string>
     <string name="settings_keywords_message_buttons">botões ordem responder encaminhar arquivar excluir barra inferior</string>
+    <string name="masked_save_key">Salvar</string>
+    <string name="masked_needs_key">O serviço precisa da chave de API (foi recusada, ou um backup restaurado não a incluía). Toque para digitá-la.</string>
 </resources>

@@ -457,7 +457,7 @@
     <string name="backup_passphrase">Passwort</string>
     <string name="backup_passphrase_again">Passwort wiederholen</string>
     <string name="backup_mismatch">Die beiden Passwörter stimmen nicht überein.</string>
-    <string name="backup_include_keys">Meine eigenen Verschlüsselungsschlüssel einschließen (OpenPGP und S/MIME). Wer die Datei und das Passwort hat, könnte dann deine verschlüsselten E-Mails lesen.</string>
+    <string name="backup_include_keys">Meine eigenen Schlüssel einschließen: OpenPGP- und S/MIME-Schlüssel sowie die Schlüssel der Dienste für maskierte Adressen. Wer die Datei und die Passphrase hat, könnte dann deine verschlüsselten Mails lesen und deine maskierten Adressen verwalten.</string>
     <string name="backup_save">Speicherort wählen</string>
     <string name="backup_cancel">Abbrechen</string>
     <string name="backup_restore_help">Das Passwort, mit dem die Sicherung gespeichert wurde.</string>
@@ -586,4 +586,6 @@
     <string name="settings_button_forward">Weiterleiten</string>
     <string name="settings_button_archive">Archivieren</string>
     <string name="settings_keywords_message_buttons">schaltflächen reihenfolge antworten weiterleiten archivieren löschen leiste unten</string>
+    <string name="masked_save_key">Speichern</string>
+    <string name="masked_needs_key">Der Dienst braucht seinen API-Schlüssel (er wurde abgelehnt, oder eine wiederhergestellte Sicherung enthielt ihn nicht). Tippe, um ihn einzugeben.</string>
 </resources>

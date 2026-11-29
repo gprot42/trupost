@@ -7,6 +7,8 @@ import io.github.gprot42.trupost.core.crypto.PgpException
 import io.github.gprot42.trupost.core.crypto.PgpPassphrase
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.AddressBookDao
+import io.github.gprot42.trupost.core.database.dao.MaskedDao
+import io.github.gprot42.trupost.core.database.entity.MaskedServiceEntity
 import io.github.gprot42.trupost.core.database.entity.AddressBookEntity
 import io.github.gprot42.trupost.core.security.TokenStore
 import io.github.gprot42.trupost.core.database.dao.RulesDao
@@ -27,7 +29,9 @@ import javax.inject.Inject
  * certificates collected from other people. Optionally your own encryption keys too.
  *
  * Also which accounts use a security key (the key's serial and public certificate), and the address books
- * (server, user name and name). Never in it: passwords and sign-in tokens, and mail. After restoring you sign in to each account again, and
+ * (server, user name and name), and the masked-address services you connected. Never in it: passwords and sign-in
+ * tokens, and mail. Secrets that are yours to give - your encryption keys and masked-address service keys - only when
+ * you choose to include them. After restoring you sign in to each account again, and
  * what belongs to an account is put back once that account is on the phone; restore again after adding more.
  *
  * The file is an OpenPGP message encrypted with the passphrase (`gpg --decrypt` opens it), holding JSON.
@@ -42,6 +46,7 @@ class SetupBackup @Inject constructor(
     private val smime: SmimeRepository,
     private val addressBooks: AddressBookDao,
     private val tokens: TokenStore,
+    private val masked: MaskedDao,
 ) {
     /** What a restore did: accounts whose details came back, and those in the backup that aren't on this phone. */
     data class Restored(val accounts: List<String>, val missingAccounts: List<String>, val keys: Int)
@@ -101,6 +106,7 @@ class SetupBackup @Inject constructor(
                 },
             ),
         )
+        root.put("maskedServices", JSONArray(masked.services().map { m -> maskedJson(m, includeOwnKeys) }))
         if (includeOwnKeys) {
             root.put(
                 "ownKeys",
@@ -111,6 +117,12 @@ class SetupBackup @Inject constructor(
         }
         return root
     }
+
+    /** A masked-address service; its key only with [withKey] (the "include my own keys" choice). */
+    private suspend fun maskedJson(m: MaskedServiceEntity, withKey: Boolean) = JSONObject()
+        .put("id", m.id).put("kind", m.kind).put("label", m.label)
+        .put("baseUrl", m.baseUrl ?: JSONObject.NULL).put("accountId", m.accountId ?: JSONObject.NULL)
+        .put("key", (if (withKey) tokens.get(maskedSlot(m.id)) else null) ?: JSONObject.NULL)
 
     /** A setting with its type, so it comes back as the same type. */
     private fun typed(value: Any): JSONObject = when (value) {
@@ -143,6 +155,7 @@ class SetupBackup @Inject constructor(
         val keys = json.optJSONObject("ownKeys")?.let { restoreOwnKeys(it, here) } ?: 0
         json.optJSONObject("securityKeys")?.let { k -> k.keys().asSequence().filter { it in here }.forEach { pgp.restoreSecurityKey(it, k.getString(it)) } }
         restoreAddressBooks(json.optJSONArray("addressBooks").objects(), here)
+        restoreMasked(json.optJSONArray("maskedServices").objects(), here)
         return Restored(restored, missing, keys)
     }
 
@@ -230,6 +243,31 @@ class SetupBackup @Inject constructor(
         }
     }
 
+    /**
+     * Masked-address services come back with their keys if the backup has them. Without, SimpleLogin and addy.io ask
+     * for theirs on the Masked addresses page; Fastmail needs none of its own (it uses the account's sign-in), so it
+     * comes back once that account is on the phone. The addresses themselves are fetched again from the service.
+     */
+    private suspend fun restoreMasked(services: List<JSONObject>, here: Set<String>) {
+        val known = masked.services().map { it.id }.toSet()
+        for (m in services.filter { it.getString("id") !in known }) {
+            val id = m.getString("id")
+            val account = m.optStringOrNull("accountId")
+            if (account != null && account !in here) continue
+            val key = m.optStringOrNull("key")
+            if (key != null) tokens.put(maskedSlot(id), key)
+            val needsKey = account == null && key == null
+            masked.insertService(
+                MaskedServiceEntity(
+                    id, m.getString("kind"), m.getString("label"), m.optStringOrNull("baseUrl"), account,
+                    lastRefreshAtMillis = null, lastError = if (needsKey) NEEDS_KEY else null,
+                ),
+            )
+        }
+    }
+
+    private fun maskedSlot(id: String) = "masked:$id"
+
     private fun untyped(o: JSONObject?): Any? = when {
         o == null -> null
         o.has("b") -> o.getBoolean("b")
@@ -255,5 +293,8 @@ class SetupBackup @Inject constructor(
 
         /** Matches AddressBooks.WRONG_PASSWORD: Settings asks for the password. */
         const val NEEDS_PASSWORD = "wrong-password"
+
+        /** Matches MaskedAddresses.WRONG_KEY: the Masked addresses page asks for the key. */
+        const val NEEDS_KEY = "wrong-key"
     }
 }

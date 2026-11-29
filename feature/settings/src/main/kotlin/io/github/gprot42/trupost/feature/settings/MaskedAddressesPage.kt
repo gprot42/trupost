@@ -98,6 +98,8 @@ class MaskedAddressesViewModel @Inject constructor(private val masked: MaskedAdd
 
     fun removeService(id: String) = viewModelScope.launch { masked.remove(id) }
 
+    fun setKey(id: String, key: String) = work { masked.setKey(id, key) }
+
     fun clear() = _state.update { it.copy(addResult = null, made = null, failure = null) }
 
     /** Runs a call to a service; what it refused is shown in words, nothing is lost. */
@@ -132,6 +134,7 @@ internal fun MaskedAddressesPage(viewModel: MaskedAddressesViewModel = hiltViewM
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Masked?>(null) }
     var acting by remember { mutableStateOf<Masked?>(null) }
+    var askingKey by remember { mutableStateOf<MaskedServiceInfo?>(null) }
     var query by remember { mutableStateOf("") }
     val context = LocalContext.current
 
@@ -170,7 +173,13 @@ internal fun MaskedAddressesPage(viewModel: MaskedAddressesViewModel = hiltViewM
     SettingsGroup(stringResource(R.string.masked_services), footer = stringResource(R.string.masked_footer)) {
         services.forEach { s ->
             row {
-                PersonRow(s.label, stringResource(R.string.settings_remove), subtitle = serviceStatus(s)) { viewModel.removeService(s.id) }
+                SettingRow(
+                    title = s.label,
+                    subtitle = serviceStatus(s),
+                    trailing = { TextButton(onClick = { viewModel.removeService(s.id) }) { Text(stringResource(R.string.settings_remove)) } },
+                    // A refused key, or one a restored backup didn't carry, is fixed by giving it again.
+                    onClick = { if (s.lastError == MaskedAddresses.WRONG_KEY && s.kind != MaskedKind.FASTMAIL) askingKey = s },
+                )
             }
         }
         row {
@@ -180,6 +189,9 @@ internal fun MaskedAddressesPage(viewModel: MaskedAddressesViewModel = hiltViewM
                 onClick = { connecting = true },
             )
         }
+    }
+    askingKey?.let { s ->
+        KeyDialog(s.label, onSave = { viewModel.setKey(s.id, it); askingKey = null }, onDismiss = { askingKey = null })
     }
     acting?.let { a ->
         AlertDialog(
@@ -225,6 +237,24 @@ internal fun MaskedAddressesPage(viewModel: MaskedAddressesViewModel = hiltViewM
 }
 
 @Composable
+private fun KeyDialog(label: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var key by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(label) },
+        text = {
+            OutlinedTextField(
+                value = key, onValueChange = { key = it }, label = { Text(stringResource(R.string.masked_key)) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(key) }, enabled = key.isNotBlank()) { Text(stringResource(R.string.masked_save_key)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+@Composable
 private fun addressDetail(a: Masked): String {
     val parts = listOfNotNull(
         a.note,
@@ -238,7 +268,7 @@ private fun addressDetail(a: Masked): String {
 @Composable
 private fun serviceStatus(s: MaskedServiceInfo): String? = when (s.lastError) {
     null -> null
-    MaskedAddresses.WRONG_KEY -> stringResource(R.string.masked_wrong_key)
+    MaskedAddresses.WRONG_KEY -> stringResource(R.string.masked_needs_key)
     else -> stringResource(R.string.masked_failed, s.lastError.orEmpty())
 }
 

@@ -480,7 +480,7 @@
     <string name="backup_passphrase">Passphrase</string>
     <string name="backup_passphrase_again">Passphrase again</string>
     <string name="backup_mismatch">The two passphrases are different.</string>
-    <string name="backup_include_keys">Include my own encryption keys (OpenPGP and S/MIME). Anyone with the file and the passphrase could then read your encrypted mail.</string>
+    <string name="backup_include_keys">Include my own keys: OpenPGP and S/MIME encryption keys, and masked-address service keys. Anyone with the file and the passphrase could then read your encrypted mail and manage your masked addresses.</string>
     <string name="backup_save">Choose where to save</string>
     <string name="backup_cancel">Cancel</string>
     <string name="backup_restore_help">The passphrase the backup was saved with.</string>
@@ -609,4 +609,6 @@
     <string name="settings_button_forward">Forward</string>
     <string name="settings_button_archive">Archive</string>
     <string name="settings_keywords_message_buttons">buttons order reply forward archive delete bottom bar arrange</string>
+    <string name="masked_save_key">Save</string>
+    <string name="masked_needs_key">The service needs its API key (it was refused, or a restored backup didn\'t include it). Tap to enter it.</string>
 </resources>
