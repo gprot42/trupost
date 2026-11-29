@@ -18,7 +18,7 @@
     <string name="accounts_aol">AOL</string>
     <string name="accounts_app_password_subtitle">Verwendet ein App-Passwort</string>
     <string name="accounts_imap_subtitle">Jeder Anbieter mit IMAP und SMTP</string>
-    <string name="accounts_error_microsoft">Die Microsoft-Anmeldung ist in diesem Build nicht eingerichtet. Füge microsoft.clientId zu local.properties hinzu (siehe docs/microsoft-setup.md).</string>
+    <string name="accounts_error_microsoft">Die Outlook-Anmeldung ist in dieser Version der App noch nicht verfügbar.</string>
     <string name="accounts_yahoo">Yahoo</string>
     <string name="accounts_icloud">iCloud</string>
     <string name="accounts_imap">Andere (IMAP)</string>
@@ -86,4 +86,5 @@
     <string name="exchange_error_reach">Dieser Server wurde nicht gefunden. Prüfe den Namen und ob dein Handy in einem Netz ist, das ihn erreicht (manche brauchen das Firmen-VPN).</string>
     <string name="exchange_error_tls">Es konnte keine sichere Verbindung aufgebaut werden: Dein Handy vertraut dem Zertifikat des Servers nicht.</string>
     <string name="exchange_error_other">Exchange war dort nicht erreichbar. %1$s</string>
+    <string name="accounts_outlook_unavailable">In dieser Version noch nicht verfügbar</string>
 </resources>

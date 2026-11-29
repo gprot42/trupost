@@ -39,6 +39,8 @@ data class AddAccountUiState(
     val googleAvailable: Boolean = true,
     /** Google sign-in in the browser is set up for this build, so Google works without Play services too. */
     val googleInBrowser: Boolean = false,
+    /** Outlook sign-in is set up for this build (it needs the app registered with Microsoft). */
+    val microsoftAvailable: Boolean = true,
 )
 
 sealed interface AddAccountEvent {
@@ -64,7 +66,11 @@ class AddAccountViewModel @Inject constructor(
     private val _events = Channel<AddAccountEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    private fun fresh() = AddAccountUiState(googleAvailable = authorizer.isAvailable, googleInBrowser = googleBrowser.isConfigured)
+    private fun fresh() = AddAccountUiState(
+        googleAvailable = authorizer.isAvailable,
+        googleInBrowser = googleBrowser.isConfigured,
+        microsoftAvailable = microsoft.isConfigured,
+    )
 
     fun addGmail() {
         if (!authorizer.isAvailable) {

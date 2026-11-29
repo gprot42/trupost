@@ -18,7 +18,7 @@
     <string name="accounts_aol">AOL</string>
     <string name="accounts_app_password_subtitle">Uses an app password</string>
     <string name="accounts_imap_subtitle">Any provider with IMAP and SMTP</string>
-    <string name="accounts_error_microsoft">Microsoft sign-in isn\'t set up for this build. Add microsoft.clientId to local.properties (see docs/microsoft-setup.md).</string>
+    <string name="accounts_error_microsoft">Outlook sign-in isn\'t available in this version of the app yet.</string>
     <string name="accounts_yahoo">Yahoo</string>
     <string name="accounts_icloud">iCloud</string>
     <string name="accounts_imap">Other (IMAP)</string>
@@ -86,4 +86,5 @@
     <string name="exchange_error_reach">Couldn\'t find that server. Check the name, and that your phone is on a network that can reach it (some need the company VPN).</string>
     <string name="exchange_error_tls">Couldn\'t make a secure connection to that server: its certificate isn\'t trusted by your phone.</string>
     <string name="exchange_error_other">Couldn\'t reach Exchange there. %1$s</string>
+    <string name="accounts_outlook_unavailable">Not available in this version yet</string>
 </resources>

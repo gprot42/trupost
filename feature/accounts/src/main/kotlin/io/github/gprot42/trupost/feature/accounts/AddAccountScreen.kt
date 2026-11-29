@@ -154,9 +154,9 @@ fun AddAccountScreen(
             )
             ListRow(
                 title = stringResource(R.string.accounts_outlook),
-                subtitle = stringResource(R.string.accounts_outlook_subtitle),
+                subtitle = stringResource(if (state.microsoftAvailable) R.string.accounts_outlook_subtitle else R.string.accounts_outlook_unavailable),
                 leading = { InitialBadge("O") },
-                enabled = !state.working,
+                enabled = !state.working && state.microsoftAvailable,
                 onClick = onMicrosoft,
             )
             listOf(

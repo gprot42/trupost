@@ -536,8 +536,10 @@ object GraphNetworkModule {
     fun provideGraphApi(): GraphApi = GraphApi.create(
         OkHttpClient.Builder()
             .proxySelector(NetworkRoute.proxySelector)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            // As for Gmail: a stalled connection is dropped and replaced quickly; large downloads still finish.
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .pingInterval(15, TimeUnit.SECONDS)
             .build(),
     )
 }
