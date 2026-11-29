@@ -170,26 +170,7 @@ internal fun MaskedAddressesPage(viewModel: MaskedAddressesViewModel = hiltViewM
             }
         }
     }
-    SettingsGroup(stringResource(R.string.masked_services), footer = stringResource(R.string.masked_footer)) {
-        services.forEach { s ->
-            row {
-                SettingRow(
-                    title = s.label,
-                    subtitle = serviceStatus(s),
-                    trailing = { TextButton(onClick = { viewModel.removeService(s.id) }) { Text(stringResource(R.string.settings_remove)) } },
-                    // A refused key, or one a restored backup didn't carry, is fixed by giving it again.
-                    onClick = { if (s.lastError == MaskedAddresses.WRONG_KEY && s.kind != MaskedKind.FASTMAIL) askingKey = s },
-                )
-            }
-        }
-        row {
-            SettingRow(
-                title = stringResource(R.string.masked_connect),
-                subtitle = stringResource(R.string.masked_connect_detail),
-                onClick = { connecting = true },
-            )
-        }
-    }
+    ServicesGroup(services, onRemove = viewModel::removeService, onAskKey = { askingKey = it }, onConnect = { connecting = true })
     askingKey?.let { s ->
         KeyDialog(s.label, onSave = { viewModel.setKey(s.id, it); askingKey = null }, onDismiss = { askingKey = null })
     }
@@ -233,6 +214,31 @@ internal fun MaskedAddressesPage(viewModel: MaskedAddressesViewModel = hiltViewM
             confirmButton = { TextButton(onClick = { viewModel.delete(a); deleting = null }) { Text(stringResource(R.string.masked_delete)) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
         )
+    }
+}
+
+/** The connected services, each with Remove, and connecting another. */
+@Composable
+private fun ServicesGroup(services: List<MaskedServiceInfo>, onRemove: (String) -> Unit, onAskKey: (MaskedServiceInfo) -> Unit, onConnect: () -> Unit) {
+    SettingsGroup(stringResource(R.string.masked_services), footer = stringResource(R.string.masked_footer)) {
+        services.forEach { s ->
+            row {
+                SettingRow(
+                    title = s.label,
+                    subtitle = serviceStatus(s),
+                    trailing = { TextButton(onClick = { onRemove(s.id) }) { Text(stringResource(R.string.settings_remove)) } },
+                    // A refused key, or one a restored backup didn't carry, is fixed by giving it again.
+                    onClick = { if (s.lastError == MaskedAddresses.WRONG_KEY && s.kind != MaskedKind.FASTMAIL) onAskKey(s) },
+                )
+            }
+        }
+        row {
+            SettingRow(
+                title = stringResource(R.string.masked_connect),
+                subtitle = stringResource(R.string.masked_connect_detail),
+                onClick = onConnect,
+            )
+        }
     }
 }
 

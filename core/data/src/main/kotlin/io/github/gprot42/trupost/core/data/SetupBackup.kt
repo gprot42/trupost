@@ -36,6 +36,8 @@ import javax.inject.Inject
  *
  * The file is an OpenPGP message encrypted with the passphrase (`gpg --decrypt` opens it), holding JSON.
  */
+// One source per part of the setup it carries; grouping them would only hide what goes into the file.
+@Suppress("LongParameterList")
 class SetupBackup @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
