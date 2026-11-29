@@ -160,15 +160,7 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { liveUpdates.run() }
         }
-        // And everything is checked every 30 seconds while the app is open (background sync is every 15 minutes).
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    syncScheduler.syncNow()
-                    delay(ForegroundSyncMs)
-                }
-            }
-        }
+        checkMailOnSchedule()
         watchForSecurityKeys()
         val themes = settingsRepository.settings.map { it.theme }.distinctUntilChanged()
         setContent {
@@ -454,13 +446,37 @@ class MainActivity : FragmentActivity() {
     }
 
     /** Hide mail from screenshots and the recent-apps preview while the app lock is on. */
+    /**
+     * While the app is open, mail is checked on the same schedule as in the background (Settings → Sync and
+     * storage → Check for new mail; 15 minutes unless changed), not on every launch: opening the app checks only if
+     * the last check is older than that. Pulling down the inbox checks at once.
+     */
+    private fun checkMailOnSchedule() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    val every = settingsRepository.current().backgroundSyncMinutes.takeIf { it > 0 } ?: OpenOnlyMinutes
+                    val wait = syncScheduler.lastCheckedAt() + every * MinuteMs - System.currentTimeMillis()
+                    if (wait > 0) {
+                        delay(wait)
+                    } else {
+                        syncScheduler.syncNow()
+                        delay(every * MinuteMs)
+                    }
+                }
+            }
+        }
+    }
+
     private fun applySecureFlag() {
         if (appLockEnabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }
 
-private const val ForegroundSyncMs = 30 * 1000L
+/** With "Check for new mail: only while the app is open", how often the open app checks. */
+private const val OpenOnlyMinutes = 15
+private const val MinuteMs = 60_000L
 
 private object Routes {
     const val INBOX = "inbox"

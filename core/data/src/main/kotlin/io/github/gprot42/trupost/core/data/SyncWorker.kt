@@ -33,6 +33,7 @@ class SyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val syncer: Syncer,
+    private val scheduler: SyncScheduler,
     private val draftSync: DraftSync,
     private val storage: StorageRepository,
     private val companions: Set<@JvmSuppressWildcards SyncCompanion>,
@@ -43,6 +44,7 @@ class SyncWorker @AssistedInject constructor(
         SyncTiming.note(if (asked > 0) "start, ${System.currentTimeMillis() - asked}ms after it was asked for" else "start (scheduled)")
         val start = System.currentTimeMillis()
         val shouldRetry = SyncTiming.measure("mail") { syncer.syncAll() }
+        scheduler.checked()
         SyncTiming.measure("drafts") { draftSync.pullAll() }
         SyncTiming.measure("tidy") { storage.tidy() }
         companions.forEach { task ->
@@ -64,6 +66,12 @@ class SyncScheduler @Inject constructor(
     @ApplicationContext context: Context,
 ) {
     private val workManager = WorkManager.getInstance(context)
+    private val state = context.getSharedPreferences("sync_state", Context.MODE_PRIVATE)
+
+    /** When mail was last checked (any account, any way), so an open app can keep to the schedule. 0 if never. */
+    fun lastCheckedAt(): Long = state.getLong(LAST_CHECK, 0)
+
+    internal fun checked(at: Long = System.currentTimeMillis()) = state.edit().putLong(LAST_CHECK, at).apply()
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /**
@@ -116,6 +124,7 @@ class SyncScheduler @Inject constructor(
         const val MIN_PERIOD = 15L
         const val NOW = "sync-now-v2"
         const val LEGACY_NOW = "sync-now"
+        const val LAST_CHECK = "last_check_at"
     }
 }
 
