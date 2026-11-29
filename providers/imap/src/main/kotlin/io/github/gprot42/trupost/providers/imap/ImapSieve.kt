@@ -49,6 +49,10 @@ class ImapSieve @Inject constructor(
         settings.copy(filters = filters.map { SieveSettings.Filter(it.fromContains, it.subjectContains, it.toContains, it.action, it.folder) })
     }
 
+    suspend fun setBlocked(account: Account, addresses: Set<String>, trash: String?) = update(account) { settings ->
+        settings.copy(blocked = addresses.sorted(), blockedFolder = trash.takeIf { addresses.isNotEmpty() })
+    }
+
     /** Runs [block], or gives null when the account's server has no ManageSieve to talk to. */
     private suspend fun <T> reachable(account: Account, block: (ManageSieveClient) -> T?): T? = try {
         withSieve(account, block)

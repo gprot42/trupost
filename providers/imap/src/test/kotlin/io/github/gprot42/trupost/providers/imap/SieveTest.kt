@@ -92,6 +92,20 @@ class SieveTest {
     }
 
     @Test
+    fun `blocked senders go to Trash first, before the reply`() {
+        val settings = SieveSettings(
+            vacation = SieveSettings.Vacation(true, "", "Away", null),
+            blocked = listOf("spam@x.example", "junk@y.example"),
+            blockedFolder = "Trash",
+        )
+        val script = SieveScript.build(settings, server.extensions.toSet(), listOf(me))
+        val block = script.indexOf("if address :is \"from\" [\"spam@x.example\", \"junk@y.example\"] {\r\n    fileinto \"Trash\";\r\n    stop;")
+        assertTrue(block >= 0)
+        assertTrue("blocked mail gets no out-of-office reply", block < script.indexOf("vacation :days"))
+        assertEquals(settings, SieveScript.read(script))
+    }
+
+    @Test
     fun `a rule the server can't run is refused, not dropped`() {
         val settings = SieveSettings(filters = listOf(SieveSettings.Filter("a", "", "", ServerFilterAction.STAR)))
         try {

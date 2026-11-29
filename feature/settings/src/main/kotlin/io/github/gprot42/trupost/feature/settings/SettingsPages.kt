@@ -372,6 +372,7 @@ private fun PeopleGroups(state: SettingsUiState, viewModel: SettingsViewModel) {
     SettingsGroup(stringResource(R.string.settings_blocked)) {
         state.blocked.forEach { b -> row { PersonRow(b.address, unblock) { viewModel.unblock(b.address) } } }
     }
+    ServerBlocksGroup(anyBlocked = state.blocked.isNotEmpty())
     // Always shown, so an empty page still says where these lists come from.
     GroupNote(stringResource(R.string.settings_people_hint))
 }

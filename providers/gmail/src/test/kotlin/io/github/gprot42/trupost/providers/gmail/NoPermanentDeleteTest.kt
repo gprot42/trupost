@@ -17,11 +17,15 @@ class NoPermanentDeleteTest {
     private val methods = GmailApi::class.java.declaredMethods
 
     @Test
-    fun `the only things the app can delete are a draft and a label`() {
+    fun `the only things the app can delete are a draft, a label and a filter`() {
         val deletes = methods.mapNotNull { it.getAnnotation(DELETE::class.java)?.value } +
             methods.mapNotNull { it.getAnnotation(HTTP::class.java)?.takeIf { h -> h.method == "DELETE" }?.path }
-        // Deleting a label takes it off messages; Gmail keeps the messages themselves.
-        assertEquals(setOf("gmail/v1/users/me/drafts/{id}", "gmail/v1/users/me/labels/{id}"), deletes.toSet())
+        // Deleting a label takes it off messages, and deleting a filter (only the app's own block filters) stops it
+        // acting on new mail; Gmail keeps the messages themselves.
+        assertEquals(
+            setOf("gmail/v1/users/me/drafts/{id}", "gmail/v1/users/me/labels/{id}", "gmail/v1/users/me/settings/filters/{id}"),
+            deletes.toSet(),
+        )
     }
 
     @Test

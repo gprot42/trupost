@@ -47,6 +47,16 @@ interface GraphApi {
     @PATCH("me/mailFolders/{id}")
     suspend fun renameFolder(@Header("Authorization") auth: String, @Path("id") id: String, @Body folder: GraphFolderName): GraphFolder
 
+    /** Inbox rules. Needs MailboxSettings.ReadWrite, which out-of-office already asks for. */
+    @GET("me/mailFolders/inbox/messageRules")
+    suspend fun messageRules(@Header("Authorization") auth: String): RulePage
+
+    @POST("me/mailFolders/inbox/messageRules")
+    suspend fun createMessageRule(@Header("Authorization") auth: String, @Body rule: GraphRule): GraphRule
+
+    @DELETE("me/mailFolders/inbox/messageRules/{id}")
+    suspend fun deleteMessageRule(@Header("Authorization") auth: String, @Path("id") id: String)
+
     /** Outlook moves a deleted folder to Deleted Items. */
     @DELETE("me/mailFolders/{id}")
     suspend fun deleteFolder(@Header("Authorization") auth: String, @Path("id") id: String)
@@ -140,6 +150,27 @@ data class GraphFolder(
 
 @Serializable
 data class GraphFolderName(val displayName: String)
+
+@Serializable
+data class RulePage(val value: List<GraphRule> = emptyList())
+
+/** An inbox rule; the app only makes "from this sender, delete" (to Deleted Items) rules. */
+@Serializable
+data class GraphRule(
+    val id: String? = null,
+    val displayName: String,
+    // Nullable, not defaulted: the encoder leaves out values equal to their default, and Graph needs these.
+    val sequence: Int? = null,
+    val isEnabled: Boolean? = null,
+    val conditions: RuleConditions? = null,
+    val actions: RuleActions? = null,
+)
+
+@Serializable
+data class RuleConditions(val fromAddresses: List<Recipient>? = null)
+
+@Serializable
+data class RuleActions(val delete: Boolean? = null, val stopProcessingRules: Boolean? = null)
 
 @Serializable
 // No default for timeZone: the JSON encoder drops fields equal to their default, and Graph needs it.

@@ -68,6 +68,7 @@ switch that on, and stay on the phone.
 - Privacy report on every message: trackers blocked, whether the sender is authentic (SPF, DKIM, DMARC), links that lie about where they go
 - Warnings for look-alike senders and forged names, which you can dismiss per message or per trusted sender
 - Sender screener: first-time senders wait until you allow them; block and mute
+- Blocking a sender blocks them on the server too (a Gmail filter, an Outlook or Exchange inbox rule, or a Sieve rule on IMAP with server rules on), so other apps and the web keep them out; only the app's own rules are ever changed
 - App lock, and screenshots hidden while it is on
 - Every connection through Tor (Orbot) or a proxy you choose *(optional)*
 - The mail stored on the phone encrypted with SQLCipher *(optional)*
@@ -101,7 +102,7 @@ switch that on, and stay on the phone.
 - Bold, italic, underline, lists and links
 - Undo send (5 to 30 seconds), send later
 - Out-of-office reply set on the server, with an end date: Gmail, Outlook, Exchange, JMAP, and IMAP servers with Sieve
-- Reply straight from the notification; an encrypted conversation gets an encrypted reply
+- Reply, delete or archive straight from the notification, in the order of your message buttons; an encrypted conversation gets an encrypted reply
 - Drafts kept in your mail account's own Drafts folder, so you can finish them anywhere
 - Send-as addresses, with a signature for each account and each address
 - Recipient suggestions from your mail and, if you allow it, your phone's contacts

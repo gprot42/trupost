@@ -139,6 +139,27 @@ class EwsClientTest {
     }
 
     @Test
+    fun `block rules delete the sender's mail and keep Outlook's own rules`() {
+        val rules = EwsSoap.inboxRules(
+            EwsClient.parse(
+                envelope(
+                    """<m:GetInboxRulesResponse ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:InboxRules>
+                    <t:Rule><t:RuleId>R1</t:RuleId><t:DisplayName>Trupost: blocked spam@x.example</t:DisplayName></t:Rule>
+                    <t:Rule><t:RuleId>R2</t:RuleId><t:DisplayName>Boss to folder</t:DisplayName></t:Rule>
+                    </m:InboxRules></m:GetInboxRulesResponse>""",
+                ),
+            ),
+        )
+        assertEquals(mapOf("R1" to "Trupost: blocked spam@x.example", "R2" to "Boss to folder"), rules)
+        val update = EwsSoap.updateBlockRules(listOf("new@x.example"), listOf("R1"))
+        assertTrue(update.contains("<m:RemoveOutlookRuleBlob>false</m:RemoveOutlookRuleBlob>"))
+        assertTrue(update.contains("<t:EmailAddress>new@x.example</t:EmailAddress>"))
+        assertTrue(update.contains("<t:Delete>true</t:Delete>"))
+        assertTrue(update.contains("<t:DeleteRuleOperation><t:RuleId>R1</t:RuleId></t:DeleteRuleOperation>"))
+        assertFalse(update.contains("R2"))
+    }
+
+    @Test
     fun `out of office reads and writes`() {
         val oof = EwsSoap.oof(EwsClient.parse(envelope(OOF)))
         assertTrue(oof.enabled)

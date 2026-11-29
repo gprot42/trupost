@@ -164,6 +164,19 @@ data class ServerFilter(
 
 enum class ServerFilterAction { MOVE, ARCHIVE, TRASH, READ, STAR }
 
+/**
+ * For engines whose provider can block senders itself (a Gmail filter, an Outlook or Exchange inbox rule, a Sieve
+ * rule), so blocked mail also stays out of the inbox in other mail apps and on the web.
+ */
+interface ServerBlocking {
+    /**
+     * Makes the block rules this app keeps on the server match [addresses] exactly: missing ones are added,
+     * ones for senders no longer blocked are removed. Rules made by anything else are never touched.
+     * Gmail may throw [MorePermissionNeededException] the first time.
+     */
+    suspend fun setServerBlocked(account: Account, addresses: Set<String>)
+}
+
 /** The server already runs filters made somewhere else ([name]), and can't run ours alongside them. */
 class OtherFiltersException(val name: String) : Exception("the server already runs other filters: $name")
 

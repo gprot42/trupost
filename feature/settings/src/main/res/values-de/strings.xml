@@ -620,4 +620,12 @@
     <string name="server_rules_off">Aus: Die Regeln laufen nach jedem Mailabruf auf diesem Handy. Schalte es ein, damit dein Server Mails sortiert, sobald sie ankommen.</string>
     <string name="server_rules_other">Dein Server führt schon Filter aus, die woanders eingerichtet wurden („%1$s“), und kann diese nicht zusätzlich ausführen. Es wurde nichts geändert.</string>
     <string name="server_rules_failed">Das hat nicht geklappt: %1$s</string>
+    <string name="server_blocks_title">Auch auf dem Server blockiert</string>
+    <string name="server_blocks_footer">So bleiben ihre Mails auch in anderen Apps und im Web aus deinem Posteingang. Nur die Regeln, die diese App erstellt hat, werden geändert. IMAP-Konten tun das, wenn „Sortierregeln auf dem Server“ eingeschaltet ist; JMAP- und POP3-Konten blockieren nur auf diesem Handy.</string>
+    <string name="server_blocks_on">Dort auch blockiert</string>
+    <string name="server_blocks_permission">Gmail braucht deine Erlaubnis, um Filter hinzuzufügen</string>
+    <string name="server_blocks_sign_in">Melde dich erneut bei diesem Konto an, um es zu erlauben</string>
+    <string name="server_blocks_failed">Noch nicht: wird beim nächsten Mailabruf erneut versucht</string>
+    <string name="server_blocks_allow">Erlauben</string>
+    <string name="server_blocks_retry">Jetzt versuchen</string>
 </resources>

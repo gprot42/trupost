@@ -25,6 +25,9 @@ data class SieveSettings(
     val filters: List<Filter> = emptyList(),
     /** Another script that was active before ours, which ours runs too (with the server's include). */
     val include: String? = null,
+    /** Blocked senders: their mail goes to [blockedFolder] (Trash) before anything else runs. */
+    val blocked: List<String> = emptyList(),
+    val blockedFolder: String? = null,
 ) {
     @Serializable
     data class Vacation(val enabled: Boolean, val subject: String, val message: String, val endsAtMillis: Long? = null)
@@ -32,7 +35,7 @@ data class SieveSettings(
     @Serializable
     data class Filter(val from: String, val subject: String, val to: String, val action: ServerFilterAction, val folder: String? = null)
 
-    val isEmpty: Boolean get() = vacation?.enabled != true && filters.isEmpty()
+    val isEmpty: Boolean get() = vacation?.enabled != true && filters.isEmpty() && blocked.isEmpty()
 
     fun autoReply(): AutoReply? = vacation?.let { AutoReply(it.enabled, it.subject, it.message, it.endsAtMillis) }
 }
@@ -68,6 +71,13 @@ object SieveScript {
     fun build(settings: SieveSettings, extensions: Set<String>, addresses: List<String>): String {
         val needs = linkedSetOf<String>()
         val body = StringBuilder()
+        // First, so a blocked sender gets no out-of-office reply and isn't sorted anywhere else.
+        if (settings.blocked.isNotEmpty()) {
+            needs += "fileinto"
+            val folder = quote(requireNotNull(settings.blockedFolder) { "no Trash folder for blocked senders" })
+            body.append("if address :is \"from\" ").append(list(settings.blocked)).append(" {\r\n    fileinto ").append(folder)
+                .append(";\r\n    stop;\r\n}\r\n\r\n")
+        }
         settings.vacation?.takeIf { it.enabled }?.let { body.append(vacation(it, addresses, needs)) }
         if (settings.filters.isNotEmpty()) {
             body.append(settings.filters.mapIndexed { i, filter -> filter(filter, first = i == 0, needs) }.joinToString("\r\n")).append("\r\n\r\n")

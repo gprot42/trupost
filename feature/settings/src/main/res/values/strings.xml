@@ -643,4 +643,12 @@
     <string name="server_rules_off">Off: the rules run on this phone after each check for mail. Turn on to have your server sort mail as it arrives.</string>
     <string name="server_rules_other">Your server already runs filters set up somewhere else (“%1$s”) and can\'t run these alongside them, so nothing was changed.</string>
     <string name="server_rules_failed">That didn’t work: %1$s</string>
+    <string name="server_blocks_title">Blocked on the server too</string>
+    <string name="server_blocks_footer">So their mail stays out of your inbox in other apps and on the web as well. Only the rules this app made are changed. IMAP accounts do this when \"Sorting rules run on the server\" is on; JMAP and POP3 accounts block on this phone only.</string>
+    <string name="server_blocks_on">Blocked there too</string>
+    <string name="server_blocks_permission">Gmail needs your permission to add filters</string>
+    <string name="server_blocks_sign_in">Sign in to this account again to allow it</string>
+    <string name="server_blocks_failed">Not yet: tried again with the next check for mail</string>
+    <string name="server_blocks_allow">Allow</string>
+    <string name="server_blocks_retry">Try now</string>
 </resources>

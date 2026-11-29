@@ -35,6 +35,7 @@ class ServerRules @Inject constructor(
     private val accountDao: AccountDao,
     private val ruleDao: SortRuleDao,
     private val settings: SettingsRepository,
+    private val serverBlocks: ServerBlocklist,
 ) {
     /** Whether [account]'s server can run rules. Asks the server, so it needs the network. */
     suspend fun available(account: Account): Boolean =
@@ -44,6 +45,8 @@ class ServerRules @Inject constructor(
     suspend fun setEnabled(account: Account, on: Boolean): ServerRulesResult = try {
         push(account, on)
         settings.setServerRules(account.id, on)
+        // Blocked senders go into (or out of) the same server script.
+        serverBlocks.changed()
         ServerRulesResult.Done
     } catch (e: CancellationException) {
         throw e

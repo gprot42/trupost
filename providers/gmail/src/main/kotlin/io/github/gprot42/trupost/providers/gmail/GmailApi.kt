@@ -42,6 +42,17 @@ interface GmailApi {
     @PATCH("gmail/v1/users/me/labels/{id}")
     suspend fun renameLabel(@Header("Authorization") auth: String, @Path("id") id: String, @Body label: NewLabel): GmailLabel
 
+    /** Filters that act on mail as it arrives. Changing them needs gmail.settings.basic. */
+    @GET("gmail/v1/users/me/settings/filters")
+    suspend fun filters(@Header("Authorization") auth: String): FiltersResponse
+
+    @POST("gmail/v1/users/me/settings/filters")
+    suspend fun createFilter(@Header("Authorization") auth: String, @Body filter: GmailFilter): GmailFilter
+
+    /** Removes one filter (not mail): only ever one the app made to block a sender. */
+    @DELETE("gmail/v1/users/me/settings/filters/{id}")
+    suspend fun deleteFilter(@Header("Authorization") auth: String, @Path("id") id: String)
+
     /** Takes the label off every message; the messages themselves stay. */
     @DELETE("gmail/v1/users/me/labels/{id}")
     suspend fun deleteLabel(@Header("Authorization") auth: String, @Path("id") id: String)
@@ -135,6 +146,25 @@ data class GmailLabel(val id: String, val name: String, val type: String? = null
 /** A label to make or rename. Gmail shows a new label in its list and on messages unless told otherwise. */
 @Serializable
 data class NewLabel(val name: String)
+
+@Serializable
+data class FiltersResponse(val filter: List<GmailFilter>? = null)
+
+@Serializable
+data class GmailFilter(val id: String? = null, val criteria: FilterCriteria? = null, val action: FilterAction? = null)
+
+@Serializable
+data class FilterCriteria(
+    val from: String? = null,
+    val to: String? = null,
+    val subject: String? = null,
+    val query: String? = null,
+    val negatedQuery: String? = null,
+    val hasAttachment: Boolean? = null,
+)
+
+@Serializable
+data class FilterAction(val addLabelIds: List<String>? = null, val removeLabelIds: List<String>? = null, val forward: String? = null)
 
 @Serializable
 data class SendAsResponse(val sendAs: List<GmailSendAs>? = null)

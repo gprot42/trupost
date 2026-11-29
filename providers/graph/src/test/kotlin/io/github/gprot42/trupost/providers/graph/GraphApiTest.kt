@@ -84,6 +84,26 @@ class GraphApiTest {
     }
 
     @Test
+    fun `a block rule deletes the sender's mail and has the app's name`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"id":"R1","displayName":"Trupost: blocked spam@x.example"}"""))
+        api.createMessageRule(
+            "Bearer t",
+            GraphRule(
+                displayName = GraphEngine.BLOCK_RULE_PREFIX + "spam@x.example", sequence = 1, isEnabled = true,
+                conditions = RuleConditions(listOf(Recipient(EmailAddressDto(address = "spam@x.example")))),
+                actions = RuleActions(delete = true, stopProcessingRules = true),
+            ),
+        )
+        val create = server.takeRequest()
+        assertEquals("/v1.0/me/mailFolders/inbox/messageRules", create.path)
+        assertEquals(
+            """{"displayName":"Trupost: blocked spam@x.example","sequence":1,"isEnabled":true,""" +
+                """"conditions":{"fromAddresses":[{"emailAddress":{"address":"spam@x.example"}}]},"actions":{"delete":true,"stopProcessingRules":true}}""",
+            create.body.readUtf8(),
+        )
+    }
+
+    @Test
     fun `folder create, rename and delete have the right shape`() = runTest {
         server.enqueue(MockResponse().setBody("""{"id":"F1","displayName":"Receipts","totalItemCount":0,"childFolderCount":0}"""))
         val made = api.createFolder("Bearer t", GraphFolderName("Receipts"))

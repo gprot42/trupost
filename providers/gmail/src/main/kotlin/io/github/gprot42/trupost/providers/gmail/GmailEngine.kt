@@ -17,6 +17,7 @@ import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.sync.FolderEditing
 import io.github.gprot42.trupost.core.sync.FolderExistsException
 import io.github.gprot42.trupost.core.sync.MailEngine
+import io.github.gprot42.trupost.core.sync.ServerBlocking
 import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.RemoteDraft
 import io.github.gprot42.trupost.core.sync.RemoteFolder
@@ -47,7 +48,7 @@ class GmailEngine @Inject constructor(
     private val accountDao: AccountDao,
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
-) : MailEngine, ServerDrafts, FolderEditing {
+) : MailEngine, ServerDrafts, FolderEditing, ServerBlocking {
 
     override val provider = Provider.GMAIL
 
@@ -164,6 +165,25 @@ class GmailEngine @Inject constructor(
             message = v.responseBodyPlainText.orEmpty(),
             endsAtMillis = ends,
         )
+    }
+
+    /**
+     * One filter per blocked sender: "from this address, send to Trash" (Gmail's own "Delete it"). Ours are the
+     * filters of exactly that shape, so filters you made yourself are never changed.
+     */
+    override suspend fun setServerBlocked(account: Account, addresses: Set<String>) {
+        val auth = "Bearer " + authorizer.accessTokenWith(account, listOf(GmailAuthorizer.SCOPE_SETTINGS))
+        try {
+            val ours = api.filters(auth).filter.orEmpty().filter(::isBlockFilter)
+            val have = ours.mapNotNull { f -> f.criteria?.from?.lowercase()?.let { it to f } }.toMap()
+            for ((address, filter) in have) if (address !in addresses) filter.id?.let { id -> ignore404 { api.deleteFilter(auth, id) } }
+            for (address in addresses - have.keys) {
+                api.createFilter(auth, GmailFilter(criteria = FilterCriteria(from = address), action = FilterAction(addLabelIds = listOf(TRASH))))
+            }
+        } catch (e: HttpException) {
+            if (e.code() == 401) throw ReauthRequiredException(account.id, e)
+            throw e
+        }
     }
 
     override suspend fun setAutoReply(account: Account, reply: AutoReply) {
@@ -402,7 +422,7 @@ class GmailEngine @Inject constructor(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "GmailEngine"
         const val MAX_INITIAL_MESSAGES = 2_000
         const val LABEL_FETCH = 200
@@ -417,6 +437,15 @@ class GmailEngine @Inject constructor(
         const val SEARCH_LIMIT = 50
         const val HTTP_NOT_FOUND = 404
         const val HTTP_CONFLICT = 409
+        const val TRASH = "TRASH"
+
+        /** A filter this app made to block a sender: only a sender to match, only Trash to add. */
+        fun isBlockFilter(f: GmailFilter): Boolean {
+            val c = f.criteria ?: return false
+            val onlyFrom = !c.from.isNullOrBlank() && c.to == null && c.subject == null && c.query == null && c.negatedQuery == null &&
+                c.hasAttachment == null
+            return onlyFrom && f.action?.addLabelIds == listOf(TRASH) && f.action.removeLabelIds.isNullOrEmpty() && f.action.forward == null
+        }
         const val HTTP_BAD_REQUEST = 400
         const val DRAFT_LABEL = "DRAFT"
 

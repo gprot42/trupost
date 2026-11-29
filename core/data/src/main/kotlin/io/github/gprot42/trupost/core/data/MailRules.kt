@@ -56,6 +56,8 @@ class MailRules @Inject constructor(
     private val undo: UndoCenter,
     private val settings: SettingsRepository,
     private val sortRules: SortRules,
+    /** Blocked senders are blocked on each account's server too, where it can. */
+    private val serverBlocks: ServerBlocklist,
 ) {
     private val workManager = WorkManager.getInstance(context)
 
@@ -122,15 +124,18 @@ class MailRules @Inject constructor(
         rulesDao.upsertSender((previous ?: SenderEntity(a)).copy(decision = SenderEntity.BLOCKED, automatic = false))
         val theirs = messageDao.fromSender(a)
         actions.trashMessagesQuietly(theirs)
+        serverBlocks.changed()
         undo.post(UndoKind.BLOCKED, theirs.map { it.threadId }.distinct().size.coerceAtLeast(1)) {
             rulesDao.upsertSender(previous ?: SenderEntity(a))
             actions.untrashMessagesQuietly(theirs)
+            serverBlocks.changed()
         }
     }
 
     suspend fun unblock(address: String) {
         val a = address.lowercase()
         rulesDao.sender(a)?.let { rulesDao.upsertSender(it.copy(decision = null)) }
+        serverBlocks.changed()
     }
 
     /** Screener: let this sender into the inbox from now on. */

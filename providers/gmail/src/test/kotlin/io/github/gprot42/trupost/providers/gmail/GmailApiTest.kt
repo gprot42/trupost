@@ -50,6 +50,25 @@ class GmailApiTest {
     }
 
     @Test
+    fun `a block filter sends the sender to Trash, and only that shape counts as ours`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"id":"f1","criteria":{"from":"spam@x.example"},"action":{"addLabelIds":["TRASH"]}}"""))
+        api.createFilter("Bearer t", GmailFilter(criteria = FilterCriteria(from = "spam@x.example"), action = FilterAction(addLabelIds = listOf("TRASH"))))
+        val create = server.takeRequest()
+        assertEquals("/gmail/v1/users/me/settings/filters", create.path)
+        assertEquals("""{"criteria":{"from":"spam@x.example"},"action":{"addLabelIds":["TRASH"]}}""", create.body.readUtf8())
+
+        server.enqueue(
+            MockResponse().setBody(
+                """{"filter":[{"id":"f1","criteria":{"from":"spam@x.example"},"action":{"addLabelIds":["TRASH"]}},
+                {"id":"f2","criteria":{"from":"boss@x.example"},"action":{"addLabelIds":["IMPORTANT"]}},
+                {"id":"f3","criteria":{"from":"x@y","subject":"sale"},"action":{"addLabelIds":["TRASH"]}}]}""",
+            ),
+        )
+        val ours = api.filters("Bearer t").filter.orEmpty().filter(GmailEngine::isBlockFilter).map { it.id }
+        assertEquals("filters you made yourself are left alone", listOf("f1"), ours)
+    }
+
+    @Test
     fun `label create, rename and delete have the right shape`() = runTest {
         server.enqueue(MockResponse().setBody("""{"id":"Label_7","name":"Receipts","type":"user"}"""))
         assertEquals("Label_7", api.createLabel("Bearer t", NewLabel("Receipts")).id)

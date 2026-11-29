@@ -39,6 +39,7 @@ import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.ServerFilter
 import io.github.gprot42.trupost.core.sync.ServerFilterAction
 import io.github.gprot42.trupost.core.sync.ServerFilters
+import io.github.gprot42.trupost.core.sync.ServerBlocking
 import io.github.gprot42.trupost.core.sync.RemoteDraft
 import io.github.gprot42.trupost.core.sync.RemoteFolder
 import io.github.gprot42.trupost.core.sync.ServerDrafts
@@ -76,7 +77,7 @@ class ImapEngine @Inject constructor(
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
     private val sieve: ImapSieve,
-) : MailEngine, ServerDrafts, FolderEditing, ServerFilters {
+) : MailEngine, ServerDrafts, FolderEditing, ServerFilters, ServerBlocking {
 
     override val provider = Provider.IMAP
 
@@ -340,6 +341,12 @@ class ImapEngine @Inject constructor(
     override suspend fun setAutoReply(account: Account, reply: AutoReply) = sieve.setAutoReply(account, reply)
 
     override suspend fun serverFiltersAvailable(account: Account): Boolean = sieve.filtersAvailable(account)
+
+    /** Blocked senders as a Sieve rule; only used when the account has server rules on (the app decides). */
+    override suspend fun setServerBlocked(account: Account, addresses: Set<String>) {
+        val trash = if (addresses.isEmpty()) null else withClient(account) { c, _ -> c.roles().trash ?: c.ensureFolder("Trash") }
+        sieve.setBlocked(account, addresses, trash)
+    }
 
     /** Archive and Trash become this server's folders for them, by name, as the server files mail by name. */
     override suspend fun setServerFilters(account: Account, filters: List<ServerFilter>) {

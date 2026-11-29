@@ -23,6 +23,7 @@ import io.github.gprot42.trupost.core.sync.FolderEditing
 import io.github.gprot42.trupost.core.sync.FolderExistsException
 import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
+import io.github.gprot42.trupost.core.sync.ServerBlocking
 import io.github.gprot42.trupost.core.sync.AutoReply
 import io.github.gprot42.trupost.core.sync.RemoteDraft
 import io.github.gprot42.trupost.core.sync.RemoteFolder
@@ -65,7 +66,7 @@ class GraphEngine @Inject constructor(
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
-) : MailEngine, ServerDrafts, FolderEditing {
+) : MailEngine, ServerDrafts, FolderEditing, ServerBlocking {
 
     override val provider = Provider.MICROSOFT
 
@@ -141,6 +142,38 @@ class GraphEngine @Inject constructor(
             message = r.externalReplyMessage?.let(::htmlToText) ?: r.internalReplyMessage?.let(::htmlToText).orEmpty(),
             endsAtMillis = if (r.status == "scheduled") ends else null,
         )
+    }
+
+    /**
+     * One inbox rule per blocked sender, "from this address: delete" (to Deleted Items), named so the app can tell
+     * its own rules from yours: only those are ever changed.
+     */
+    override suspend fun setServerBlocked(account: Account, addresses: Set<String>) = withAuth(account) { bearer ->
+        val ours = needsNewConsent(account) { api.messageRules(bearer) }.value.filter { it.displayName.startsWith(BLOCK_RULE_PREFIX) }
+        val have = ours.associateBy { it.displayName.removePrefix(BLOCK_RULE_PREFIX).lowercase() }
+        for ((address, rule) in have) {
+            if (address !in addresses) rule.id?.let { id -> ignoreNotFound { api.deleteMessageRule(bearer, id) } }
+        }
+        for (address in addresses - have.keys) {
+            api.createMessageRule(
+                bearer,
+                GraphRule(
+                    displayName = BLOCK_RULE_PREFIX + address,
+                    sequence = 1,
+                    isEnabled = true,
+                    conditions = RuleConditions(fromAddresses = listOf(Recipient(EmailAddressDto(address = address)))),
+                    actions = RuleActions(delete = true, stopProcessingRules = true),
+                ),
+            )
+        }
+    }
+
+    private suspend fun ignoreNotFound(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: HttpException) {
+            if (e.code() != HTTP_NOT_FOUND) throw e
+        }
     }
 
     override suspend fun setAutoReply(account: Account, reply: AutoReply) = withAuth(account) { bearer ->
@@ -451,6 +484,9 @@ class GraphEngine @Inject constructor(
     companion object {
         private const val SEARCH_LIMIT = 25
         private const val HTTP_NOT_FOUND = 404
+
+        /** The name of every inbox rule the app makes to block a sender; the address follows. */
+        const val BLOCK_RULE_PREFIX = "Trupost: blocked "
         private const val HTTP_CONFLICT = 409
         private const val HTTP_BAD_REQUEST = 400
         /** Well-known Graph folder names and the labels they become. */

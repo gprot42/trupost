@@ -30,6 +30,7 @@ import io.github.gprot42.trupost.core.sync.FolderEditing
 import io.github.gprot42.trupost.core.sync.FolderExistsException
 import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
+import io.github.gprot42.trupost.core.sync.ServerBlocking
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.PermanentFailureException
 import io.github.gprot42.trupost.core.sync.ReauthRequiredException
@@ -60,7 +61,7 @@ class EwsEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine, FolderEditing {
+) : MailEngine, FolderEditing, ServerBlocking {
 
     override val provider = Provider.EXCHANGE
 
@@ -357,6 +358,24 @@ class EwsEngine @Inject constructor(
     } catch (e: EwsException) {
         if (e.code == "ErrorFolderExists") throw FolderExistsException(name)
         throw PermanentFailureException("Exchange refused: ${e.code}", e)
+    }
+
+    // ---- blocked senders ----
+
+    override suspend fun setServerBlocked(account: Account, addresses: Set<String>) = withClient(account) { c ->
+        val rules = c.call(EwsSoap.getInboxRules(account.email)).also { EwsSoap.check(it) }.let(EwsSoap::inboxRules)
+        val ours = rules.filterValues { it.startsWith(EwsSoap.BLOCK_RULE_PREFIX) }
+            .entries.associate { (id, name) -> name.removePrefix(EwsSoap.BLOCK_RULE_PREFIX).lowercase() to id }
+        val add = addresses - ours.keys
+        val remove = ours.filterKeys { it !in addresses }.values
+        if (add.isEmpty() && remove.isEmpty()) return@withClient
+        val doc = c.call(EwsSoap.updateBlockRules(add, remove))
+        try {
+            EwsSoap.check(doc)
+        } catch (e: EwsException) {
+            if (e.code == "ErrorOutlookRuleBlobExists") throw PermanentFailureException("rules made in desktop Outlook would be lost", e)
+            throw e
+        }
     }
 
     // ---- out of office ----

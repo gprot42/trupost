@@ -224,6 +224,35 @@ object EwsSoap {
         "<t:BccRecipients>" + bcc.joinToString("") { "<t:Mailbox><t:EmailAddress>${xml(it.address)}</t:EmailAddress></t:Mailbox>" } + "</t:BccRecipients>"
     }
 
+    // ---- inbox rules (blocked senders) ----
+
+    /** Name of each inbox rule the app makes to block a sender; the address follows. */
+    const val BLOCK_RULE_PREFIX = "Trupost: blocked "
+
+    fun getInboxRules(email: String) = "<m:GetInboxRules><m:MailboxSmtpAddress>${xml(email)}</m:MailboxSmtpAddress></m:GetInboxRules>"
+
+    /** Rule ID → name, for every inbox rule on the server. */
+    fun inboxRules(doc: Document): Map<String, String> = doc.all(TYPES, "Rule").mapNotNull { r ->
+        val id = r.text(TYPES, "RuleId") ?: return@mapNotNull null
+        id to r.text(TYPES, "DisplayName").orEmpty()
+    }.toMap()
+
+    /**
+     * Adds "from this sender: delete" rules (to Deleted Items) and removes old ones. Rules made in desktop Outlook
+     * are kept: if the server would have to drop them (ErrorOutlookRuleBlobExists), it refuses instead.
+     */
+    fun updateBlockRules(add: Collection<String>, removeIds: Collection<String>) =
+        "<m:UpdateInboxRules><m:RemoveOutlookRuleBlob>false</m:RemoveOutlookRuleBlob><m:Operations>" +
+            add.joinToString("") { address ->
+                "<t:CreateRuleOperation><t:Rule><t:DisplayName>${xml(BLOCK_RULE_PREFIX + address)}</t:DisplayName>" +
+                    "<t:Priority>1</t:Priority><t:IsEnabled>true</t:IsEnabled><t:Conditions><t:FromAddresses>" +
+                    "<t:Address><t:EmailAddress>${xml(address)}</t:EmailAddress></t:Address></t:FromAddresses></t:Conditions>" +
+                    "<t:Actions><t:Delete>true</t:Delete><t:StopProcessingRules>true</t:StopProcessingRules></t:Actions>" +
+                    "</t:Rule></t:CreateRuleOperation>"
+            } +
+            removeIds.joinToString("") { "<t:DeleteRuleOperation><t:RuleId>${xml(it)}</t:RuleId></t:DeleteRuleOperation>" } +
+            "</m:Operations></m:UpdateInboxRules>"
+
     // ---- out of office ----
 
     fun getOof(email: String) = """<m:GetUserOofSettingsRequest><t:Mailbox><t:Address>${xml(email)}</t:Address></t:Mailbox></m:GetUserOofSettingsRequest>"""
