@@ -3,6 +3,7 @@ package io.github.gprot42.trupost.feature.inbox
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.gprot42.trupost.core.designsystem.ScreenSizes
 import io.github.gprot42.trupost.core.designsystem.theme.MailTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.model.AccountId
@@ -73,7 +74,7 @@ class InboxScreenshotTest {
         list = { InboxScreen(state, InboxActions()) },
         detail = {
             androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier.fillMaxSize(),
+                androidx.compose.ui.Modifier.fillMaxSize().background(MailTheme.colors.paper),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) { androidx.compose.material3.Text("Conversation") }
         },

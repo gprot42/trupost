@@ -51,4 +51,5 @@
     <string name="compose_encrypt_on">Only the recipients can read it. The subject line is not encrypted. The draft stays on this phone.</string>
     <string name="compose_encrypt_off">Sent normally. Turn on to encrypt (OpenPGP or S/MIME).</string>
     <string name="compose_error_no_keys">Can\'t encrypt: you have no key or certificate for %1$s. Ask them to send you their public key or a signed message, or turn encryption off.</string>
+    <string name="compose_more">More options</string>
 </resources>

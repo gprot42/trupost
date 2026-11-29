@@ -1,5 +1,6 @@
 package io.github.gprot42.trupost.feature.compose
 
+import io.github.gprot42.trupost.core.designsystem.component.readableWidth
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import io.github.gprot42.trupost.core.ai.DraftText
@@ -62,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -203,15 +205,30 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
                     IconButton(onClick = actions.onClose) { Icon(MailIcons.Close, stringResource(R.string.compose_close)) }
                 },
                 actions = {
-                    SettingsButton(onOpenSettings)
-                    IconButton(onClick = actions.onDiscard, enabled = !state.loading) {
-                        Icon(MailIcons.Trash, stringResource(R.string.compose_discard))
-                    }
-                    IconButton(onClick = actions.onAttach, enabled = !state.loading) {
-                        Icon(MailIcons.Paperclip, stringResource(R.string.compose_attach))
-                    }
-                    IconButton(onClick = { scheduling = true }, enabled = !state.loading && !state.sending) {
-                        Icon(MailIcons.Clock, stringResource(R.string.compose_send_later))
+                    // On a phone, five icons would squeeze the title to "New me…": Attach and Send stay in view, the
+                    // rest go behind More. Wider screens show them all.
+                    if (LocalConfiguration.current.screenWidthDp >= WideToolbarDp) {
+                        SettingsButton(onOpenSettings)
+                        IconButton(onClick = actions.onDiscard, enabled = !state.loading) {
+                            Icon(MailIcons.Trash, stringResource(R.string.compose_discard))
+                        }
+                        IconButton(onClick = actions.onAttach, enabled = !state.loading) {
+                            Icon(MailIcons.Paperclip, stringResource(R.string.compose_attach))
+                        }
+                        IconButton(onClick = { scheduling = true }, enabled = !state.loading && !state.sending) {
+                            Icon(MailIcons.Clock, stringResource(R.string.compose_send_later))
+                        }
+                    } else {
+                        IconButton(onClick = actions.onAttach, enabled = !state.loading) {
+                            Icon(MailIcons.Paperclip, stringResource(R.string.compose_attach))
+                        }
+                        ComposeMoreMenu(
+                            enabled = !state.loading,
+                            canSchedule = !state.sending,
+                            onSendLater = { scheduling = true },
+                            onDiscard = actions.onDiscard,
+                            onOpenSettings = onOpenSettings,
+                        )
                     }
                     FilledIconButton(
                         onClick = actions.onSend,
@@ -242,7 +259,7 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
         var bodyFocused by remember { mutableStateOf(false) }
         // The format bar stays put above the keyboard while the message scrolls behind it.
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).readableWidth()) {
                 Headers(state, actions, toFocus)
                 if (state.attachments.isNotEmpty()) {
                     val context = LocalContext.current
@@ -500,4 +517,42 @@ private fun ComposeMode.titleRes() = when (this) {
     ComposeMode.REPLY -> R.string.compose_title_reply
     ComposeMode.REPLY_ALL -> R.string.compose_title_reply_all
     ComposeMode.FORWARD -> R.string.compose_title_forward
+}
+
+/** From this width on, the compose toolbar has room for every action. */
+private const val WideToolbarDp = 600
+
+/** Send later, Discard and Settings, behind one button on narrow screens. */
+@Composable
+private fun ComposeMoreMenu(
+    enabled: Boolean,
+    canSchedule: Boolean,
+    onSendLater: () -> Unit,
+    onDiscard: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled) { Icon(MailIcons.More, stringResource(R.string.compose_more)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.compose_send_later)) },
+                leadingIcon = { Icon(MailIcons.Clock, null) },
+                enabled = canSchedule,
+                onClick = { open = false; onSendLater() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.compose_discard)) },
+                leadingIcon = { Icon(MailIcons.Trash, null) },
+                onClick = { open = false; onDiscard() },
+            )
+            if (onOpenSettings != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(io.github.gprot42.trupost.core.designsystem.R.string.settings_open)) },
+                    leadingIcon = { Icon(MailIcons.Settings, null) },
+                    onClick = { open = false; onOpenSettings() },
+                )
+            }
+        }
+    }
 }

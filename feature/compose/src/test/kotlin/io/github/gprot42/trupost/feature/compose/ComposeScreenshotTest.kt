@@ -1,6 +1,7 @@
 package io.github.gprot42.trupost.feature.compose
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.gprot42.trupost.core.designsystem.ScreenSizes
 import io.github.gprot42.trupost.core.designsystem.theme.MailTheme
 import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.model.AccountId
@@ -42,5 +43,31 @@ class ComposeScreenshotTest {
         MailTheme(darkTheme = true) {
             ComposeScreen(reply.copy(to = "", showCcBcc = true, error = ComposeError.NoRecipients), ComposeActions(), autoFocus = false)
         }
+    }
+
+    // ---- Sizes ----
+
+    @Test
+    @Config(qualifiers = ScreenSizes.SMALL_PHONE, fontScale = 1.3f)
+    fun reply_small_phone_large_text() = captureRoboImage("src/test/screenshots/compose_small_font130.png") {
+        MailTheme(darkTheme = false) { ComposeScreen(reply.copy(showCcBcc = true), ComposeActions(), autoFocus = false) }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.SMALL_PHONE, fontScale = 2.0f)
+    fun reply_small_phone_largest_text() = captureRoboImage("src/test/screenshots/compose_small_font200.png") {
+        MailTheme(darkTheme = false) { ComposeScreen(reply, ComposeActions(), autoFocus = false) }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.TABLET_LANDSCAPE)
+    fun reply_tablet_landscape() = captureRoboImage("src/test/screenshots/compose_tablet_landscape.png") {
+        MailTheme(darkTheme = false) { ComposeScreen(reply, ComposeActions(), autoFocus = false) }
+    }
+
+    @Test
+    @Config(qualifiers = ScreenSizes.PHONE_LANDSCAPE)
+    fun reply_phone_landscape() = captureRoboImage("src/test/screenshots/compose_phone_landscape.png") {
+        MailTheme(darkTheme = false) { ComposeScreen(reply, ComposeActions(), autoFocus = false) }
     }
 }

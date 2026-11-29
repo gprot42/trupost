@@ -1,5 +1,6 @@
 package io.github.gprot42.trupost.feature.settings
 
+import io.github.gprot42.trupost.core.designsystem.component.readableWidth
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -207,11 +208,11 @@ fun SettingsRoute(
     ) { padding ->
         AnimatedContent(page, Modifier.fillMaxSize().padding(padding), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "settings") { shown ->
             if (shown == null) {
-                Column(Modifier.fillMaxSize().imePadding().verticalScroll(homeScroll)) {
+                Column(Modifier.fillMaxSize().imePadding().verticalScroll(homeScroll).readableWidth()) {
                     SettingsHome(state, viewModel.appInfo, query, onQuery = { query = it }, nav = nav, onOpenPage = { page = it })
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()) {
                     LargeTitle(stringResource(shown.titleRes))
                     SettingsPageContent(shown, state, viewModel, nav, onDialog = { dialog = it })
                     Spacer(Modifier.height(Space.xxl))

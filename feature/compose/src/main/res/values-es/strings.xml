@@ -51,4 +51,5 @@
     <string name="compose_encrypt_on">Solo los destinatarios pueden leerlo. El asunto no se cifra. El borrador se queda en este teléfono.</string>
     <string name="compose_encrypt_off">Se envía de forma normal. Actívalo para cifrar (OpenPGP o S/MIME).</string>
     <string name="compose_error_no_keys">No se puede cifrar: no tienes ninguna clave ni certificado de %1$s. Pídeles que te envíen su clave pública o un mensaje firmado, o desactiva el cifrado.</string>
+    <string name="compose_more">Más opciones</string>
 </resources>

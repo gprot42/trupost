@@ -157,7 +157,8 @@ The version comes from the first line of [version.md](version.md).
 There are two builds of the same app. **play** can use Google Play services for one-tap Gmail sign-in and ML Kit
 for suggested replies; both are closed source and live in [proprietary/google](proprietary/google). **fdroid**
 leaves them out and contains only open-source code: `./gradlew :app:assembleFdroidRelease`. Publishing on F-Droid
-is described in [docs/fdroid.md](docs/fdroid.md).
+is described in [docs/fdroid.md](docs/fdroid.md). How layouts are checked on phones, foldables and tablets is in
+[docs/screen-sizes.md](docs/screen-sizes.md).
 
 Gmail with an app password needs no setup. One-tap Google sign-in needs an OAuth client registered once by whoever
 builds the app, and Outlook needs a Microsoft app registration.

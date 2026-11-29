@@ -1,5 +1,6 @@
 package io.github.gprot42.trupost.feature.thread
 
+import io.github.gprot42.trupost.core.designsystem.component.readableWidth
 import androidx.compose.ui.platform.LocalDensity
 import io.github.gprot42.trupost.core.designsystem.component.SettingsButton
 import android.content.ActivityNotFoundException
@@ -787,8 +788,9 @@ private fun ReplyBar(
                 }
             }
         }
+        // On a tablet the buttons would stretch across the whole pane; they stay together at a phone-like width.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+            Modifier.readableWidth(ReplyBarMax).padding(horizontal = Space.l, vertical = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             // Named reply choices of equal weight. "Reply all" only appears when it would reach someone else.
@@ -860,6 +862,8 @@ private fun openFile(context: Context, uri: android.net.Uri, mimeType: String) {
 }
 
 private enum class ThreadPicker { MOVE, LABELS }
+
+private val ReplyBarMax = 640.dp
 
 /** "Move to…" (Inbox, Archive, Spam, your folders) and Gmail's "Label as…" (tick labels on and off). */
 @Composable

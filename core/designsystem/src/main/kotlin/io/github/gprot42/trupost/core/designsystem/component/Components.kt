@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,6 +86,9 @@ fun SettingsButton(onClick: (() -> Unit)?) {
 
 enum class NoticeTone { Info, Caution, Warning }
 
+/** From this text size on, a notice's button sits under its text. */
+private const val StackFontScale = 1.5f
+
 /** Inline, dismissible-by-action message. Never a modal. */
 @Composable
 fun Notice(
@@ -105,14 +109,19 @@ fun Notice(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
     ) {
-        Row(
-            Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs).heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Space.m).weight(1f))
-            if (actionLabel != null) {
-                TextButton(onClick = onAction) { Text(actionLabel, color = fg) }
+        // With very large text there is no room for the button beside the words; it goes underneath instead of
+        // squeezing the text into a column one word wide.
+        val stacked = actionLabel != null && LocalDensity.current.fontScale >= StackFontScale
+        Column(Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs)) {
+            Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, Modifier.size(20.dp))
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Space.m).weight(1f))
+                if (actionLabel != null && !stacked) {
+                    TextButton(onClick = onAction) { Text(actionLabel, color = fg) }
+                }
+            }
+            if (actionLabel != null && stacked) {
+                TextButton(onClick = onAction, modifier = Modifier.align(Alignment.End)) { Text(actionLabel, color = fg) }
             }
         }
     }

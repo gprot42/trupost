@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -531,12 +532,16 @@ private fun InboxList(
         }
         if (state.mailbox == Mailbox.INBOX && state.threads.isNotEmpty()) {
             item(key = "filters") {
-                Row(Modifier.padding(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                // Scrolls sideways when large text makes the tabs wider than the screen, rather than breaking words.
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.gutter),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
                     InboxFilter.entries.forEach { f ->
                         FilterChip(
                             selected = state.filter == f,
                             onClick = { actions.onFilter(f) },
-                            label = { Text(stringResource(f.labelRes())) },
+                            label = { Text(stringResource(f.labelRes()), maxLines = 1, softWrap = false) },
                         )
                     }
                 }
