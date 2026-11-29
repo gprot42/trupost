@@ -52,4 +52,5 @@
     <string name="compose_encrypt_off">Wird normal gesendet. Einschalten, um zu verschlüsseln (OpenPGP oder S/MIME).</string>
     <string name="compose_error_no_keys">Verschlüsseln nicht möglich: Du hast weder Schlüssel noch Zertifikat für %1$s. Bitte um den öffentlichen Schlüssel oder eine signierte Nachricht, oder schalte die Verschlüsselung aus.</string>
     <string name="compose_more">Weitere Optionen</string>
+    <string name="compose_insert_picture">Bild einfügen</string>
 </resources>

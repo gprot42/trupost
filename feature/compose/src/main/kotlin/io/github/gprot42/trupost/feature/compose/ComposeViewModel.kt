@@ -267,6 +267,20 @@ class ComposeViewModel @Inject constructor(
         }
     }
 
+    /** A picture placed in the text: [onPlaced] gets the marker to put at the cursor. */
+    fun insertPicture(uri: Uri, onPlaced: (String) -> Unit) {
+        val id = draftId ?: return
+        viewModelScope.launch {
+            val marker = runCatching { drafts.addInlinePicture(id, uri) }.onFailure { MailLog.w(TAG, "picture failed", it) }.getOrNull()
+            if (marker == null) {
+                _state.update { s -> s.copy(error = ComposeError.AttachFailed) }
+            } else {
+                onPlaced(marker)
+                refreshAttachments()
+            }
+        }
+    }
+
     fun removeAttachment(attachment: DraftAttachment) {
         viewModelScope.launch {
             drafts.removeAttachment(attachment.id, attachment.path)

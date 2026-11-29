@@ -71,7 +71,7 @@ object ComposeHtml {
      * The HTML part to send, or null when plain text says it all: no formatting, and no formatted original to show.
      * [editorHtml] may be null for a draft written before formatting existed; [plain] is used then.
      */
-    fun forSending(editorHtml: String?, plain: String, original: Original?): String? {
+    fun forSending(editorHtml: String?, plain: String, original: Original?, forceHtml: Boolean = false): String? {
         val doc = Cleaner(allowed).clean(Jsoup.parseBodyFragment(editorHtml ?: fromPlain(plain)))
         doc.outputSettings().prettyPrint(false)
         val body = doc.body()
@@ -82,7 +82,7 @@ object ComposeHtml {
         // original's own HTML; otherwise the reader gets precisely the lines the writer left in.
         val originalHtml = original?.html
             ?.takeIf { quote.isNotEmpty() && lines.map(::squash) == original.quotedLines.map(::squash).filter(String::isNotEmpty) }
-        if (!hasFormatting(editorHtml) && originalHtml == null) return null
+        if (!forceHtml && !hasFormatting(editorHtml) && originalHtml == null) return null
 
         quote.forEach { it.remove() }
         // One line per block without the gaps mail apps put around paragraphs.

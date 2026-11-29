@@ -57,4 +57,29 @@ class MimeBuilderTest {
         assertEquals("Liste ü.txt", jakarta.mail.internet.MimeUtility.decodeText(part.fileName))
         assertEquals("packing list", part.inputStream.readBytes().toString(Charsets.UTF_8))
     }
+
+    @Test
+    fun `pictures in the text travel with the HTML, other files as attachments`() {
+        val pic = java.io.File.createTempFile("pic", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)); deleteOnExit() }
+        val doc = java.io.File.createTempFile("doc", ".txt").apply { writeText("notes"); deleteOnExit() }
+        val msg = base.copy(
+            body = "Look [Picture 1]",
+            html = "<div>Look <img src=\"cid:picture1.x@trupost\"></div>",
+            attachments = listOf(
+                OutgoingAttachment("picture-1.jpg", "image/jpeg", pic.path, contentId = "picture1.x@trupost"),
+                OutgoingAttachment("notes.txt", "text/plain", doc.path),
+            ),
+        )
+        val parsed = jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(java.util.Properties()), MimeBuilder.build(msg).inputStream())
+        val mixed = parsed.content as jakarta.mail.Multipart
+        assertTrue(parsed.isMimeType("multipart/mixed"))
+        val alternative = mixed.getBodyPart(0).content as jakarta.mail.Multipart
+        val related = alternative.getBodyPart(1)
+        assertTrue(related.isMimeType("multipart/related"))
+        val picture = (related.content as jakarta.mail.Multipart).getBodyPart(1) as jakarta.mail.internet.MimeBodyPart
+        assertEquals("<picture1.x@trupost>", picture.contentID)
+        assertEquals(jakarta.mail.Part.INLINE, picture.disposition)
+        assertEquals(2, mixed.count)
+        assertEquals("notes.txt", mixed.getBodyPart(1).fileName)
+    }
 }

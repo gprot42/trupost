@@ -75,7 +75,7 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         MaskedServiceEntity::class,
         MaskedAddressEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
     autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
@@ -83,6 +83,7 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         AutoMigration(from = 13, to = 14, spec = MailDatabase.RecheckTodayCards::class),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
+        AutoMigration(from = 16, to = 17),
     ],
 )
 abstract class MailDatabase : RoomDatabase() {

@@ -55,6 +55,8 @@ fun EmailBodyView(
     modifier: Modifier = Modifier,
     /** Called for every link tap; the screen decides whether to confirm first. */
     onLink: (Uri) -> Unit = {},
+    /** Pictures sent inside the message, by Content-ID, as data the view can show. */
+    inlineImages: Map<String, String> = emptyMap(),
 ) {
     // While connections go through Tor, the message view may only fetch once it is confirmed to go that way too.
     val remote = allowRemoteContent && NetworkRoute.webContentAllowed()
@@ -62,9 +64,9 @@ fun EmailBodyView(
     val linkHandler by rememberUpdatedState(onLink)
     val linkMenu by rememberUpdatedState(LocalLinkMenu.current)
     val zoomHandler by rememberUpdatedState(style.onTextZoom)
-    val document by produceState<String?>(null, body, remote, style.dark) {
+    val document by produceState<String?>(null, body, remote, style.dark, inlineImages) {
         value = withContext(Dispatchers.Default) {
-            body.html?.let { HtmlSanitizer.sanitizeHtml(it, remote, style.dark) }
+            body.html?.let { HtmlSanitizer.withInlineImages(HtmlSanitizer.sanitizeHtml(it, remote, style.dark), inlineImages) }
                 ?: HtmlSanitizer.plainTextToHtml(body.plainText.orEmpty(), style.dark)
         }
     }

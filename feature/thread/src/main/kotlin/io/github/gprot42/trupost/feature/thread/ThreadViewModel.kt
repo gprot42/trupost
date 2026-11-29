@@ -29,6 +29,7 @@ import io.github.gprot42.trupost.core.model.AccountId
 import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.model.MailFolder
 import io.github.gprot42.trupost.core.data.FolderEditResult
+import io.github.gprot42.trupost.core.data.InlineImages
 import io.github.gprot42.trupost.core.data.FolderRepository
 import io.github.gprot42.trupost.core.data.MailSettings
 import kotlinx.coroutines.CancellationException
@@ -137,6 +138,8 @@ class ThreadViewModel @Inject constructor(
     /** Pictures of photo and PDF attachments, drawn on the phone. */
     val previews: AttachmentPreviews,
     private val masked: MaskedAddresses,
+    /** Pictures shown inside a message's text. */
+    val inlineImages: InlineImages,
 ) : ViewModel() {
 
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ARG_THREAD_ID)))

@@ -23,6 +23,7 @@ import io.github.gprot42.trupost.core.database.entity.DraftWithAttachments
 import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.database.entity.toModel
 import io.github.gprot42.trupost.core.html.ComposeHtml
+import io.github.gprot42.trupost.core.html.InlinePictures
 import io.github.gprot42.trupost.core.html.HtmlSanitizer
 import io.github.gprot42.trupost.core.mime.ReplyBuilder
 import io.github.gprot42.trupost.core.model.AccountId
@@ -64,6 +65,7 @@ sealed interface SendCheck {
  * Undo flips QUEUED back to DRAFT atomically, so a message can never be both undone and sent.
  */
 @Singleton
+@Suppress("TooManyFunctions") // one function for each thing done to a draft
 class DraftRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val draftDao: DraftDao,
@@ -162,6 +164,10 @@ class DraftRepository @Inject constructor(
     internal fun isEncrypted(draft: DraftEntity): Boolean = crypto.isSealed(draft.body)
 
     private suspend fun readable(row: DraftWithAttachments, d: DraftEntity, account: Account): OutgoingMessage {
+        // Pictures placed in the text: their markers become the pictures in the formatted version.
+        val pictureIds = row.attachments.mapNotNull { it.contentId }
+        val markers = pictureIds.mapNotNull(InlinePictures::markerFor).any { it in d.body }
+        val (html, placed) = htmlFor(d, forceHtml = markers)?.let { InlinePictures.place(it, pictureIds) } ?: (null to emptySet())
         return OutgoingMessage(
             // An alias without its own name goes out under the account's name.
             from = d.fromAlias?.let(EmailAddress::parseOne)?.let { it.copy(name = it.name ?: account.displayName) }
@@ -171,11 +177,12 @@ class DraftRepository @Inject constructor(
             bcc = EmailAddress.parseList(d.bccLine),
             subject = d.subject,
             body = d.body,
-            html = htmlFor(d),
+            html = html,
             inReplyTo = d.inReplyToHeader,
             references = d.referencesHeader?.split(' ')?.filter { it.isNotBlank() }.orEmpty(),
             threadRemoteId = d.threadRemoteId,
-            attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path) },
+            // A picture whose marker was deleted from the text still goes, as an ordinary attachment.
+            attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path, it.contentId?.takeIf { id -> id in placed }) },
         ).let { message -> message.copy(autocrypt = pgp.autocryptHeader(account, message.from.address)) }
     }
 
@@ -186,13 +193,13 @@ class DraftRepository @Inject constructor(
     fun closed(id: String) { editing -= id }
     internal fun isOpen(id: String) = id in editing
 
-    internal suspend fun htmlFor(draft: DraftEntity): String? {
+    internal suspend fun htmlFor(draft: DraftEntity, forceHtml: Boolean = false): String? {
         val answered = draft.inReplyToHeader?.let { messageDao.bodyByHeader(draft.accountId, it) }
         val original = answered?.let { body ->
             val text = body.plainText?.takeIf(String::isNotBlank) ?: body.html?.let(HtmlSanitizer::toPlainText).orEmpty()
             ComposeHtml.Original(body.html, text.trimEnd().lines().map { "> $it" })
         }
-        return ComposeHtml.forSending(draft.bodyHtml, draft.body, original)
+        return ComposeHtml.forSending(draft.bodyHtml, draft.body, original, forceHtml)
     }
 
     /**
@@ -330,6 +337,29 @@ class DraftRepository @Inject constructor(
         copyIntoDraft(draftId, name, mime) { out ->
             checkNotNull(resolver.openInputStream(uri)) { "cannot open" }.use { it.copyTo(out) }
         }
+    }
+
+    /**
+     * A picture to show in the text: made a sensible size for email (photos straight off a phone are several MB),
+     * kept with the draft, and numbered. Returns the marker to put in the text where it goes, or null if the file
+     * isn't a picture Android can read.
+     */
+    suspend fun addInlinePicture(draftId: String, uri: Uri): String? = withContext(Dispatchers.IO) {
+        val bitmap = PictureShrinker.decode(context, uri) ?: return@withContext null
+        val number = InlinePictures.nextNumber(draftDao.get(draftId)?.attachments.orEmpty().mapNotNull { it.contentId })
+        val dir = draftDir(draftId).apply { mkdirs() }
+        sealedFile(draftId).delete()
+        val name = "picture-$number.jpg"
+        val file = File(dir, "${System.nanoTime()}-$name")
+        file.outputStream().use { PictureShrinker.writeJpeg(bitmap, it) }
+        bitmap.recycle()
+        draftDao.insertAttachment(
+            DraftAttachmentEntity(
+                draftId = draftId, filename = name, mimeType = "image/jpeg", path = file.absolutePath, sizeBytes = file.length(),
+                contentId = InlinePictures.newContentId(number),
+            ),
+        )
+        InlinePictures.marker(number)
     }
 
     suspend fun removeAttachment(attachmentId: Long, path: String) {

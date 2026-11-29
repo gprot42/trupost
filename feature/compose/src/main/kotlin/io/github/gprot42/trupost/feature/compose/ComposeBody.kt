@@ -20,6 +20,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import io.github.gprot42.trupost.core.designsystem.icon.MailIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,7 +115,7 @@ internal fun BodyEditor(
 
 /** Bold, italic, underline, lists and links for the message text. Sits just above the keyboard. */
 @Composable
-internal fun FormatBar(rich: RichTextState) {
+internal fun FormatBar(rich: RichTextState, onPicture: () -> Unit) {
     var linking by remember { mutableStateOf(false) }
     val style = rich.currentSpanStyle
     Column(Modifier.fillMaxWidth().background(MailTheme.colors.paper)) {
@@ -137,6 +140,7 @@ internal fun FormatBar(rich: RichTextState) {
             FormatButton(stringResource(R.string.compose_format_link), stringResource(R.string.compose_format_link_add), rich.isLink) {
                 if (rich.isLink) rich.removeLink() else linking = true
             }
+            IconButton(onClick = onPicture) { Icon(MailIcons.Picture, stringResource(R.string.compose_insert_picture)) }
         }
     }
     if (linking) {

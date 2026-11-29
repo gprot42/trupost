@@ -70,6 +70,20 @@ object HtmlSanitizer {
     private val remoteUrl = Regex("""^\s*https?:""", RegexOption.IGNORE_CASE)
     private val remoteCssUrl = Regex("""url\(\s*['"]?\s*https?:""", RegexOption.IGNORE_CASE)
 
+    /**
+     * [document] (already sanitised) with each `cid:` picture replaced by its data from [images] (Content-ID →
+     * `data:` URI), so pictures sent inside a message show where they belong.
+     */
+    fun withInlineImages(document: String, images: Map<String, String>): String {
+        if (images.isEmpty() || "cid:" !in document) return document
+        return CID_SRC.replace(document) { m ->
+            val id = java.net.URLDecoder.decode(m.groupValues[2], "UTF-8")
+            images[id]?.let { "src=${m.groupValues[1]}$it${m.groupValues[1]}" } ?: m.value
+        }
+    }
+
+    private val CID_SRC = Regex("""src=(["'])cid:([^"']+)\1""", RegexOption.IGNORE_CASE)
+
     fun sanitizeHtml(html: String, allowRemoteContent: Boolean, dark: Boolean = false): String {
         val clean = Cleaner(safelist).clean(Jsoup.parse(html))
         // Tracking pixels go, always: loading images must never mean "tell the sender I opened this".

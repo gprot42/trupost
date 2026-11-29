@@ -235,6 +235,8 @@ data class DraftAttachmentEntity(
     /** App-private copy, so the draft survives the source app revoking access. */
     val path: String,
     val sizeBytes: Long,
+    /** Set for a picture placed in the text ("[Picture N]"), which is sent inside the message as cid:[contentId]. */
+    val contentId: String? = null,
 )
 
 data class DraftWithAttachments(
@@ -508,7 +510,7 @@ fun DraftWithAttachments.toModel() = Draft(
     status = runCatching { DraftStatus.valueOf(draft.status) }.getOrDefault(DraftStatus.DRAFT),
     sendAtMillis = draft.sendAtMillis,
     error = draft.error,
-    attachments = attachments.map { DraftAttachment(it.id, it.filename, it.mimeType, it.sizeBytes, it.path) },
+    attachments = attachments.map { DraftAttachment(it.id, it.filename, it.mimeType, it.sizeBytes, it.path, it.contentId) },
     isReply = draft.inReplyToHeader != null,
     updatedAtMillis = draft.updatedAtMillis,
     fromAlias = draft.fromAlias?.let { EmailAddress.parseOne(it) },

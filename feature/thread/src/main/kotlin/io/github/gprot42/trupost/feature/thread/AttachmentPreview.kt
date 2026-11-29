@@ -19,6 +19,9 @@ import kotlinx.coroutines.launch
 /** Draws attachment previews; absent in previews and tests, where tiles show without pictures. */
 val LocalAttachmentPreviews = staticCompositionLocalOf<AttachmentPreviews?> { null }
 
+/** Pictures shown inside a message's text, fetched from the message's own parts. */
+val LocalInlineImages = staticCompositionLocalOf<io.github.gprot42.trupost.core.data.InlineImages?> { null }
+
 /**
  * An attachment tile with a picture of the file when it is a photo or a PDF. A file already on the phone is
  * drawn straight away; one that isn't is fetched only if the attachment setting allows it on this network,

@@ -149,7 +149,8 @@ data class MessageDetail(
 )
 
 /** A file to attach to an outgoing message; [path] is a local copy owned by the app. */
-data class OutgoingAttachment(val filename: String, val mimeType: String, val path: String)
+/** A file to send. With [contentId] it is a picture shown inside the formatted text (`<img src="cid:…">`). */
+data class OutgoingAttachment(val filename: String, val mimeType: String, val path: String, val contentId: String? = null)
 
 /** Everything needed to send one message, independent of provider. */
 data class OutgoingMessage(
@@ -185,7 +186,17 @@ data class OutgoingMessage(
 
 enum class DraftStatus { DRAFT, QUEUED, SCHEDULED, SENDING, FAILED }
 
-data class DraftAttachment(val id: Long, val filename: String, val mimeType: String, val sizeBytes: Long, val path: String)
+data class DraftAttachment(
+    val id: Long,
+    val filename: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val path: String,
+    /** Set for a picture placed in the text; [InlinePictures.marker] gives the text that stands for it. */
+    val contentId: String? = null,
+) {
+    val isInlinePicture: Boolean get() = contentId != null
+}
 
 /** A message being written or waiting in the outbox. Recipients are kept as typed (comma-separated). */
 data class Draft(

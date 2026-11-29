@@ -20,6 +20,8 @@ import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.gprot42.trupost.core.html.InlinePictures
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,6 +136,7 @@ fun ComposeRoute(
             onFrom = viewModel::onFrom,
             onShowCcBcc = viewModel::showCcBcc,
             onRemoveAttachment = viewModel::removeAttachment,
+            onInsertPicture = viewModel::insertPicture,
             onDiscard = viewModel::discard,
             onEncrypt = viewModel::onEncrypt,
             onDismissError = viewModel::dismissError,
@@ -175,6 +178,8 @@ data class ComposeActions(
     val onFrom: (AccountId, EmailAddress?) -> Unit = { _, _ -> },
     val onShowCcBcc: () -> Unit = {},
     val onRemoveAttachment: (DraftAttachment) -> Unit = {},
+    /** A chosen picture, and what to do with its marker once it is saved (put it at the cursor). */
+    val onInsertPicture: (android.net.Uri, (String) -> Unit) -> Unit = { _, _ -> },
     val onDiscard: () -> Unit = {},
     val onEncrypt: (Boolean) -> Unit = {},
     val onDismissError: () -> Unit = {},
@@ -257,18 +262,23 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
         }
         val rich = rememberRichTextState()
         var bodyFocused by remember { mutableStateOf(false) }
+        // Android's photo picker: no permission needed, and only the chosen picture is shared with the app.
+        val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) actions.onInsertPicture(uri) { marker -> rich.addTextAfterSelection(" $marker ") }
+        }
         // The format bar stays put above the keyboard while the message scrolls behind it.
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).readableWidth()) {
                 Headers(state, actions, toFocus)
-                if (state.attachments.isNotEmpty()) {
+                val files = state.attachments.filterNot { it.isInlinePicture }
+                if (files.isNotEmpty()) {
                     val context = LocalContext.current
                     FlowRow(
                         Modifier.padding(horizontal = Space.l, vertical = Space.s),
                         horizontalArrangement = Arrangement.spacedBy(Space.s),
                         verticalArrangement = Arrangement.spacedBy(Space.s),
                     ) {
-                        state.attachments.forEach { a ->
+                        files.forEach { a ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AttachmentTile(a.filename, Formatter.formatShortFileSize(context, a.sizeBytes), onClick = {})
                                 IconButton(onClick = { actions.onRemoveAttachment(a) }) {
@@ -281,8 +291,18 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
 
                 AiEntry(actions.onAi)
                 BodyEditor(rich, state, actions.onBody, bodyFocus) { bodyFocused = it }
+                InlinePictureStrip(state.attachments.filter { it.isInlinePicture }) { picture ->
+                    // Its marker goes too, so no "[Picture N]" is left in the text.
+                    picture.contentId?.let(InlinePictures::markerFor)?.let { marker ->
+                        val html = rich.toHtml()
+                        if (marker in html) rich.setHtml(html.replace(" $marker ", " ").replace(marker, ""))
+                    }
+                    actions.onRemoveAttachment(picture)
+                }
             }
-            if (bodyFocused) FormatBar(rich)
+            if (bodyFocused) {
+                FormatBar(rich) { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            }
         }
     }
 }

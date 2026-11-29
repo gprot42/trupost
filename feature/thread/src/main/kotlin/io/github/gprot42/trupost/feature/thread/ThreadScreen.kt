@@ -69,6 +69,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.gprot42.trupost.core.model.EmailAddress
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.produceState
 import io.github.gprot42.trupost.core.data.OpenedMail
 import io.github.gprot42.trupost.core.data.Signer
 import io.github.gprot42.trupost.core.data.OpenedFile
@@ -221,6 +222,7 @@ fun ThreadRoute(
         LocalBodyStyle provides bodyStyle,
         LocalPgpNotes provides pgp,
         LocalAttachmentPreviews provides viewModel.previews,
+        LocalInlineImages provides viewModel.inlineImages,
         LocalLinkMenu provides { linkMenu = it },
     ) {
         ThreadScreen(
@@ -703,7 +705,12 @@ private fun ExpandedMessage(
                 .clip(MaterialTheme.shapes.medium)
                 .background(if (LocalBodyStyle.current.dark) Color(LocalBodyStyle.current.background) else MailTheme.colors.sheet),
         ) {
-            EmailBodyView(body, allowRemote, Modifier.fillMaxWidth(), onLink = onLink)
+            val inline = LocalInlineImages.current
+            // Only messages that show pictures in their text ask for them (from your provider, if not yet here).
+            val pictures by produceState(emptyMap<String, String>(), s.id, body.html) {
+                if (inline != null && body.html?.contains("cid:", ignoreCase = true) == true) value = inline.forMessage(s.id.value)
+            }
+            EmailBodyView(body, allowRemote, Modifier.fillMaxWidth(), onLink = onLink, inlineImages = pictures)
         }
 
         PgpFiles(s.id.value)

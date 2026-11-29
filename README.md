@@ -98,7 +98,7 @@ switch that on, and stay on the phone.
 - Larger message text by pinching or in Settings, up to 300%
 
 **Writing**
-- Bold, italic, underline, lists and links
+- Bold, italic, underline, lists and links, and pictures placed in the text (sized for email; pictures sent inside messages also show in place when you read them)
 - Undo send (5 to 30 seconds), send later
 - Out-of-office reply set on the server, with an end date: Gmail, Outlook, Exchange, JMAP, and IMAP servers with Sieve
 - Reply, delete or archive straight from the notification, in the order of your message buttons; an encrypted conversation gets an encrypted reply

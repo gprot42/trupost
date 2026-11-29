@@ -1,9 +1,11 @@
 package io.github.gprot42.trupost.core.mime
 
 import io.github.gprot42.trupost.core.model.EmailAddress
+import io.github.gprot42.trupost.core.model.OutgoingAttachment
 import io.github.gprot42.trupost.core.model.OutgoingMessage
 import jakarta.activation.DataHandler
 import jakarta.mail.Message
+import jakarta.mail.Part
 import jakarta.mail.Session
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeBodyPart
@@ -72,13 +74,16 @@ object MimeBuilder {
     }
 
     private fun setContent(mime: MimeMessage, message: OutgoingMessage) {
-        val rich = alternative(message)
-        if (message.attachments.isEmpty()) {
+        // Pictures shown in the text travel with the HTML; without HTML they are ordinary attachments.
+        val inline = if (message.html != null) message.attachments.filter { it.contentId != null } else emptyList()
+        val files = message.attachments - inline.toSet()
+        val rich = alternative(message, inline)
+        if (files.isEmpty()) {
             if (rich == null) mime.setText(message.body, "UTF-8", "plain") else mime.setContent(rich)
         } else {
             val multipart = MimeMultipart("mixed")
             multipart.addBodyPart(rich?.let { MimeBodyPart().apply { setContent(it) } } ?: plainPart(message))
-            message.attachments.forEach { a ->
+            files.forEach { a ->
                 multipart.addBodyPart(
                     MimeBodyPart().apply {
                         attachFile(File(a.path), a.mimeType, "base64")
@@ -110,17 +115,35 @@ object MimeBuilder {
         return parts
     }
 
+    private fun inlinePart(picture: OutgoingAttachment) = MimeBodyPart().apply {
+        attachFile(File(picture.path), picture.mimeType, "base64")
+        fileName = picture.filename
+        contentID = "<${picture.contentId}>"
+        disposition = Part.INLINE
+    }
+
     private fun plainPart(message: OutgoingMessage) = MimeBodyPart().apply { setText(message.body, "UTF-8", "plain") }
 
     /**
      * `multipart/alternative` when there is more than plain text: the plain text first, then the richer versions
      * (HTML, then a calendar reply), so every mail client can show something. Null for a plain-text message.
      */
-    private fun alternative(message: OutgoingMessage): MimeMultipart? {
+    private fun alternative(message: OutgoingMessage, inline: List<OutgoingAttachment>): MimeMultipart? {
         if (message.html == null && message.calendarReply == null) return null
         val parts = MimeMultipart("alternative")
         parts.addBodyPart(plainPart(message))
-        message.html?.let { html -> parts.addBodyPart(MimeBodyPart().apply { setText(html, "UTF-8", "html") }) }
+        message.html?.let { html ->
+            val htmlPart = MimeBodyPart().apply { setText(html, "UTF-8", "html") }
+            if (inline.isEmpty()) {
+                parts.addBodyPart(htmlPart)
+            } else {
+                // multipart/related (RFC 2387): the HTML first, then the pictures it shows by Content-ID.
+                val related = MimeMultipart("related")
+                related.addBodyPart(htmlPart)
+                inline.forEach { picture -> related.addBodyPart(inlinePart(picture)) }
+                parts.addBodyPart(MimeBodyPart().apply { setContent(related) })
+            }
+        }
         message.calendarReply?.let { ics ->
             // The method is repeated on the part, where calendars look first: an answer, or a proposed new time.
             val method = if ("\r\nMETHOD:COUNTER\r\n" in ics) "COUNTER" else "REPLY"
