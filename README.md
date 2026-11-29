@@ -115,7 +115,7 @@ switch that on, and stay on the phone.
 - Address books on CardDAV servers (Fastmail, iCloud, Nextcloud, mailbox.org and others) for suggestions, kept on the phone so they work offline; read-only
 
 **Staying up to date**
-- New mail checked in the background, or instant notifications without any push server *(optional)*
+- New mail checked in the background every 15 minutes (or 30, or hourly, or only while the app is open: Settings → Sync and storage → Check for new mail), every 30 seconds while the app is on screen, or instantly without any push server *(optional)*
 - Notifications per account, quiet hours, a home-screen widget
 
 **Optional extras, all off by default**
@@ -162,23 +162,73 @@ The aim is a calmer, clearer interface than other email apps:
 5. **Accessible.** Built for TalkBack and large font sizes; colours meet WCAG AA contrast, checked by tests.
 6. **Its own identity.** Its own palette, type, icon and logo ([docs/brand](docs/brand/README.md)).
 
-## Building
+## Building and setting up your own copy
 
-Requires the Android SDK and JDK 17–21. Android Studio's bundled JDK works:
+Do these in order. Steps 1 and 2 are enough for a debug build that works with IMAP, POP3, JMAP, Exchange and Gmail
+with an app password; steps 3 to 5 add Google and Outlook sign-in and a signed release.
+
+### 1. Tools
+
+The Android SDK and JDK 17–21. Android Studio's bundled JDK works:
 
 ```bash
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug test lintDebug
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ```
 
-The version comes from the first line of [version.md](version.md).
+### 2. Build and test
 
-There is one build for everyone, wherever it is installed from, and it contains only open-source code:
-`./gradlew :app:assembleRelease`. Publishing on F-Droid is described in [docs/fdroid.md](docs/fdroid.md). How layouts are checked on phones, foldables and tablets is in
-[docs/screen-sizes.md](docs/screen-sizes.md).
+```bash
+./gradlew assembleDebug test lintDebug
+```
 
-Gmail with an app password needs no setup. Google sign-in in the browser needs an OAuth client registered once for
-the key that signs the build ([docs/gmail-setup.md](docs/gmail-setup.md)), and Outlook needs a Microsoft app
-registration.
+The debug build installs as a separate app (`io.github.gprot42.trupost.debug`) with a demo mailbox
+(Settings → About). The version comes from the first line of [version.md](version.md).
+
+### 3. Google sign-in (Gmail without an app password)
+
+Full steps: [docs/gmail-setup.md](docs/gmail-setup.md). In short:
+
+1. In Google Cloud, create a project and enable the **Gmail API**.
+2. Set up the sign-in screen (**Google Auth Platform → Branding**, app name **Trupost**) and add the
+   `gmail.modify` scope.
+3. Create an **Android** OAuth client for each package and signing key: `io.github.gprot42.trupost` with your
+   release key's SHA-1, and optionally `io.github.gprot42.trupost.debug` with the debug key's. Under
+   **Advanced settings**, tick **Enable custom URI scheme**.
+4. Put the client's ID in `local.properties` (never committed): `google.clientId=….apps.googleusercontent.com`.
+5. **Publish the app** (**Google Auth Platform → Audience → Publish app → Confirm**). While the project is in
+   **Testing**, Google ends every Gmail sign-in after 7 days and only listed test users can sign in. Once published,
+   sign in once more in the app; at Google's "hasn't verified this app" screen tap **Advanced → Go to Trupost**.
+   Why, and what that warning means: [docs/gmail-setup.md, step 5](docs/gmail-setup.md#5-move-the-app-out-of-testing-or-gmail-asks-you-to-sign-in-every-week).
+
+### 4. Outlook sign-in (optional)
+
+Register the app with Microsoft and put its client ID in `local.properties` as `microsoft.clientId=…`:
+[docs/microsoft-setup.md](docs/microsoft-setup.md). Without it, Outlook shows as "not available in this version".
+
+### 5. A signed release
+
+Release builds are signed with your own key. Make it once and **keep it safe for ever**: without it the app can
+never be updated.
+
+1. Create the key (it asks for a password, then a name and organisation, which anyone can read in the APK):
+
+   ```bash
+   keytool -genkeypair -v -keystore ~/trupost-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias upload
+   ```
+2. Save its details in `keystore.properties` in the project folder (git ignores it). This asks for the password
+   without showing it:
+
+   ```bash
+   read -rs -p "Keystore password: " p && echo && printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$HOME/trupost-upload.jks" "$p" "$p" > keystore.properties && chmod 600 keystore.properties && unset p
+   ```
+3. Back up `~/trupost-upload.jks` and the password in a password manager **and** offline.
+4. Add the key's SHA-1 to your Google Android client (step 3): `keytool -list -v -keystore ~/trupost-upload.jks -alias upload | grep SHA1`
+5. Build: `./gradlew :app:assembleRelease`. The APK is `app/build/outputs/apk/release/app-release.apk`.
+
+There is one build for everyone, wherever it is installed from, and it contains only open-source code. Publishing
+on F-Droid is described in [docs/fdroid.md](docs/fdroid.md), and Google Play in
+[docs/release-checklist.md](docs/release-checklist.md). How layouts are checked on phones, foldables and tablets is
+in [docs/screen-sizes.md](docs/screen-sizes.md).
 
 ## Documentation
 
@@ -190,7 +240,6 @@ registration.
   [docs/store-listing.md](docs/store-listing.md): releasing
 - [docs/edison.md](docs/edison.md): how Edison Mail handles your data, with sources
 - [docs/brand](docs/brand/README.md): logo and icon files
-- [PLAN.md](PLAN.md): roadmap and architecture
 
 Performance: `./gradlew :app:generateReleaseBaselineProfile` regenerates the baseline profile on a connected
 device, and `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest` measures start-up and scrolling.
