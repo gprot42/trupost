@@ -4,6 +4,7 @@
     <string name="notif_snooze_back">Eine zurückgestellte Unterhaltung ist wieder da</string>
     <string name="notif_new_message">Neue Nachricht</string>
     <string name="notif_archive">Archivieren</string>
+    <string name="notif_delete">Löschen</string>
     <string name="notif_mark_read">Als gelesen markieren</string>
     <string name="notif_group_mail">E-Mail</string>
     <string name="notif_channel_instant">Sofortige Benachrichtigungen</string>

@@ -4,6 +4,7 @@
     <string name="notif_snooze_back">Uma conversa adiada voltou</string>
     <string name="notif_new_message">Nova mensagem</string>
     <string name="notif_archive">Arquivar</string>
+    <string name="notif_delete">Excluir</string>
     <string name="notif_mark_read">Marcar como lida</string>
     <string name="notif_group_mail">E-mail</string>
     <string name="notif_channel_instant">Notificações instantâneas</string>

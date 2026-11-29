@@ -4,6 +4,7 @@
     <string name="notif_snooze_back">Snoozed conversation is back</string>
     <string name="notif_new_message">New message</string>
     <string name="notif_archive">Archive</string>
+    <string name="notif_delete">Delete</string>
     <string name="notif_mark_read">Mark read</string>
     <string name="notif_group_mail">Mail</string>
     <string name="notif_channel_instant">Instant notifications</string>

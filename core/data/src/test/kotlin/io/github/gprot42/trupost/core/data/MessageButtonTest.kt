@@ -22,4 +22,10 @@ class MessageButtonTest {
     fun `no button is ever lost, unknown and repeated names are ignored`() {
         assertEquals(listOf(ARCHIVE, REPLY, DELETE, FORWARD), MessageButton.parse("ARCHIVE, SNOOZE,REPLY,ARCHIVE"))
     }
+
+    @Test
+    fun `notifications follow the button order, without Forward`() {
+        assertEquals(listOf(DELETE, REPLY, ARCHIVE), notificationActions(listOf(DELETE, REPLY, FORWARD, ARCHIVE)))
+        assertEquals(listOf(ARCHIVE, REPLY, DELETE), notificationActions(listOf(ARCHIVE, FORWARD, REPLY, DELETE)))
+    }
 }

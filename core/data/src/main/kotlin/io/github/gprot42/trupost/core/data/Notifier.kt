@@ -95,7 +95,7 @@ class Notifier @Inject constructor(
             val chosen = NotifyFilter.select(fresh, s.notifyModeFor(acct), s.screenerEnabled, allowed, vips, blocked, muted, own)
             if (chosen.isEmpty() || !canPost()) continue
             val quiet = s.quietHoursEnabled && QuietHours.contains(s.quietStart, s.quietEnd, LocalTime.now())
-            post(account, chosen, silent = quiet)
+            post(account, chosen, silent = quiet, buttons = s.messageButtons)
         }
     }
 
@@ -138,7 +138,7 @@ class Notifier @Inject constructor(
 
     private fun groupKey(account: Account) = "group_${account.id.value}"
 
-    private fun post(account: Account, messages: List<MessageEntity>, silent: Boolean) {
+    private fun post(account: Account, messages: List<MessageEntity>, silent: Boolean, buttons: List<MessageButton>) {
         val channel = channelId(account)
         ensureChannel(channel, account.email, GROUP_ID)
         val group = groupKey(account)
@@ -166,10 +166,21 @@ class Notifier @Inject constructor(
                         .build(),
                 )
                 .setContentIntent(openThread(ThreadId(threadId)))
-                // Reply in the notification itself (and from a watch, which shows notification actions).
-                .addAction(replyAction(threadId, latest.id, id))
-                .addAction(0, context.getString(R.string.notif_archive), action(NotificationActionReceiver.ACTION_ARCHIVE, threadId, id))
-                .addAction(0, context.getString(R.string.notif_mark_read), action(NotificationActionReceiver.ACTION_READ, threadId, id))
+            // Android shows three actions: the message buttons in your order (Forward needs the app, so it's left
+            // out), then Mark read if there's room. Reply works in the notification itself, and from a watch.
+            notificationActions(buttons).forEach { kind ->
+                when (kind) {
+                    MessageButton.REPLY -> builder.addAction(replyAction(threadId, latest.id, id))
+                    MessageButton.DELETE ->
+                        builder.addAction(0, context.getString(R.string.notif_delete), action(NotificationActionReceiver.ACTION_DELETE, threadId, id))
+                    MessageButton.ARCHIVE ->
+                        builder.addAction(0, context.getString(R.string.notif_archive), action(NotificationActionReceiver.ACTION_ARCHIVE, threadId, id))
+                    MessageButton.FORWARD -> Unit
+                }
+            }
+            if (notificationActions(buttons).size < MaxActions) {
+                builder.addAction(0, context.getString(R.string.notif_mark_read), action(NotificationActionReceiver.ACTION_READ, threadId, id))
+            }
             if (ms.size > 1) builder.setNumber(ms.size)
             notifySafely(id, builder.build())
         }
@@ -246,7 +257,14 @@ class Notifier @Inject constructor(
     }
 }
 
-/** Archive / Mark read straight from the notification, without opening the app. */
+/** Android shows at most this many actions on a notification. */
+internal const val MaxActions = 3
+
+/** The message buttons a notification offers, in your order: all but Forward, which needs the app open. */
+internal fun notificationActions(buttons: List<MessageButton>): List<MessageButton> =
+    buttons.filter { it != MessageButton.FORWARD }.distinct().take(MaxActions)
+
+/** Reply, Archive, Delete and Mark read straight from the notification, without opening the app. */
 @AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
     @Inject lateinit var actions: MailActions
@@ -267,6 +285,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     ACTION_ARCHIVE -> actions.archive(listOf(ThreadId(threadId)))
+                    // To Trash, like Delete in the app: recoverable from there.
+                    ACTION_DELETE -> actions.trash(listOf(ThreadId(threadId)))
                     ACTION_READ -> actions.setRead(listOf(ThreadId(threadId)), read = true)
                     ACTION_REPLY -> reply(intent, threadId)
                 }
@@ -293,6 +313,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val KEY_REPLY_TEXT = "reply_text"
         const val EXTRA_MESSAGE_ID = "message_id"
         const val ACTION_ARCHIVE = "io.github.gprot42.trupost.action.ARCHIVE"
+        const val ACTION_DELETE = "io.github.gprot42.trupost.action.DELETE"
         const val ACTION_READ = "io.github.gprot42.trupost.action.READ"
         const val EXTRA_NOTIFICATION_ID = "notification_id"
     }
