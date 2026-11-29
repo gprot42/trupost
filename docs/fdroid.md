@@ -10,6 +10,8 @@ all open source. This page says what is ready in this repository and what someon
   an app password.
 - **Checked.** The build's dependency tree contains no Play services, ML Kit, Firebase or Google data
   transport, and a search of the built APK finds none of their code.
+- **Builds without private files.** A fresh copy of tag `v0.2.8`, with no `local.properties` or signing key,
+  builds an unsigned release APK (14.2 MB) with no OAuth client ID in it, as F-Droid will.
 - **Reproducible.** Two clean copies of the repository in different folders produced byte-identical unsigned
   APKs. That was on one Mac with one JDK; F-Droid's Linux build server is the real test.
 - **Checked for private data before going public** (29 Nov 2026): every commit's author is
@@ -20,7 +22,7 @@ all open source. This page says what is ready in this repository and what someon
 - **No hidden dependency list.** `dependenciesInfo.includeInApk = false`, so the APK carries no dependency
   block encrypted for Google, which F-Droid can't check.
 - **Store listing** in [`fastlane/metadata/android`](../fastlane/metadata/android): English, Spanish, Portuguese
-  and German, with icon, screenshots (test data only) and changelogs for version codes 200 to 207. F-Droid reads it
+  and German, with icon, screenshots (test data only) and changelogs for version codes 200 to 208. F-Droid reads it
   from the tagged commit.
 - **Recipe**: [`fdroid/io.github.gprot42.trupost.yml`](fdroid/io.github.gprot42.trupost.yml), a draft for the
   fdroiddata repository.
@@ -39,7 +41,7 @@ all open source. This page says what is ready in this repository and what someon
      `trupost.microsoft.clientId`.
    - Gmail's unverified-app limits apply to F-Droid users too ([release-checklist.md](release-checklist.md)).
    - If you leave them out, change "Gmail, Outlook" in the listing to say how those accounts connect.
-3. **Tag the release.** The recipe builds the tag it names (now `v0.2.7`, the first F-Droid version). F-Droid reads the listing and changelogs
+3. **Tag the release.** The recipe builds the tag it names (now `v0.2.8`; 0.2.7 was the first with the up-to-date listing). F-Droid reads the listing and changelogs
    from that tag, so a listing change only reaches F-Droid with the next tagged release.
 4. **Submit:**
    - Fork <https://gitlab.com/fdroid/fdroiddata> and copy the recipe to `metadata/io.github.gprot42.trupost.yml`.
