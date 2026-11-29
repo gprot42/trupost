@@ -7,6 +7,7 @@
 | `icon.svg`, `icon.png` | The icon on its rounded tile |
 | `icon-square.svg` | The icon with square corners; `../store/icon-512.png` is rendered from it for Google Play |
 | `concept.jpg` | The Grok Imagine sketch the mark was redrawn from |
+| `spinner-concept.jpg` | The Grok Imagine design the refresh compass (`CompassSpinner` in core:designsystem) was drawn from |
 
 The launcher icon in the app (`app/src/main/res/drawable/ic_launcher_*.xml`) and every SVG here are written by
 `scripts/brand_assets.py`, so the mark is described in one place. To change it, edit the script and run:

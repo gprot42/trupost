@@ -45,7 +45,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import io.github.gprot42.trupost.core.designsystem.component.CompassRefreshIndicator
+import io.github.gprot42.trupost.core.designsystem.component.CompassSpinner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -255,9 +257,10 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { InboxBottomBar(state, selection, actions, onMoveTo = { moving = true }, onAccount = { showAccounts = true }) },
     ) { padding ->
+        val pullState = rememberPullToRefreshState()
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                state.loading -> CompassSpinner(Modifier.align(Alignment.Center))
                 !state.hasAccounts -> {
                     Welcome(actions, Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.TopEnd).padding(Space.xs)) { SettingsButton(actions.onOpenSettings) }
@@ -266,6 +269,8 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                     isRefreshing = state.refreshing,
                     onRefresh = actions.onRefresh,
                     modifier = Modifier.fillMaxSize(),
+                    state = pullState,
+                    indicator = { CompassRefreshIndicator(pullState, state.refreshing, Modifier.align(Alignment.TopCenter)) },
                 ) {
                     InboxList(
                         state,

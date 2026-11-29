@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.gprot42.trupost.core.designsystem.component.BottomDock
 import io.github.gprot42.trupost.core.designsystem.component.EmptyState
@@ -50,6 +51,16 @@ class ComponentsScreenshotTest {
     @Test fun gallery_dark() = snap("gallery_dark", dark = true)
 
     @Test fun gallery_font200() = snap("gallery_font200", dark = false, fontScale = 2f)
+
+    /** The refresh compass, large, part-way through a pull (still: Robolectric doesn't run the animation). */
+    @Test fun compass_spinner() = captureRoboImage("src/test/screenshots/compass_spinner.png") {
+        Themed(dark = true) {
+            androidx.compose.foundation.layout.Row(Modifier.background(MailTheme.colors.paper).padding(Space.l)) {
+                io.github.gprot42.trupost.core.designsystem.component.CompassSpinner(size = 240.dp, progress = 0.35f)
+                io.github.gprot42.trupost.core.designsystem.component.CompassSpinner(size = 48.dp, progress = 0.8f)
+            }
+        }
+    }
 
     @Test fun empty_state_light() = captureRoboImage("src/test/screenshots/empty_state_light.png") {
         Themed(dark = false) {
