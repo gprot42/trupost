@@ -8,7 +8,7 @@
 # Trupost: private email
 
 Trupost is an email app for Android that keeps your mail private. It works with Gmail, Outlook, Yahoo, AOL, iCloud,
-Fastmail and any other JMAP, IMAP or POP3 account.
+Fastmail, your company's own Exchange server, and any other JMAP, IMAP or POP3 account.
 
 | Inbox | Conversation | Tokyo Midnight theme | Encrypted mail | Settings |
 |---|---|---|---|---|
@@ -21,8 +21,8 @@ The screenshots show the made-up mailbox of the local test server, not anyone's 
 Most email apps are free because your mailbox pays for them: your mail is copied to the app maker's servers, read by
 their systems, and used for analytics or advertising. Trupost works the other way round.
 
-- **Your mail goes to your mail provider and nowhere else.** The app talks straight to Gmail, Outlook or your IMAP
-  server. There is no server of ours in between, no account with us, no analytics and no advertising.
+- **Your mail goes to your mail provider and nowhere else.** The app talks straight to Gmail, Outlook, Exchange or
+  your IMAP server. There is no server of ours in between, no account with us, no analytics and no advertising.
 - **It stops mail from reporting on you.** Tracking pixels are removed, remote images stay off until you ask,
   tracking tags come off links, and every message shows what was blocked and whether the sender is who they claim to be.
 - **You don't have to take our word for it.** The whole app is open source under the MIT licence: read the code,
@@ -43,6 +43,7 @@ sources and compares the two. Trupost is not a copy of Edison: its name, design 
 | Text you hand to the AI assistant | The AI provider you chose, with your own key | Only when you use it; off by default |
 | Requests to your masked-address service (Fastmail, SimpleLogin or addy.io), with your key | That service | Only if you connect one: to list, make and switch addresses |
 | Your address book user name and password | The CardDAV server you added | Only if you add an address book; the app only reads from it |
+| Your out-of-office reply and sorting rules, as a Sieve script | Your own IMAP server | Only if you set an out-of-office reply there or turn on server rules |
 | A connection check | The Tor Project's check service | Only when you tap "Check the connection" |
 | Anything else | Nobody | The app has no servers, trackers or crash reporters |
 
@@ -54,6 +55,7 @@ switch that on, and stay on the phone.
 
 **Accounts**
 - Gmail, Outlook / Microsoft 365, Yahoo, AOL, iCloud, Fastmail and other JMAP servers, any IMAP server, and POP3 for providers without IMAP (leaving mail on the server, or removing it once it is on the phone or when you delete it here; the phone keeps a whole encrypted copy first), several at once
+- Exchange on your organisation's own servers (2010 SP1 and later, through Exchange Web Services): Windows sign-in (NTLMv2) or a password, over HTTPS only
 - JMAP accounts sync only what changed and get new mail pushed by the server, with no push service in between
 - Google sign-in three ways: one tap (Google Play services), in the browser (no Play services needed), or with an app password
 - Runs on stock Android and on GrapheneOS and other de-Googled phones
@@ -84,16 +86,22 @@ switch that on, and stay on the phone.
 **Reading and sorting**
 - Conversations, unified inbox across accounts, People and Updates tabs
 - Your own sorting rules: by sender, subject or recipient, move, label, archive, mark read, star or delete new mail as it arrives
+- Sorting rules run by your IMAP server itself *(optional, where it offers Sieve)*: mail is sorted as it arrives, even while the phone is off, and filters you made elsewhere keep working
+- Make, rename and delete folders (labels on Gmail) from the app, or make one straight from "Move to"; a folder that still holds mail is never deleted
 - Search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
 - Calendar invitations: answer, propose a new time, add to your calendar
 - Previews of photos and the first page of PDFs, drawn on the phone; files are only fetched for a preview when your attachment download setting allows it, or when you tap Preview
 - Snooze, star, archive, move, labels and folders, swipe actions you choose
+- The buttons under a message (Delete, Reply, Forward, Archive) in the order you choose
+- Back from Drafts or any other mailbox returns to the inbox instead of closing the app
 - Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
 - Larger message text by pinching or in Settings, up to 300%
 
 **Writing**
 - Bold, italic, underline, lists and links
-- Undo send (5 to 30 seconds), send later, out-of-office reply
+- Undo send (5 to 30 seconds), send later
+- Out-of-office reply set on the server, with an end date: Gmail, Outlook, Exchange, JMAP, and IMAP servers with Sieve
+- Reply straight from the notification; an encrypted conversation gets an encrypted reply
 - Drafts kept in your mail account's own Drafts folder, so you can finish them anywhere
 - Send-as addresses, with a signature for each account and each address
 - Recipient suggestions from your mail and, if you allow it, your phone's contacts
@@ -111,9 +119,9 @@ switch that on, and stay on the phone.
 **Your phone, your rules**
 - See how much storage the app uses; choose how long downloaded attachments are kept
 - Choose how far back mail is kept on the phone
-- Back up the app's setup (settings, rules, senders, signatures, collected keys, and optionally your own keys) to one passphrase-encrypted file, and restore it on another phone; GnuPG can open it too
+- Back up the app's setup (settings, rules, senders, signatures, collected keys, address books, security-key accounts, masked-address services, and optionally your own keys and service keys) to one passphrase-encrypted file, and restore it on another phone; GnuPG can open it too
 - Export mail to an mbox file (all of it, or one folder), fetched from the server exactly as stored there, for Thunderbird, Apple Mail and others
-- Tablets and foldables: list and conversation side by side
+- Tablets and foldables: list and conversation side by side; checked at the screen sizes of the 25 most common phones, foldables and tablets, and with the largest text ([docs/screen-sizes.md](docs/screen-sizes.md))
 - English, Spanish, Portuguese and German
 
 ### Limits worth knowing
@@ -129,6 +137,10 @@ switch that on, and stay on the phone.
 - **Security keys** are used, not managed: create the keys or move them onto the card on a computer (for example
   `gpg --card-edit`). Encrypted mail from such an account is sealed and signed when you tap Send, while you hold the
   key, so a message scheduled with Send later is sealed at that moment too.
+- **Exchange** support has been tested against a stand-in server, not yet against real Exchange installations;
+  reports are welcome. Older Exchange (2007) and servers that only accept Kerberos sign-in aren't supported.
+- **Server-side rules** need an IMAP server with ManageSieve (Dovecot, Cyrus, Stalwart and most hosts that run
+  them). "Apply label" rules have no IMAP equivalent and stay on the phone.
 - **Removing tracking from links** can't clean click-tracking addresses (`click.example.com/abc123`), where the
   identifier is part of the address itself. The app still shows where such a link really goes.
 
