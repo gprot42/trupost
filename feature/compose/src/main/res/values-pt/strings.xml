@@ -53,4 +53,12 @@
     <string name="compose_error_no_keys">Não dá para criptografar: você não tem chave nem certificado de %1$s. Peça que enviem a chave pública ou uma mensagem assinada, ou desative a criptografia.</string>
     <string name="compose_more">Mais opções</string>
     <string name="compose_insert_picture">Inserir uma imagem</string>
+    <string name="compose_follow_up_offer">Lembrar se ninguém responder</string>
+    <string name="compose_follow_up_set">Lembrar se ninguém responder até %1$s</string>
+    <string name="compose_follow_up_title">Lembrar se ninguém responder até…</string>
+    <string name="compose_follow_up_clear">Remover o lembrete</string>
+    <string name="compose_follow_up_tomorrow">Amanhã de manhã</string>
+    <string name="compose_follow_up_three_days">Daqui a 3 dias</string>
+    <string name="compose_follow_up_friday">Sexta-feira</string>
+    <string name="compose_follow_up_next_week">Na próxima semana</string>
 </resources>

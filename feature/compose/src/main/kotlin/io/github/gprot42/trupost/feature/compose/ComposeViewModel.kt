@@ -72,6 +72,10 @@ data class ComposeUiState(
     val bodyRevision: Int = 0,
     val showCcBcc: Boolean = false,
     val attachments: List<DraftAttachment> = emptyList(),
+    /** "Remind me if nobody replies by" this time; null for no reminder. */
+    val followUpAt: Long? = null,
+    /** Follow-up reminders are switched on in Settings, so the option is offered. */
+    val followUpsOffered: Boolean = false,
     val error: ComposeError? = null,
     val sending: Boolean = false,
     /** Address suggestions for the name being typed in [suggestFor]. */
@@ -165,6 +169,8 @@ class ComposeViewModel @Inject constructor(
                 bodyCursor = savedStateHandle.get<String>(ARG_BODY)?.takeIf { it.isNotBlank() && mode != ComposeMode.DRAFT }?.length ?: 0,
                 showCcBcc = draft.cc.isNotBlank() || draft.bcc.isNotBlank(),
                 attachments = draft.attachments,
+                followUpAt = draft.followUpAtMillis,
+                followUpsOffered = settings.current().followUpReminders,
             )
             if (mode != ComposeMode.DRAFT) initial = _state.value
         } catch (e: Exception) {
@@ -248,6 +254,9 @@ class ComposeViewModel @Inject constructor(
     }
     fun showCcBcc() = _state.update { it.copy(showCcBcc = true) }
     fun dismissError() = _state.update { it.copy(error = null) }
+
+    /** "Remind me if nobody replies by" [at]; null takes the reminder off. */
+    fun setFollowUp(at: Long?) = edit { copy(followUpAt = at) }
 
     private fun edit(change: ComposeUiState.() -> ComposeUiState) {
         _state.update { it.change().copy(error = if (it.error is ComposeError.AttachFailed) null else it.error) }
@@ -388,7 +397,10 @@ class ComposeViewModel @Inject constructor(
         // An encrypted message is kept encrypted (to yourself) while it is a draft. That is also what tells the
         // rest of the app to keep it off the server's Drafts folder and to encrypt it when it is sent.
         val body = if (s.encrypt) crypto.sealDraft(from.value, s.body) ?: s.body else s.body
-        drafts.save(id, from, DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, body, s.fromAlias, bodyHtml = html))
+        drafts.save(
+            id, from,
+            DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, body, s.fromAlias, bodyHtml = html, followUpAtMillis = s.followUpAt),
+        )
     }
 
     private suspend fun refreshAttachments() {

@@ -33,6 +33,7 @@ import io.github.gprot42.trupost.core.database.entity.PendingOpMessageEntity
 import io.github.gprot42.trupost.core.database.entity.MessageBodyEntity
 import io.github.gprot42.trupost.core.database.entity.MessageEntity
 import io.github.gprot42.trupost.core.database.entity.MessageLabelEntity
+import io.github.gprot42.trupost.core.database.entity.FollowUpEntity
 import io.github.gprot42.trupost.core.database.entity.MessageWithDetails
 import io.github.gprot42.trupost.core.database.entity.ThreadRow
 import kotlinx.coroutines.flow.Flow
@@ -1054,4 +1055,39 @@ interface MaskedDao {
     private companion object {
         const val SQL_CHUNK = 500
     }
+}
+
+@Dao
+interface FollowUpDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(followUp: FollowUpEntity)
+
+    @Query("SELECT * FROM follow_ups ORDER BY dueAtMillis")
+    suspend fun all(): List<FollowUpEntity>
+
+    @Query("DELETE FROM follow_ups WHERE messageIdHeader = :messageIdHeader")
+    suspend fun delete(messageIdHeader: String)
+
+    @Query("DELETE FROM follow_ups")
+    suspend fun deleteAll()
+
+    /**
+     * Whether someone other than you ([own] addresses, lower case) wrote after [sentAt] in the conversation of the
+     * message with [messageIdHeader], or in reply to it.
+     */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM messages m
+            WHERE m.accountId = :accountId AND m.receivedAtMillis > :sentAt AND lower(m.fromAddress) NOT IN (:own)
+              AND (instr(COALESCE(m.referencesHeader, ''), :messageIdHeader) > 0
+                   OR m.threadId IN (SELECT s.threadId FROM messages s WHERE s.accountId = :accountId AND s.messageIdHeader = :messageIdHeader))
+        )
+        """,
+    )
+    suspend fun hasReply(accountId: String, messageIdHeader: String, sentAt: Long, own: List<String>): Boolean
+
+    /** The conversation the sent message is in, once its copy in Sent has synced. */
+    @Query("SELECT threadId FROM messages WHERE accountId = :accountId AND messageIdHeader = :messageIdHeader LIMIT 1")
+    suspend fun threadOf(accountId: String, messageIdHeader: String): String?
 }

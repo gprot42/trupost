@@ -397,6 +397,14 @@ private fun SendingPage(state: SettingsUiState, viewModel: SettingsViewModel, on
                 onClick = { onDialog(SettingsDialog.UNDO) },
             )
         }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_follow_ups),
+                subtitle = stringResource(R.string.settings_follow_ups_detail),
+                checked = s.followUpReminders,
+                onChange = viewModel::setFollowUpReminders,
+            )
+        }
     }
     if (viewModel.smartRepliesAvailable) {
         SettingsGroup(stringResource(R.string.settings_group_writing), footer = stringResource(R.string.settings_signature_where)) {

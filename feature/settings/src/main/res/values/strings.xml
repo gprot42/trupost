@@ -651,4 +651,6 @@
     <string name="server_blocks_failed">Not yet: tried again with the next check for mail</string>
     <string name="server_blocks_allow">Allow</string>
     <string name="server_blocks_retry">Try now</string>
+    <string name="settings_follow_ups">Follow-up reminders</string>
+    <string name="settings_follow_ups_detail">Offer \"Remind me if nobody replies\" when writing. If nobody has replied by then, you get a reminder that opens the conversation.</string>
 </resources>

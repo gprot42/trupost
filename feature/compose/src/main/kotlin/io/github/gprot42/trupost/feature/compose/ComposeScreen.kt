@@ -137,6 +137,7 @@ fun ComposeRoute(
             onShowCcBcc = viewModel::showCcBcc,
             onRemoveAttachment = viewModel::removeAttachment,
             onInsertPicture = viewModel::insertPicture,
+            onFollowUp = viewModel::setFollowUp,
             onDiscard = viewModel::discard,
             onEncrypt = viewModel::onEncrypt,
             onDismissError = viewModel::dismissError,
@@ -180,6 +181,8 @@ data class ComposeActions(
     val onRemoveAttachment: (DraftAttachment) -> Unit = {},
     /** A chosen picture, and what to do with its marker once it is saved (put it at the cursor). */
     val onInsertPicture: (android.net.Uri, (String) -> Unit) -> Unit = { _, _ -> },
+    /** "Remind me if nobody replies by" this time; null takes it off. */
+    val onFollowUp: (Long?) -> Unit = {},
     val onDiscard: () -> Unit = {},
     val onEncrypt: (Boolean) -> Unit = {},
     val onDismissError: () -> Unit = {},
@@ -270,24 +273,8 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).readableWidth()) {
                 Headers(state, actions, toFocus)
-                val files = state.attachments.filterNot { it.isInlinePicture }
-                if (files.isNotEmpty()) {
-                    val context = LocalContext.current
-                    FlowRow(
-                        Modifier.padding(horizontal = Space.l, vertical = Space.s),
-                        horizontalArrangement = Arrangement.spacedBy(Space.s),
-                        verticalArrangement = Arrangement.spacedBy(Space.s),
-                    ) {
-                        files.forEach { a ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AttachmentTile(a.filename, Formatter.formatShortFileSize(context, a.sizeBytes), onClick = {})
-                                IconButton(onClick = { actions.onRemoveAttachment(a) }) {
-                                    Icon(MailIcons.Close, stringResource(R.string.compose_remove_attachment, a.filename), Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
+                if (state.followUpsOffered) FollowUpRow(state.followUpAt, actions.onFollowUp)
+                AttachedFiles(state.attachments.filterNot { it.isInlinePicture }, actions.onRemoveAttachment)
 
                 AiEntry(actions.onAi)
                 BodyEditor(rich, state, actions.onBody, bodyFocus) { bodyFocused = it }
@@ -302,6 +289,28 @@ fun ComposeScreen(state: ComposeUiState, actions: ComposeActions, autoFocus: Boo
             }
             if (bodyFocused) {
                 FormatBar(rich) { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            }
+        }
+    }
+}
+
+/** The files attached (not the pictures in the text), each with a button to take it off. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AttachedFiles(files: List<DraftAttachment>, onRemove: (DraftAttachment) -> Unit) {
+    if (files.isEmpty()) return
+    val context = LocalContext.current
+    FlowRow(
+        Modifier.padding(horizontal = Space.l, vertical = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        files.forEach { a ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AttachmentTile(a.filename, Formatter.formatShortFileSize(context, a.sizeBytes), onClick = {})
+                IconButton(onClick = { onRemove(a) }) {
+                    Icon(MailIcons.Close, stringResource(R.string.compose_remove_attachment, a.filename), Modifier.size(18.dp))
+                }
             }
         }
     }

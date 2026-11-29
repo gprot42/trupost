@@ -113,6 +113,21 @@ class Notifier @Inject constructor(
         }
     }
 
+    /** A message you sent got no reply by the time you chose; [thread] is back in the inbox (null if not synced). */
+    fun notifyNoReply(thread: ThreadId?, subject: String) {
+        if (!canPost()) return
+        ensureChannel(FOLLOW_UP_CHANNEL, context.getString(R.string.notif_channel_follow_ups), null)
+        val builder = NotificationCompat.Builder(context, FOLLOW_UP_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(context.getString(R.string.notif_no_reply))
+            .setContentText(subject.ifBlank { context.getString(R.string.notif_no_subject) })
+            // The subject is yours, but still not for the lock screen.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+        thread?.let { builder.setContentIntent(openThread(it)) }
+        notifySafely((FOLLOW_UP_CHANNEL + subject).hashCode(), builder.build())
+    }
+
     fun cancel(threadId: ThreadId) = manager.cancel(threadId.value.hashCode())
 
     /**
@@ -254,6 +269,7 @@ class Notifier @Inject constructor(
         const val EXTRA_THREAD_ID = "io.github.gprot42.trupost.THREAD_ID"
         private const val GROUP_ID = "mail"
         private const val SNOOZE_CHANNEL = "snoozed"
+        private const val FOLLOW_UP_CHANNEL = "follow_ups"
     }
 }
 

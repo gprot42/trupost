@@ -19,11 +19,8 @@ The screenshots show the made-up mailbox of the local test server, not anyone's 
 ## Install
 
 Download the APK from [Releases](https://github.com/gprot42/trupost/releases) and open it on your phone (Android 8 or
-later; allow installing from your browser or file manager when asked). Releases from 0.2.2 on are signed with the
-project's key; the certificate's SHA-256 fingerprint is
-`1A:7A:D8:E3:78:11:0D:CF:D6:33:0C:EC:8B:B4:61:BB:CB:FA:F0:2B:87:21:D6:2C:5C:E0:86:37:2F:EC:A3:E9`, and each
-release lists its APK's checksum. Earlier test builds were debug builds that install as a separate app; to move
-over, back up the app's setup in the old one (Settings) and restore it in the new one.
+later; allow installing from your browser or file manager when asked). Each release lists its APK's checksum and
+signing certificate.
 
 ## Why Trupost
 
@@ -109,6 +106,7 @@ switch that on, and stay on the phone.
 **Writing**
 - Bold, italic, underline, lists and links, and pictures placed in the text (sized for email; pictures sent inside messages also show in place when you read them)
 - Undo send (5 to 30 seconds), send later
+- Follow-up reminders *(on by default, can be switched off)*: "remind me if nobody replies by Friday"; a reply cancels it, otherwise a notification opens the conversation
 - Out-of-office reply set on the server, with an end date: Gmail, Outlook, Exchange, JMAP, and IMAP servers with Sieve
 - Reply, delete or archive straight from the notification, in the order of your message buttons; an encrypted conversation gets an encrypted reply
 - Drafts kept in your mail account's own Drafts folder, so you can finish them anywhere

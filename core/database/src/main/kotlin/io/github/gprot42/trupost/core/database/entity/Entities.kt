@@ -207,6 +207,8 @@ data class DraftEntity(
     val remoteVersion: String? = null,
     /** [updatedAtMillis] of the content last uploaded. Later edits make the draft newer than its server copy. */
     @ColumnInfo(defaultValue = "0") val uploadedAtMillis: Long = 0,
+    /** "Remind me if nobody replies by": set up when the message is sent. */
+    val followUpAtMillis: Long? = null,
 ) {
     /** Changed on this device since it was last uploaded. */
     val isAheadOfServer: Boolean get() = updatedAtMillis > uploadedAtMillis
@@ -515,6 +517,7 @@ fun DraftWithAttachments.toModel() = Draft(
     updatedAtMillis = draft.updatedAtMillis,
     fromAlias = draft.fromAlias?.let { EmailAddress.parseOne(it) },
     bodyHtml = draft.bodyHtml,
+    followUpAtMillis = draft.followUpAtMillis,
 )
 
 /**
@@ -582,4 +585,21 @@ data class MaskedAddressEntity(
     val createdAtMillis: Long?,
     /** Messages forwarded through it, where the service says. */
     val forwarded: Int? = null,
+)
+
+/**
+ * A sent message waiting for a reply: if nobody has replied by [dueAtMillis], the conversation comes back to the
+ * inbox with a reminder. Found again by its Message-ID, which the app gives each message it sends.
+ */
+@Entity(
+    tableName = "follow_ups",
+    foreignKeys = [ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("accountId")],
+)
+data class FollowUpEntity(
+    @PrimaryKey val messageIdHeader: String,
+    val accountId: String,
+    val subject: String,
+    val sentAtMillis: Long,
+    val dueAtMillis: Long,
 )

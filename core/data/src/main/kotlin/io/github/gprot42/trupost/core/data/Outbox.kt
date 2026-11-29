@@ -183,7 +183,17 @@ class DraftRepository @Inject constructor(
             threadRemoteId = d.threadRemoteId,
             // A picture whose marker was deleted from the text still goes, as an ordinary attachment.
             attachments = row.attachments.map { OutgoingAttachment(it.filename, it.mimeType, it.path, it.contentId?.takeIf { id -> id in placed }) },
+            messageId = messageIdFor(d, account),
         ).let { message -> message.copy(autocrypt = pgp.autocryptHeader(account, message.from.address)) }
+    }
+
+    /**
+     * The same Message-ID every time this draft is sent, so a retry is recognisably the same message and replies can
+     * be matched to it (follow-up reminders).
+     */
+    internal fun messageIdFor(d: DraftEntity, account: Account): String {
+        val from = d.fromAlias?.let(EmailAddress::parseOne)?.address ?: account.email
+        return "<${d.id}@${from.substringAfter('@', "localhost")}>"
     }
 
     /** Drafts open on the compose screen right now. Sync leaves them alone: the screen holds the newest text. */
@@ -300,6 +310,8 @@ class DraftRepository @Inject constructor(
         val fromAlias: EmailAddress? = null,
         /** The body with formatting, as HTML; null for a plain-text message. */
         val bodyHtml: String? = null,
+        /** "Remind me if nobody replies by"; null for no reminder. */
+        val followUpAtMillis: Long? = null,
     )
 
     suspend fun save(id: String, accountId: AccountId, fields: Fields) {
@@ -309,7 +321,7 @@ class DraftRepository @Inject constructor(
             existing.copy(
                 accountId = accountId.value, toLine = fields.to, ccLine = fields.cc, bccLine = fields.bcc,
                 subject = fields.subject, body = fields.body, fromAlias = fields.fromAlias?.format(),
-                bodyHtml = fields.bodyHtml,
+                bodyHtml = fields.bodyHtml, followUpAtMillis = fields.followUpAtMillis,
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
@@ -488,6 +500,7 @@ class SendWorker @AssistedInject constructor(
     private val engines: EngineRegistry,
     private val drafts: DraftRepository,
     private val syncScheduler: SyncScheduler,
+    private val followUps: FollowUps,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -500,6 +513,7 @@ class SendWorker @AssistedInject constructor(
         val message = drafts.outgoing(row, account)
         return try {
             engines.forAccount(account).send(account, message)
+            row.draft.followUpAtMillis?.let { due -> message.messageId?.let { mid -> followUps.sent(account.id.value, mid, message.subject, due) } }
             drafts.delete(id)
             syncScheduler.syncNow()
             Result.success()

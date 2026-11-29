@@ -53,4 +53,12 @@
     <string name="compose_error_no_keys">Can\'t encrypt: you have no key or certificate for %1$s. Ask them to send you their public key or a signed message, or turn encryption off.</string>
     <string name="compose_more">More options</string>
     <string name="compose_insert_picture">Insert a picture</string>
+    <string name="compose_follow_up_offer">Remind me if nobody replies</string>
+    <string name="compose_follow_up_set">Remind me if nobody replies by %1$s</string>
+    <string name="compose_follow_up_title">Remind me if nobody replies by…</string>
+    <string name="compose_follow_up_clear">Take the reminder off</string>
+    <string name="compose_follow_up_tomorrow">Tomorrow morning</string>
+    <string name="compose_follow_up_three_days">In 3 days</string>
+    <string name="compose_follow_up_friday">Friday</string>
+    <string name="compose_follow_up_next_week">Next week</string>
 </resources>

@@ -78,6 +78,8 @@ data class MailSettings(
     val quietEnd: Int = 7,
     /** First-time senders wait in the Screener instead of the inbox. */
     val screenerEnabled: Boolean = false,
+    /** "Remind me if nobody replies" is offered when writing; on unless switched off. */
+    val followUpReminders: Boolean = true,
     /** Require fingerprint/face/screen-lock to open the app; also hides content in the recents screen. */
     val appLockEnabled: Boolean = false,
     /**
@@ -181,6 +183,7 @@ class SettingsRepository @Inject constructor(
     private val quietStartKey = intPreferencesKey("quiet_start")
     private val quietEndKey = intPreferencesKey("quiet_end")
     private val screenerKey = booleanPreferencesKey("screener_enabled")
+    private val followUpKey = booleanPreferencesKey("follow_up_reminders")
     private val appLockKey = booleanPreferencesKey("app_lock_enabled")
     private val smartRepliesKey = booleanPreferencesKey("smart_replies")
     private val encryptAttachmentsKey = booleanPreferencesKey("encrypt_attachments")
@@ -221,6 +224,7 @@ class SettingsRepository @Inject constructor(
             quietStart = p[quietStartKey]?.takeIf { it in 0..23 } ?: defaults.quietStart,
             quietEnd = p[quietEndKey]?.takeIf { it in 0..23 } ?: defaults.quietEnd,
             screenerEnabled = p[screenerKey] ?: defaults.screenerEnabled,
+            followUpReminders = p[followUpKey] ?: defaults.followUpReminders,
             appLockEnabled = p[appLockKey] ?: defaults.appLockEnabled,
             smartReplies = p[smartRepliesKey] ?: defaults.smartReplies,
             encryptAttachments = p[encryptAttachmentsKey] ?: defaults.encryptAttachments,
@@ -324,6 +328,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSmartReplies(enabled: Boolean) {
         context.settingsStore.edit { it[smartRepliesKey] = enabled }
+    }
+
+    suspend fun setFollowUpReminders(enabled: Boolean) {
+        context.settingsStore.edit { it[followUpKey] = enabled }
     }
 
     suspend fun setScreenerEnabled(enabled: Boolean) {

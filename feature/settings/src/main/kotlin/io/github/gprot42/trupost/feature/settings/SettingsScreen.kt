@@ -56,6 +56,7 @@ import io.github.gprot42.trupost.core.data.SwipeAction
 import io.github.gprot42.trupost.core.data.SyncSettings
 import io.github.gprot42.trupost.core.data.ThemeMode
 import io.github.gprot42.trupost.core.data.SyncScheduler
+import io.github.gprot42.trupost.core.data.FollowUps
 import io.github.gprot42.trupost.core.data.AssistantRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.gprot42.trupost.core.data.StorageUsage
@@ -100,7 +101,14 @@ class SettingsViewModel @Inject constructor(
     private val storage: StorageRepository,
     private val assistant: AssistantRepository,
     private val scheduler: SyncScheduler,
+    private val followUps: FollowUps,
 ) : ViewModel() {
+    /** Off: also drops the reminders still waiting. */
+    fun setFollowUpReminders(on: Boolean) = viewModelScope.launch {
+        repo.setFollowUpReminders(on)
+        if (!on) followUps.cancelAll()
+    }
+
     /** Suggested replies need Google's ML Kit, which the F-Droid build leaves out. */
     val smartRepliesAvailable: Boolean = smartReplySource.isPresent
 

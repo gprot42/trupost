@@ -2,6 +2,7 @@ package io.github.gprot42.trupost.core.database.di
 
 import io.github.gprot42.trupost.core.database.dao.AddressBookDao
 import io.github.gprot42.trupost.core.database.dao.MaskedDao
+import io.github.gprot42.trupost.core.database.dao.FollowUpDao
 
 import android.content.Context
 import androidx.room.Room
@@ -75,4 +76,7 @@ object DatabaseModule {
 
     @Provides
     fun provideMaskedDao(db: MailDatabase): MaskedDao = db.maskedDao()
+
+    @Provides
+    fun provideFollowUpDao(db: MailDatabase): FollowUpDao = db.followUpDao()
 }

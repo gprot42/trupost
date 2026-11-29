@@ -182,6 +182,8 @@ data class OutgoingMessage(
     val smimeEncrypted: String? = null,
     /** Value of the Autocrypt header: the sender's public key, so the other side can reply encrypted. */
     val autocrypt: String? = null,
+    /** The Message-ID to send with (angle brackets included): fixed per draft, so replies can be matched to it. */
+    val messageId: String? = null,
 )
 
 enum class DraftStatus { DRAFT, QUEUED, SCHEDULED, SENDING, FAILED }
@@ -217,6 +219,8 @@ data class Draft(
     val fromAlias: EmailAddress? = null,
     /** The formatted body (bold, lists, links) as HTML; null for a plain-text draft. [body] is its plain text. */
     val bodyHtml: String? = null,
+    /** "Remind me if nobody replies by" this time; null for no reminder. */
+    val followUpAtMillis: Long? = null,
 )
 
 /** Narrows a search beyond its words. Anything left unset means "any". */

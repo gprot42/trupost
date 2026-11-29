@@ -53,4 +53,12 @@
     <string name="compose_error_no_keys">Verschlüsseln nicht möglich: Du hast weder Schlüssel noch Zertifikat für %1$s. Bitte um den öffentlichen Schlüssel oder eine signierte Nachricht, oder schalte die Verschlüsselung aus.</string>
     <string name="compose_more">Weitere Optionen</string>
     <string name="compose_insert_picture">Bild einfügen</string>
+    <string name="compose_follow_up_offer">Erinnern, wenn niemand antwortet</string>
+    <string name="compose_follow_up_set">Erinnern, wenn bis %1$s niemand antwortet</string>
+    <string name="compose_follow_up_title">Erinnern, wenn niemand antwortet bis…</string>
+    <string name="compose_follow_up_clear">Erinnerung entfernen</string>
+    <string name="compose_follow_up_tomorrow">Morgen früh</string>
+    <string name="compose_follow_up_three_days">In 3 Tagen</string>
+    <string name="compose_follow_up_friday">Freitag</string>
+    <string name="compose_follow_up_next_week">Nächste Woche</string>
 </resources>

@@ -33,6 +33,29 @@ object TimeChoices {
     }
 }
 
+enum class FollowUpChoice { TOMORROW, IN_THREE_DAYS, FRIDAY, NEXT_WEEK }
+
+/** "Remind me if nobody replies by…": in the morning, so there is the day to chase it. */
+object FollowUpChoices {
+    private val MORNING = LocalTime.of(9, 0)
+
+    fun available(now: ZonedDateTime): List<Pair<FollowUpChoice, ZonedDateTime>> {
+        val tomorrow = now.plusDays(1).with(MORNING)
+        val inThree = now.plusDays(3).with(MORNING)
+        // The coming Friday (next week's, on a Friday); left out when it is the same day as another choice.
+        val friday = now.with(TemporalAdjusters.next(DayOfWeek.FRIDAY)).with(MORNING)
+            .takeIf { f -> f.toLocalDate() != tomorrow.toLocalDate() && f.toLocalDate() != inThree.toLocalDate() }
+        val nextWeek = now.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).with(MORNING)
+            .takeIf { m -> m.toLocalDate() != inThree.toLocalDate() && m.toLocalDate() != tomorrow.toLocalDate() }
+        return listOfNotNull(
+            FollowUpChoice.TOMORROW to tomorrow,
+            FollowUpChoice.IN_THREE_DAYS to inThree,
+            friday?.let { FollowUpChoice.FRIDAY to it },
+            nextWeek?.let { FollowUpChoice.NEXT_WEEK to it },
+        ).sortedBy { it.second }
+    }
+}
+
 object QuietHours {
     /** True if [time] falls in [start, end), where the window may wrap past midnight (22:00–07:00). */
     fun contains(start: Int, end: Int, time: LocalTime): Boolean {

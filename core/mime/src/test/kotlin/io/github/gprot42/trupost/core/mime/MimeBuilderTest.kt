@@ -82,4 +82,10 @@ class MimeBuilderTest {
         assertEquals(2, mixed.count)
         assertEquals("notes.txt", mixed.getBodyPart(1).fileName)
     }
+
+    @Test
+    fun `a given Message-ID is kept, so retries and replies match`() {
+        val raw = String(MimeBuilder.build(base.copy(messageId = "<draft-7@example.org>")))
+        assertTrue(raw.contains("Message-ID: <draft-7@example.org>"))
+    }
 }

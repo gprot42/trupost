@@ -29,7 +29,7 @@ object MimeBuilder {
         val mime = object : MimeMessage(session) {
             // Default implementation uses the device hostname, which leaks "localhost" or worse.
             override fun updateMessageID() {
-                setHeader("Message-ID", "<${UUID.randomUUID()}@$domain>")
+                setHeader("Message-ID", message.messageId ?: "<${UUID.randomUUID()}@$domain>")
             }
         }
         mime.setFrom(message.from.toInternet())

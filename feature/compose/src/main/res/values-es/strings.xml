@@ -53,4 +53,12 @@
     <string name="compose_error_no_keys">No se puede cifrar: no tienes ninguna clave ni certificado de %1$s. Pídeles que te envíen su clave pública o un mensaje firmado, o desactiva el cifrado.</string>
     <string name="compose_more">Más opciones</string>
     <string name="compose_insert_picture">Insertar una imagen</string>
+    <string name="compose_follow_up_offer">Recordarme si nadie responde</string>
+    <string name="compose_follow_up_set">Recordarme si nadie responde antes del %1$s</string>
+    <string name="compose_follow_up_title">Recordarme si nadie responde antes de…</string>
+    <string name="compose_follow_up_clear">Quitar el recordatorio</string>
+    <string name="compose_follow_up_tomorrow">Mañana por la mañana</string>
+    <string name="compose_follow_up_three_days">Dentro de 3 días</string>
+    <string name="compose_follow_up_friday">El viernes</string>
+    <string name="compose_follow_up_next_week">La semana que viene</string>
 </resources>

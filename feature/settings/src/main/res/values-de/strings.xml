@@ -628,4 +628,6 @@
     <string name="server_blocks_failed">Noch nicht: wird beim nächsten Mailabruf erneut versucht</string>
     <string name="server_blocks_allow">Erlauben</string>
     <string name="server_blocks_retry">Jetzt versuchen</string>
+    <string name="settings_follow_ups">Erinnerungen an Antworten</string>
+    <string name="settings_follow_ups_detail">Beim Schreiben „Erinnern, wenn niemand antwortet“ anbieten. Hat bis dahin niemand geantwortet, bekommst du eine Erinnerung, die die Unterhaltung öffnet.</string>
 </resources>

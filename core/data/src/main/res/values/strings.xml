@@ -34,4 +34,7 @@
     </plurals>
     <string name="notif_reply">Reply</string>
     <string name="notif_reply_hint">Your reply</string>
+    <string name="notif_channel_follow_ups">Follow-up reminders</string>
+    <string name="notif_no_reply">No reply yet</string>
+    <string name="notif_no_subject">(no subject)</string>
 </resources>
