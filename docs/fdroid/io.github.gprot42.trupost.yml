@@ -17,7 +17,7 @@ Repo: https://github.com/gprot42/trupost.git
 Builds:
   - versionName: 0.2.8
     versionCode: 208
-    commit: v0.2.8
+    commit: e3c4cd63e6d7e14f6a03c730c1d3e9bb742e6d38
     subdir: app
     gradle:
       - yes
