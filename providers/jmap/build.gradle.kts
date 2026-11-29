@@ -20,6 +20,8 @@ dependencies {
     implementation(projects.core.mime)
     implementation(projects.core.html)
     implementation(projects.core.security)
+    // The Sieve script builder, shared with IMAP (ManageSieve).
+    implementation(projects.providers.imap)
 
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

@@ -29,6 +29,7 @@ import io.github.gprot42.trupost.core.sync.FolderEditing
 import io.github.gprot42.trupost.core.sync.FolderExistsException
 import io.github.gprot42.trupost.core.sync.FolderNotEmptyException
 import io.github.gprot42.trupost.core.sync.MailEngine
+import io.github.gprot42.trupost.core.sync.ServerBlocking
 import io.github.gprot42.trupost.core.sync.PendingOp
 import io.github.gprot42.trupost.core.sync.PermanentFailureException
 import io.github.gprot42.trupost.core.sync.ReauthRequiredException
@@ -69,7 +70,7 @@ class JmapEngine @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val folderStateDao: FolderStateDao,
     private val tokenStore: TokenStore,
-) : MailEngine, ServerDrafts, FolderEditing {
+) : MailEngine, ServerDrafts, FolderEditing, ServerBlocking {
     override val provider = Provider.JMAP
 
     /** How a client is made; tests point it at a server that advertises an address they can't reach directly. */
@@ -465,6 +466,15 @@ class JmapEngine @Inject constructor(
             "mailboxHasEmail", "mailboxHasChild" -> throw FolderNotEmptyException()
             else -> throw PermanentFailureException("server refused to delete the folder: $error")
         }
+    }
+
+    override suspend fun serverBlockingAvailable(account: Account): Boolean = withClient(account) { c -> JmapSieve(c).available() }
+
+    /** Through JMAP Sieve, where the server has it: blocked senders' mail goes to Trash as it arrives. */
+    override suspend fun setServerBlocked(account: Account, addresses: Set<String>) = withClient(account) { c ->
+        val boxes = mailboxes(c)
+        val trash = boxes.byRole["trash"]?.let { boxes.names[it] }
+        JmapSieve(c).setBlocked(addresses, trash)
     }
 
     /** New mail pushed by the server while the app listens; ends quietly if the server has no push. */

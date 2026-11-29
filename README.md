@@ -76,7 +76,7 @@ switch that on, and stay on the phone.
 - Privacy report on every message: trackers blocked, whether the sender is authentic (SPF, DKIM, DMARC), links that lie about where they go
 - Warnings for look-alike senders and forged names, which you can dismiss per message or per trusted sender
 - Sender screener: first-time senders wait until you allow them; block and mute
-- Blocking a sender blocks them on the server too (a Gmail filter, an Outlook or Exchange inbox rule, or a Sieve rule on IMAP with server rules on), so other apps and the web keep them out; only the app's own rules are ever changed
+- Blocking a sender blocks them on the server too (a Gmail filter, an Outlook or Exchange inbox rule, a Sieve rule on IMAP with server rules on, or a JMAP Sieve rule on JMAP servers that offer it; Fastmail doesn't), so other apps and the web keep them out; only the app's own rules are ever changed
 - App lock, and screenshots hidden while it is on
 - Every connection through Tor (Orbot) or a proxy you choose *(optional)*
 - The mail stored on the phone encrypted with SQLCipher *(optional)*

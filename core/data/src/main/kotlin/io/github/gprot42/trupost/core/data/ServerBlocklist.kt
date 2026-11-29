@@ -45,6 +45,9 @@ enum class ServerBlockStatus {
 
     /** Not reached yet or refused; tried again with the next sync. */
     FAILED,
+
+    /** The server can't block (a JMAP server without Sieve, such as Fastmail): blocking stays on the phone. */
+    UNSUPPORTED,
 }
 
 /** What came of updating one account's server from the Blocked senders page. */
@@ -125,7 +128,8 @@ class ServerBlocklist @Inject constructor(
     /** Out of date on the server. An empty list never needs sending to a server that was never given one. */
     private fun isStale(account: Account, target: Set<String>): Boolean {
         val last = prefs.getString(account.id.value, null)
-        return last != done(target) && (target.isNotEmpty() || last != null)
+        val unchanged = last == done(target) || last == UNSUPPORTED + target.sorted().joinToString("\n").hashCode()
+        return !unchanged && (target.isNotEmpty() || last != null)
     }
 
     /**
@@ -140,8 +144,14 @@ class ServerBlocklist @Inject constructor(
     @Suppress("TooGenericExceptionCaught") // a server's failure is recorded and retried; it never fails the sync
     private suspend fun push(account: Account, target: Set<String>) {
         val outcome = try {
-            (engines.forAccount(account) as ServerBlocking).setServerBlocked(account, target)
-            done(target)
+            val engine = engines.forAccount(account) as ServerBlocking
+            if (!engine.serverBlockingAvailable(account)) {
+                // Asked again only when the list changes, not with every sync.
+                UNSUPPORTED + target.sorted().joinToString("\n").hashCode()
+            } else {
+                engine.setServerBlocked(account, target)
+                done(target)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: MorePermissionNeededException) {
@@ -160,7 +170,11 @@ class ServerBlocklist @Inject constructor(
 
     private fun loadStatus(): Map<String, ServerBlockStatus> = prefs.all.mapNotNull { (id, value) ->
         val v = value as? String ?: return@mapNotNull null
-        id to (if (v.startsWith(DONE)) ServerBlockStatus.ON else runCatching { ServerBlockStatus.valueOf(v) }.getOrDefault(ServerBlockStatus.FAILED))
+        id to when {
+            v.startsWith(DONE) -> ServerBlockStatus.ON
+            v.startsWith(UNSUPPORTED) -> ServerBlockStatus.UNSUPPORTED
+            else -> runCatching { ServerBlockStatus.valueOf(v) }.getOrDefault(ServerBlockStatus.FAILED)
+        }
     }.toMap()
 
     private companion object {
@@ -168,6 +182,7 @@ class ServerBlocklist @Inject constructor(
         const val PREFS = "server_blocks"
         const val WORK = "server-blocks"
         const val DONE = "done:"
+        const val UNSUPPORTED = "unsupported:"
 
         /** A fingerprint of the list, so an unchanged list costs nothing. */
         fun done(target: Set<String>) = DONE + target.sorted().joinToString("\n").hashCode()

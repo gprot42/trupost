@@ -40,7 +40,8 @@ class ServerBlocksViewModel @Inject constructor(
 ) : ViewModel() {
     /** The accounts whose server was asked to block, with how that went. */
     val rows: StateFlow<List<Pair<Account, ServerBlockStatus>>> = combine(accounts.accounts, blocklist.status) { all, status ->
-        all.mapNotNull { a -> status[a.id.value]?.let { a to it } }
+        // Accounts whose server can't block aren't listed: the note under the group says which kinds those are.
+        all.mapNotNull { a -> status[a.id.value]?.takeIf { it != ServerBlockStatus.UNSUPPORTED }?.let { a to it } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Gmail's "allow this app to change filters" screen, to launch. */
@@ -80,6 +81,7 @@ internal fun ServerBlocksGroup(anyBlocked: Boolean, viewModel: ServerBlocksViewM
         ServerBlockStatus.NEEDS_PERMISSION to stringResource(R.string.server_blocks_permission),
         ServerBlockStatus.SIGN_IN_AGAIN to stringResource(R.string.server_blocks_sign_in),
         ServerBlockStatus.FAILED to stringResource(R.string.server_blocks_failed),
+        ServerBlockStatus.UNSUPPORTED to "",
     )
     SettingsGroup(stringResource(R.string.server_blocks_title), footer = stringResource(R.string.server_blocks_footer)) {
         rows.forEach { (account, status) ->

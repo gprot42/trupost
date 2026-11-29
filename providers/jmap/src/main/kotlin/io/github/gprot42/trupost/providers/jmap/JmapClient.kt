@@ -69,6 +69,8 @@ data class JmapSession(
     val canSubmit: Boolean,
     /** What the mail account offers beyond the basics, e.g. Fastmail's Masked Email. */
     val capabilities: Set<String> = emptySet(),
+    /** With JMAP Sieve (RFC 9661): the Sieve extensions the server runs (fileinto, include…). */
+    val sieveExtensions: Set<String> = emptySet(),
 )
 
 /** The server refused the credentials. */
@@ -104,6 +106,8 @@ class JmapClient(private val config: JmapConfig, private val secret: String, htt
             accountId = accountId,
             canSubmit = capabilities?.containsKey(SUBMISSION) ?: true,
             capabilities = capabilities?.keys.orEmpty(),
+            sieveExtensions = (capabilities?.get(SIEVE) as? JsonObject)?.array("sieveExtensions")
+                ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.lowercase() }?.toSet().orEmpty(),
         ).also { cached = it }
     }
 
@@ -212,6 +216,9 @@ class JmapClient(private val config: JmapConfig, private val secret: String, htt
         const val CORE = "urn:ietf:params:jmap:core"
         const val MAIL = "urn:ietf:params:jmap:mail"
         const val SUBMISSION = "urn:ietf:params:jmap:submission"
+
+        /** JMAP Sieve (RFC 9661): filters the server runs, uploaded as scripts. */
+        const val SIEVE = "urn:ietf:params:jmap:sieve"
         const val VACATION = "urn:ietf:params:jmap:vacationresponse"
         private val JSON = "application/json".toMediaType()
         private const val HTTP_UNAUTHORIZED = 401

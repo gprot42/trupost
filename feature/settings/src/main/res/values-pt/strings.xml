@@ -629,7 +629,7 @@
     <string name="server_rules_other">Seu servidor já executa filtros configurados em outro lugar (“%1$s”) e não consegue executar estes junto com eles, por isso nada foi alterado.</string>
     <string name="server_rules_failed">Não funcionou: %1$s</string>
     <string name="server_blocks_title">Bloqueados também no servidor</string>
-    <string name="server_blocks_footer">Assim os e-mails deles também ficam fora da sua caixa de entrada em outros apps e na Web. Só as regras criadas por este app são alteradas. Contas IMAP fazem isso quando \"Regras de organização no servidor\" está ativado; contas JMAP e POP3 bloqueiam só neste celular.</string>
+    <string name="server_blocks_footer">Assim os e-mails deles também ficam fora da sua caixa de entrada em outros apps e na Web. Só as regras criadas por este app são alteradas. Contas IMAP fazem isso quando \"Regras de organização no servidor\" está ativado; contas JMAP, quando o servidor oferece filtros Sieve (o Fastmail não); contas POP3 bloqueiam só neste celular.</string>
     <string name="server_blocks_on">Bloqueado lá também</string>
     <string name="server_blocks_permission">O Gmail precisa da sua permissão para adicionar filtros</string>
     <string name="server_blocks_sign_in">Entre nesta conta novamente para permitir</string>

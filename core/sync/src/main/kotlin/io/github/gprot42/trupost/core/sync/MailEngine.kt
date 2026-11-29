@@ -169,6 +169,9 @@ enum class ServerFilterAction { MOVE, ARCHIVE, TRASH, READ, STAR }
  * rule), so blocked mail also stays out of the inbox in other mail apps and on the web.
  */
 interface ServerBlocking {
+    /** Whether this account's server can block at all; some only can with an optional feature (JMAP Sieve). */
+    suspend fun serverBlockingAvailable(account: Account): Boolean = true
+
     /**
      * Makes the block rules this app keeps on the server match [addresses] exactly: missing ones are added,
      * ones for senders no longer blocked are removed. Rules made by anything else are never touched.

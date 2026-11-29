@@ -629,7 +629,7 @@
     <string name="server_rules_other">Tu servidor ya ejecuta filtros configurados en otro sitio («%1$s») y no puede ejecutar estos junto a ellos, así que no se ha cambiado nada.</string>
     <string name="server_rules_failed">No ha funcionado: %1$s</string>
     <string name="server_blocks_title">Bloqueados también en el servidor</string>
-    <string name="server_blocks_footer">Así su correo tampoco llega a tu bandeja de entrada en otras apps ni en la web. Solo se cambian las reglas que creó esta app. Las cuentas IMAP lo hacen cuando «Reglas de orden en el servidor» está activado; las cuentas JMAP y POP3 solo bloquean en este teléfono.</string>
+    <string name="server_blocks_footer">Así su correo tampoco llega a tu bandeja de entrada en otras apps ni en la web. Solo se cambian las reglas que creó esta app. Las cuentas IMAP lo hacen cuando «Reglas de orden en el servidor» está activado; las cuentas JMAP, cuando el servidor ofrece filtros Sieve (Fastmail no); las cuentas POP3 solo bloquean en este teléfono.</string>
     <string name="server_blocks_on">Bloqueado también allí</string>
     <string name="server_blocks_permission">Gmail necesita tu permiso para añadir filtros</string>
     <string name="server_blocks_sign_in">Vuelve a iniciar sesión en esta cuenta para permitirlo</string>
