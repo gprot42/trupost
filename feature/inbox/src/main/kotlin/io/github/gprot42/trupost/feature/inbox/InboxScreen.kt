@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -221,6 +222,12 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
     var snoozing by remember { mutableStateOf<ThreadSummary?>(null) }
     var deleting by remember { mutableStateOf<ThreadSummary?>(null) }
     val selection = rememberInboxSelection(state, actions)
+    // Drafts, Sent, a folder or the People and Updates tabs are views of this one screen, so Android's back gesture
+    // would leave the app from them. Back goes to the inbox first; only from there does it leave.
+    val awayFromInbox = state.mailbox != Mailbox.INBOX || state.filter != InboxFilter.ALL
+    BackHandler(enabled = awayFromInbox && !selection.active) {
+        if (state.mailbox != Mailbox.INBOX) actions.onSelectMailbox(Mailbox.INBOX) else actions.onFilter(InboxFilter.ALL)
+    }
     var moving by remember { mutableStateOf(false) }
     var explaining by remember { mutableStateOf<AssistantCard?>(null) }
     val tooLate = stringResource(R.string.inbox_send_too_late)
