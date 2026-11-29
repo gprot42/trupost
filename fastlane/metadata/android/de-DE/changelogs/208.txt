@@ -1,0 +1,2 @@
+• Mails werden nach deinem Zeitplan geprüft (Einstellungen → Synchronisierung und Speicher → Neue E-Mails abrufen; alle 15 Minuten, wenn nicht geändert), ob die App offen ist oder nicht
+• Das Öffnen der App prüft nicht mehr jedes Mal; zieh den Posteingang nach unten, um sofort zu prüfen

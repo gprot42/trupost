@@ -1,0 +1,2 @@
+• El correo se comprueba según tu programación (Ajustes → Sincronización y almacenamiento → Comprobar si hay correo nuevo; cada 15 minutos si no la cambias), con la app abierta o cerrada
+• Abrir la app ya no comprueba cada vez; desliza hacia abajo en la bandeja para comprobar al momento

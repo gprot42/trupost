@@ -1,0 +1,2 @@
+• Mail is checked on your schedule (Settings → Sync and storage → Check for new mail; every 15 minutes unless changed), whether the app is open or not
+• Opening the app no longer checks every time; pull down the inbox to check at once

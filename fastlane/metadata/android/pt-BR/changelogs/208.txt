@@ -1,0 +1,2 @@
+• Os e-mails são verificados no horário que você escolheu (Configurações → Sincronização e armazenamento → Verificar novos e-mails; a cada 15 minutos se você não mudar), com o app aberto ou fechado
+• Abrir o app não verifica mais toda vez; puxe a caixa de entrada para baixo para verificar na hora
