@@ -138,9 +138,9 @@ private fun createLockedDownWebView(
  * down on a body wider than the screen, the list is asked to wait; once the direction is clear, a sideways drag
  * stays with the body and anything else is handed back to the list.
  *
- * Pinch: two fingers change the text size. The text is re-laid-out at the new size (rather than magnified like a
- * picture), so lines still fit the screen and there is nothing to scroll sideways. The size is kept for every
- * message.
+ * Pinch: two fingers change the text size. While the fingers move, the body is stretched like a picture, which
+ * follows them without a pause; when they lift, the text is laid out again at that size, so lines still fit the
+ * screen and there is nothing to scroll sideways. The size is kept for every message.
  */
 private class BodyGestures(context: android.content.Context, private val onZoom: (Int) -> Unit) : View.OnTouchListener {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -152,22 +152,51 @@ private class BodyGestures(context: android.content.Context, private val onZoom:
     private val pinch = ScaleGestureDetector(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private var start = DEFAULT_ZOOM
             private var zoom = DEFAULT_ZOOM
 
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
-                zoom = (body?.settings?.textZoom ?: DEFAULT_ZOOM.toInt()).toFloat()
+                val view = body ?: return false
+                start = view.settings.textZoom.toFloat()
+                zoom = start
+                // The body grows and shrinks around the point between the fingers.
+                view.pivotX = detector.focusX.coerceIn(0f, view.width.toFloat())
+                view.pivotY = detector.focusY.coerceIn(0f, view.height.toFloat())
                 return true
             }
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val view = body ?: return true
                 zoom = (zoom * detector.scaleFactor).coerceIn(MailSettings.MIN_TEXT_ZOOM.toFloat(), MailSettings.MAX_TEXT_ZOOM.toFloat())
-                val stepped = (zoom / ZOOM_STEP).roundToInt() * ZOOM_STEP
-                body?.settings?.let { if (it.textZoom != stepped) it.textZoom = stepped }
+                view.scaleX = zoom / start
+                view.scaleY = zoom / start
                 return true
             }
 
             override fun onScaleEnd(detector: ScaleGestureDetector) {
-                body?.settings?.textZoom?.let(onZoom)
+                val view = body ?: return
+                val chosen = zoom.roundToInt()
+                if (chosen == view.settings.textZoom) return unscale(view)
+                view.settings.textZoom = chosen
+                onZoom(chosen)
+                // The stretched picture stays until the text is drawn at its new size, so there is no flash of
+                // the old size in between; the delay is only a backstop in case the page never reports back.
+                val done = Runnable { unscale(view) }
+                view.postDelayed(done, UNSCALE_BACKSTOP_MS)
+                view.postVisualStateCallback(
+                    0,
+                    object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) {
+                            view.removeCallbacks(done)
+                            unscale(view)
+                        }
+                    },
+                )
+            }
+
+            private fun unscale(view: WebView) {
+                view.scaleX = 1f
+                view.scaleY = 1f
             }
         },
     )
@@ -175,7 +204,11 @@ private class BodyGestures(context: android.content.Context, private val onZoom:
     @SuppressLint("ClickableViewAccessibility") // Taps are never consumed, so links and accessibility clicks still work.
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         body = view as? WebView
-        pinch.onTouchEvent(event)
+        // While the body is stretched its own touch positions are stretched with it, which would feed the pinch
+        // back into itself. The detector is given the positions as the screen sees them.
+        val onScreen = MotionEvent.obtain(event).apply { transform(view.matrix) }
+        pinch.onTouchEvent(onScreen)
+        onScreen.recycle()
         if (event.pointerCount > 1) {
             view.parent?.requestDisallowInterceptTouchEvent(true)
             return true
@@ -204,7 +237,7 @@ private class BodyGestures(context: android.content.Context, private val onZoom:
 
     private companion object {
         const val DEFAULT_ZOOM = 100f
-        const val ZOOM_STEP = 5
+        const val UNSCALE_BACKSTOP_MS = 400L
     }
 }
 
