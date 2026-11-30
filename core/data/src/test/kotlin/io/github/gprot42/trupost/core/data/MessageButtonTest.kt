@@ -9,8 +9,8 @@ import org.junit.Test
 
 class MessageButtonTest {
     @Test
-    fun `nothing stored gives delete, reply, forward, archive`() {
-        assertEquals(listOf(DELETE, REPLY, FORWARD, ARCHIVE), MessageButton.parse(null))
+    fun `nothing stored gives reply, forward, archive, delete`() {
+        assertEquals(listOf(REPLY, FORWARD, ARCHIVE, DELETE), MessageButton.parse(null))
     }
 
     @Test
@@ -20,7 +20,7 @@ class MessageButtonTest {
 
     @Test
     fun `no button is ever lost, unknown and repeated names are ignored`() {
-        assertEquals(listOf(ARCHIVE, REPLY, DELETE, FORWARD), MessageButton.parse("ARCHIVE, SNOOZE,REPLY,ARCHIVE"))
+        assertEquals(listOf(ARCHIVE, REPLY, FORWARD, DELETE), MessageButton.parse("ARCHIVE, SNOOZE,REPLY,ARCHIVE"))
     }
 
     @Test

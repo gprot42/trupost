@@ -29,7 +29,8 @@ enum class MessageButton {
     ;
 
     companion object {
-        val DEFAULT_ORDER = listOf(DELETE, REPLY, FORWARD, ARCHIVE)
+        // Delete and Archive at the right end, under a right thumb; the far left is the hardest place to reach one-handed.
+        val DEFAULT_ORDER = listOf(REPLY, FORWARD, ARCHIVE, DELETE)
 
         /** Reads a stored order; unknown names are dropped and missing buttons come back at the end, so none is lost. */
         fun parse(stored: String?): List<MessageButton> {

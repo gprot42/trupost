@@ -98,7 +98,7 @@ switch that on, and stay on the phone.
 - Calendar invitations: answer, propose a new time, add to your calendar
 - Previews of photos and the first page of PDFs, drawn on the phone; files are only fetched for a preview when your attachment download setting allows it, or when you tap Preview
 - Snooze, star, archive, move, labels and folders, swipe actions you choose (the right-to-left swipe does nothing until you pick an action, so mail isn't archived by accident while scrolling)
-- The buttons under a message (Delete, Reply, Forward, Archive) in the order you choose
+- The buttons under a message (Reply, Forward, Archive, Delete) in the order you choose
 - Back from Drafts or any other mailbox returns to the inbox instead of closing the app
 - Light, Dark and Tokyo Midnight themes; messages shown dark in dark themes
 - Larger message text by pinching or in Settings, up to 300%

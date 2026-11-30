@@ -772,7 +772,7 @@ private fun AssistantCardView(card: AssistantCard, onTrack: (String) -> Unit, on
 
 /**
  * The things people do most with a message, pinned to the bottom where thumbs are, in the order chosen in Settings
- * (by default Delete, Reply, Forward, Archive). Reply is the primary action; Archive and Delete are icons, quieter
+ * (by default Reply, Forward, Archive, Delete). Reply is the primary action; Archive and Delete are icons, quieter
  * than the reply buttons, and Delete is in the warning colour.
  */
 @Composable
