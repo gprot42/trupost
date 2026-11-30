@@ -2,6 +2,7 @@ package io.github.gprot42.trupost.core.data
 
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.common.Redactor
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.FolderDao
 import io.github.gprot42.trupost.core.database.dao.MessageDao
@@ -120,9 +121,17 @@ class FolderRepository @Inject constructor(
             .filter { (accountId == null || it.id == accountId) && !it.needsReauth }
             // A folder label belongs to one account; don't ask the others about it.
             .filter { isShared(labelId) || folderDao.forAccount(it.id.value).any { f -> f.labelId == labelId } }
+        // Which mailbox, by kind only: a folder's name is yours, so it stays out of the log.
+        val kind = if (isShared(labelId)) labelId else "folder"
+        SyncTiming.note("mailbox $kind accounts=${accounts.size}")
         for (account in accounts) {
+            val start = System.currentTimeMillis()
             runCatching { engines.forAccount(account).syncLabel(account, labelId, window) }
-                .onFailure { MailLog.w(TAG, "mailbox sync failed", it) }
+                .onSuccess { SyncTiming.note("mailbox $kind ${account.provider} ok ${System.currentTimeMillis() - start}ms") }
+                .onFailure {
+                    MailLog.w(TAG, "mailbox sync failed", it)
+                    SyncTiming.note("mailbox $kind ${account.provider} failed ${it.javaClass.simpleName}")
+                }
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker.Result
 import androidx.work.WorkerParameters
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.dao.DraftDao
 import io.github.gprot42.trupost.core.database.entity.DraftEntity
@@ -107,20 +108,27 @@ class DraftSync @Inject constructor(
     /** [pull] for every signed-in account. Drafts are a nicety: trouble with one account is logged, nothing more. */
     suspend fun pullAll() {
         accountDao.getAll().map { it.toModel() }.filterNot { it.needsReauth }.forEach { account ->
-            runCatching { pull(account) }.onFailure { MailLog.w(TAG, "drafts sync failed", it) }
+            runCatching { pull(account) }.onFailure {
+                MailLog.w(TAG, "drafts sync failed", it)
+                SyncTiming.note("drafts ${account.provider} failed ${it.javaClass.simpleName}")
+            }
         }
     }
 
     /** Looks at the server's drafts and brings this device in line (see [DraftSyncPlan]). */
     suspend fun pull(account: Account) = lock.withLock {
         val engine = engines.forAccount(account) as? ServerDrafts ?: return@withLock
-        val remote = engine.listDrafts(account) ?: return@withLock
+        val remote = engine.listDrafts(account) ?: return@withLock SyncTiming.note("drafts ${account.provider} no drafts folder")
         val local = draftDao.forAccount(account.id.value)
         val plan = DraftSyncPlan.plan(
             local.map {
                 DraftSyncPlan.Local(it.id, it.remoteId, it.remoteVersion, it.status == DraftEntity.STATUS_DRAFT, it.isAheadOfServer, drafts.isOpen(it.id))
             },
             remote,
+        )
+        SyncTiming.note(
+            "drafts ${account.provider} server=${remote.size} here=${local.size} new=${plan.bringIn.size} " +
+                "changed=${plan.refresh.size} gone=${plan.remove.size}",
         )
         plan.remove.forEach { drafts.deleteLocal(it) }
         plan.uploadAgain.forEach {
@@ -135,7 +143,7 @@ class DraftSync @Inject constructor(
     private suspend fun bringIn(engine: ServerDrafts, account: Account, remote: RemoteDraft, existing: DraftEntity?) {
         val parsed = runCatching { engine.fetchDraft(account, remote.remoteId)?.let(DraftMime::parse) }
             .onFailure { MailLog.w(TAG, "could not read a server draft", it) }
-            .getOrNull() ?: return
+            .getOrNull() ?: return SyncTiming.note("drafts ${account.provider} could not read one")
         val now = parsed.dateMillis ?: System.currentTimeMillis()
         val alias = account.aliases.firstOrNull { it.address.equals(parsed.from, ignoreCase = true) }
         val base = existing ?: DraftEntity(id = UUID.randomUUID().toString(), accountId = account.id.value, updatedAtMillis = now)
