@@ -569,7 +569,8 @@ private fun InboxList(
             }
         }
         val compact = state.settings.density == ListDensity.COMPACT
-        items(state.visibleThreads, key = { it.rowId }) { thread ->
+        // Every conversation row has the same shape, so a row scrolled off is reused for the next one coming in.
+        items(state.visibleThreads, key = { it.rowId }, contentType = { "thread" }) { thread ->
             // Swipe actions are inbox gestures; other mailboxes keep their rows still.
             val swipes = state.mailbox == Mailbox.INBOX && selection.isEmpty()
             SwipeRow(
