@@ -1,0 +1,2 @@
+• Eliminar es ahora el último botón bajo un mensaje, abajo a la derecha, al alcance del pulgar (el orden es Responder, Reenviar, Archivar, Eliminar)
+• Si ordenaste los botones tú mismo, se mantiene tu orden; "Volver al orden habitual" en Ajustes → Botones bajo un mensaje aplica el nuevo

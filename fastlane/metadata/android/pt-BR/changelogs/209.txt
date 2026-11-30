@@ -1,0 +1,2 @@
+• Excluir agora é o último botão sob uma mensagem, no canto inferior direito, ao alcance do polegar (a ordem é Responder, Encaminhar, Arquivar, Excluir)
+• Se você organizou os botões, sua ordem é mantida; "Voltar à ordem habitual" em Configurações → Botões sob uma mensagem aplica a nova

@@ -1,0 +1,2 @@
+• Löschen ist jetzt die letzte Schaltfläche unter einer Nachricht, unten rechts, gut mit dem Daumen erreichbar (die Reihenfolge ist Antworten, Weiterleiten, Archivieren, Löschen)
+• Hast du die Schaltflächen selbst angeordnet, bleibt deine Reihenfolge; "Zurück zur üblichen Reihenfolge" unter Einstellungen → Schaltflächen unter einer Nachricht stellt die neue ein

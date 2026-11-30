@@ -1,0 +1,2 @@
+• Delete is now the last button under a message, at the bottom right, within easy reach of your thumb (the order is Reply, Forward, Archive, Delete)
+• If you arranged the buttons yourself, your order is kept; "Back to the usual order" in Settings → Buttons under a message gives the new one
