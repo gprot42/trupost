@@ -38,6 +38,7 @@ import io.github.gprot42.trupost.core.ai.AiProvider
 import io.github.gprot42.trupost.core.ai.AiRepository
 import io.github.gprot42.trupost.core.ai.GrokEffort
 import io.github.gprot42.trupost.core.ai.MailAi
+import io.github.gprot42.trupost.core.ai.TranslateLanguages
 import io.github.gprot42.trupost.core.ai.XaiDeviceCode
 import io.github.gprot42.trupost.core.ai.XaiPoll
 import io.github.gprot42.trupost.core.ai.XaiSignIn
@@ -158,6 +159,8 @@ class AiSettingsViewModel @Inject constructor(
 
     fun setEffort(effort: GrokEffort) = viewModelScope.launch { repo.setEffort(effort) }
 
+    fun setTranslateTo(code: String) = viewModelScope.launch { repo.setTranslateTo(code) }
+
     /** One tiny request ("reply OK"): proves the key and model work without sending any mail. */
     @Suppress("TooGenericExceptionCaught") // any failure is shown as the test result
     fun test(provider: AiProvider) {
@@ -203,7 +206,7 @@ class AiSettingsViewModel @Inject constructor(
 /** The sign-in ended without tokens (refused, or the code ran out); the message is shown as is. */
 private class SignInStopped(message: String) : Exception(message)
 
-private enum class AiDialog { KEY, MODEL, EFFORT, SIGN_OUT }
+private enum class AiDialog { KEY, MODEL, EFFORT, SIGN_OUT, TRANSLATE }
 
 /** Settings → AI assistant: choose a provider, add your key, pick a model. Off until you turn it on. */
 @Composable
@@ -261,6 +264,14 @@ internal fun AiSettingsPage(viewModel: AiSettingsViewModel = hiltViewModel()) {
                     )
                 }
             }
+            row {
+                SettingRow(
+                    title = stringResource(R.string.ai_translate_to),
+                    subtitle = TranslateLanguages.displayName(config.translateTo),
+                    icon = MailIcons.Globe,
+                    onClick = { dialog = AiDialog.TRANSLATE },
+                )
+            }
             row { TestRow(state, onTest = { viewModel.test(provider) }) }
         }
     }
@@ -284,6 +295,13 @@ private fun AiDialogs(dialog: AiDialog?, state: AiSettingsState, provider: AiPro
             options = GrokEffort.entries.map { it to stringResource(it.labelRes()) + "\n" + stringResource(it.detailRes()) },
             selected = config.effort,
             onSelect = { viewModel.setEffort(it); onClose() },
+            onDismiss = { onClose() },
+        )
+        AiDialog.TRANSLATE -> ChoiceDialog(
+            title = stringResource(R.string.ai_translate_to),
+            options = TranslateLanguages.CODES.map { it to TranslateLanguages.displayName(it) },
+            selected = config.translateTo,
+            onSelect = { viewModel.setTranslateTo(it); onClose() },
             onDismiss = { onClose() },
         )
     }

@@ -3,6 +3,7 @@ package io.github.gprot42.trupost.feature.thread
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import io.github.gprot42.trupost.core.ai.R as AiR
 import io.github.gprot42.trupost.core.designsystem.component.ConfirmDialog
 import io.github.gprot42.trupost.core.ai.AiRepository
 import io.github.gprot42.trupost.core.ai.MailAi
+import io.github.gprot42.trupost.core.ai.TranslateLanguages
 import io.github.gprot42.trupost.core.ai.aiMessage
 import io.github.gprot42.trupost.core.ai.nameRes
 import io.github.gprot42.trupost.core.common.MailLog
@@ -67,6 +69,9 @@ import javax.inject.Inject
 sealed interface AiAsk {
     data object Summarise : AiAsk
     data object ActionItems : AiAsk
+
+    /** Into the language chosen in Settings. */
+    data object Translate : AiAsk
     data class Question(val text: String) : AiAsk
 }
 
@@ -78,6 +83,8 @@ data class ThreadAiState(
     val error: String? = null,
     /** Waiting for "yes, send this conversation to the provider" (asked once per provider). */
     val awaitingConsent: AiAsk? = null,
+    /** The language "Translate" turns the conversation into (a code; English unless changed in Settings). */
+    val translateTo: String = TranslateLanguages.DEFAULT,
 )
 
 @HiltViewModel
@@ -92,7 +99,7 @@ class ThreadAiViewModel @Inject constructor(
     private val local = MutableStateFlow(ThreadAiState())
     private var running: Job? = null
 
-    val state = combine(ai.config, local) { config, s -> s.copy(provider = config.provider.takeIf { config.ready }) }
+    val state = combine(ai.config, local) { config, s -> s.copy(provider = config.provider.takeIf { config.ready }, translateTo = config.translateTo) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThreadAiState())
 
     fun ask(what: AiAsk) {
@@ -134,6 +141,7 @@ class ThreadAiViewModel @Inject constructor(
                 val answer = when (what) {
                     AiAsk.Summarise -> ai.summarise(messages)
                     AiAsk.ActionItems -> ai.actionItems(messages)
+                    AiAsk.Translate -> ai.translate(messages)
                     is AiAsk.Question -> ai.answer(messages, what.text)
                 }
                 local.update { it.copy(busy = false, answer = answer) }
@@ -168,9 +176,14 @@ fun ThreadAiSheet(state: ThreadAiState, onAsk: (AiAsk) -> Unit, onConsent: (Bool
                     modifier = Modifier.padding(start = Space.s),
                 )
             }
-            Row(Modifier.padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Row(Modifier.padding(top = Space.m).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 AssistChip(onClick = { onAsk(AiAsk.Summarise) }, enabled = !state.busy, label = { Text(stringResource(R.string.thread_ai_summarise)) })
                 AssistChip(onClick = { onAsk(AiAsk.ActionItems) }, enabled = !state.busy, label = { Text(stringResource(R.string.thread_ai_actions)) })
+                AssistChip(
+                    onClick = { onAsk(AiAsk.Translate) },
+                    enabled = !state.busy,
+                    label = { Text(stringResource(R.string.thread_ai_translate, TranslateLanguages.displayName(state.translateTo))) },
+                )
             }
             OutlinedTextField(
                 value = question,

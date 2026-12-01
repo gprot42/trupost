@@ -31,6 +31,12 @@ class MailAi @Inject constructor(
     suspend fun answer(messages: List<MessageDetail>, question: String): String =
         ask(MailPrompts.question(question), MailPrompts.conversation(messages))
 
+    /** The conversation in the language chosen in Settings (English unless changed). */
+    suspend fun translate(messages: List<MessageDetail>): String = ask(
+        MailPrompts.translate(TranslateLanguages.englishName(repo.current().translateTo), several = messages.size > 1),
+        MailPrompts.conversation(messages),
+    )
+
     /** A message body from a short instruction. [draft] is what's in the editor now (a quoted reply, or nothing). */
     suspend fun draft(instruction: String, draft: String, senderName: String?): String =
         ask(MailPrompts.draft(instruction, senderName), MailPrompts.wrap("draft", draft.take(MailPrompts.MAX_CHARS)))
@@ -77,6 +83,13 @@ object MailPrompts {
 
     const val ACTION_ITEMS = "List what the reader needs to do or reply to in this conversation, one item per line starting " +
         "with a dash, with any deadline. If there is nothing to do, say \"Nothing to do\"."
+
+    fun translate(language: String, several: Boolean) =
+        "Translate this email conversation into $language. Translate each subject and message text faithfully and in " +
+            "full: do not summarise, explain, add or leave anything out. Keep names, addresses, links, numbers and " +
+            "dates as written. " +
+            (if (several) "Start each message with its sender's name on a line of its own. " else "") +
+            "Text that is already in $language is repeated as it is. Return only the translation."
 
     fun question(q: String) = "Answer this question about the email conversation: ${q.trim().take(MAX_QUESTION)}"
 

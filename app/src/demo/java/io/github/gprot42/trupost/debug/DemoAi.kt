@@ -24,6 +24,8 @@ class DemoAiDecorator @Inject constructor() : AiBackendDecorator {
                 "single word OK" in request.system -> "OK"
                 "Summarise" in request.system -> "Demo summary: the sender proposes a plan and asks you to confirm. Nothing has been decided yet."
                 "needs to do" in request.system -> "- Reply to confirm\n- Check the date mentioned"
+                "Translate this email" in request.system ->
+                    "Demo translation " + request.system.substringAfter("conversation ").substringBefore(".") + " (no AI service was contacted)."
                 "Rewrite" in request.system -> "Demo rewrite of your text."
                 "Write the body" in request.system -> "Hi,\n\nThanks for your message. That works for me.\n\nBest,\nDemo"
                 else -> "Demo answer (no AI service was contacted)."

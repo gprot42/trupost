@@ -32,6 +32,8 @@ data class AiConfig(
     val consented: Set<AiProvider> = emptySet(),
     /** Signed in to xAI with a SuperGrok subscription: the account shown ("" if xAI gave no email). Null: not signed in. */
     val xaiAccount: String? = null,
+    /** The language "Translate" turns a conversation into: a code from [TranslateLanguages]. */
+    val translateTo: String = TranslateLanguages.DEFAULT,
 ) {
     fun model(p: AiProvider): String = models[p] ?: p.defaultModel
 
@@ -57,6 +59,7 @@ class AiRepository @Inject constructor(
     private val effortKey = stringPreferencesKey("grok_effort")
     private val withKeyKey = stringSetPreferencesKey("with_key")
     private val consentKey = stringSetPreferencesKey("consented")
+    private val translateKey = stringPreferencesKey("translate_to")
 
     val config: Flow<AiConfig> = context.aiStore.data.map { p ->
         AiConfig(
@@ -66,6 +69,7 @@ class AiRepository @Inject constructor(
             withKey = p[withKeyKey].orEmpty().mapNotNull(AiProvider::fromId).toSet(),
             xaiAccount = p[xaiAccountKey],
             consented = p[consentKey].orEmpty().mapNotNull(AiProvider::fromId).toSet(),
+            translateTo = TranslateLanguages.parse(p[translateKey]),
         )
     }
 
@@ -130,6 +134,10 @@ class AiRepository @Inject constructor(
 
     suspend fun setEffort(effort: GrokEffort) {
         context.aiStore.edit { it[effortKey] = effort.name }
+    }
+
+    suspend fun setTranslateTo(code: String) {
+        context.aiStore.edit { it[translateKey] = TranslateLanguages.parse(code) }
     }
 
     suspend fun setConsented(provider: AiProvider) {

@@ -296,6 +296,7 @@
     <string name="ai_model_filter">Filtern oder Modellnamen eingeben</string>
     <string name="ai_model_use_typed">Meine Eingabe verwenden</string>
     <string name="ai_effort">Denkaufwand</string>
+    <string name="ai_translate_to">Übersetzen in</string>
     <string name="ai_effort_fast">Schnell</string>
     <string name="ai_effort_fast_detail">Schnelle Antworten. Reicht gut für Zusammenfassungen und kurze Antworten.</string>
     <string name="ai_effort_auto">Auto</string>

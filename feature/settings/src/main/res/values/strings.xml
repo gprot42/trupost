@@ -312,6 +312,7 @@
     <string name="ai_model_filter">Filter, or type a model name</string>
     <string name="ai_model_use_typed">Use what I typed</string>
     <string name="ai_effort">Thinking</string>
+    <string name="ai_translate_to">Translate into</string>
     <string name="ai_effort_fast">Fast</string>
     <string name="ai_effort_fast_detail">Quick answers. Plenty for summaries and short replies.</string>
     <string name="ai_effort_auto">Auto</string>

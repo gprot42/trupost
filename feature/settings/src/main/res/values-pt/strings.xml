@@ -298,6 +298,7 @@
     <string name="ai_model_filter">Filtre ou digite o nome de um modelo</string>
     <string name="ai_model_use_typed">Usar o que eu digitei</string>
     <string name="ai_effort">Raciocínio</string>
+    <string name="ai_translate_to">Traduzir para</string>
     <string name="ai_effort_fast">Rápido</string>
     <string name="ai_effort_fast_detail">Respostas rápidas. Mais que suficiente para resumos e respostas curtas.</string>
     <string name="ai_effort_auto">Automático</string>

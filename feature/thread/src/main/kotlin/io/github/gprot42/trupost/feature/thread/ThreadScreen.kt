@@ -245,6 +245,7 @@ fun ThreadRoute(
                 onToggleVip = viewModel::toggleVip,
                 onUnsubscribe = viewModel::unsubscribe,
                 onAskAi = if (ai.provider != null) ({ aiOpen = true }) else null,
+                onTranslate = if (ai.provider != null) ({ aiOpen = true; aiViewModel.ask(AiAsk.Translate) }) else null,
                 onMoveTo = { picking = ThreadPicker.MOVE },
                 onLabels = { picking = ThreadPicker.LABELS },
                 onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
@@ -401,6 +402,8 @@ data class ThreadActions(
     val onProposeInviteTime: (MessageId, Long) -> Unit = { _, _ -> },
     /** Null until an AI provider is set up in Settings; the menu entry is hidden then. */
     val onAskAi: (() -> Unit)? = null,
+    /** Opens the AI sheet and translates the conversation straight away; null like [onAskAi]. */
+    val onTranslate: (() -> Unit)? = null,
     val onMoveTo: () -> Unit = {},
     val onLabels: () -> Unit = {},
     /** Report spam, or Not spam when the conversation is already in Spam. */
@@ -962,6 +965,7 @@ private fun ThreadMenu(muted: Boolean, sender: SenderInfo?, place: ThreadPlace?,
         IconButton(onClick = { open = true }) { Icon(MailIcons.More, stringResource(R.string.thread_more)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.onAskAi?.let { item(stringResource(R.string.thread_ai), MailIcons.Sparkle, it)() }
+            actions.onTranslate?.let { item(stringResource(R.string.thread_translate), MailIcons.Globe, it)() }
             item(stringResource(R.string.thread_mark_unread), MailIcons.Envelope, actions.onMarkUnread)()
             item(stringResource(R.string.thread_move_to), MailIcons.Folder, actions.onMoveTo)()
             if (place?.labelChoices?.isNotEmpty() == true) item(stringResource(R.string.thread_label_as), MailIcons.Label, actions.onLabels)()

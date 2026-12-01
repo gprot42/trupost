@@ -54,4 +54,23 @@ class MailPromptsTest {
         assertTrue(MailPrompts.draft("say yes", "Dev").contains("sign off as Dev"))
         assertFalse(MailPrompts.draft("say yes", null).contains("sign off"))
     }
+
+    @Test
+    fun `translating names the language, and asks for senders only when there are several messages`() {
+        val one = MailPrompts.translate("German", several = false)
+        assertTrue(one.contains("into German"))
+        assertFalse(one.contains("sender's name"))
+        assertTrue(MailPrompts.translate("German", several = true).contains("sender's name"))
+    }
+
+    @Test
+    fun `the translation language is English unless a known one is stored`() {
+        assertEquals("en", TranslateLanguages.parse(null))
+        assertEquals("en", TranslateLanguages.parse("xx"))
+        assertEquals("zh-Hans", TranslateLanguages.parse("zh-Hans"))
+        assertEquals("English", TranslateLanguages.englishName("en"))
+        // The exact wording differs between Java versions ("Simplified Chinese", "Chinese (Simplified)").
+        TranslateLanguages.englishName("zh-Hans").let { assertTrue(it, it.contains("Chinese") && it.contains("Simplified")) }
+        assertEquals("Alemán", TranslateLanguages.displayName("de", java.util.Locale.forLanguageTag("es")))
+    }
 }

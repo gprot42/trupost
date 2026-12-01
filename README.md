@@ -120,7 +120,7 @@ switch that on, and stay on the phone.
 
 **Optional extras, all off by default**
 - Today cards: flights, parcels and bills picked out of your mail, on the phone; switching them off erases what was found
-- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft; it asks before the first send to each provider
+- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft, translate into your language (English unless changed); it asks before the first send to each provider
 
 **Your phone, your rules**
 - See how much storage the app uses; choose how long downloaded attachments are kept
