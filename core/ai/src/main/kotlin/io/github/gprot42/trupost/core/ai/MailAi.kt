@@ -1,5 +1,6 @@
 package io.github.gprot42.trupost.core.ai
 
+import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.html.HtmlSanitizer
 import io.github.gprot42.trupost.core.model.MessageDetail
 import kotlinx.coroutines.flow.Flow
@@ -39,7 +40,7 @@ class MailAi @Inject constructor(
     suspend fun translate(messages: List<MessageDetail>, onText: (String) -> Unit = {}): String {
         val config = repo.current()
         val provider = config.provider ?: throw AiException.BadKey()
-        val key = repo.key(provider) ?: throw AiException.BadKey()
+        val key = SyncTiming.measure("ai sign-in") { repo.key(provider) } ?: throw AiException.BadKey()
         val task = MailPrompts.translate(TranslateLanguages.englishName(config.translateTo), several = messages.size > 1)
         val request = AiRequest(
             provider, key, config.model(provider), MailPrompts.SYSTEM + "\n\n" + task,

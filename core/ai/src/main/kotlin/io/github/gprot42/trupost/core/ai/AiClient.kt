@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import io.github.gprot42.trupost.core.common.NetworkRoute
+import io.github.gprot42.trupost.core.common.SyncTiming
 
 /** One question for a model: standing instructions plus the user's content. */
 data class AiRequest(
@@ -94,7 +95,10 @@ class AiClient(
             AiProvider.GEMINI -> "models/${request.model}:streamGenerateContent?alt=sse" to geminiPayload(request)
             AiProvider.XAI, AiProvider.OPENROUTER -> "chat/completions" to chatPayload(request, stream = true)
         }
+        val asked = System.currentTimeMillis()
         val response = open(request.provider, request.apiKey, path, payload)
+        // How long the provider took to accept the request, apart from how long the model then takes to start writing.
+        SyncTiming.note("ai accepted ${System.currentTimeMillis() - asked}ms status=${response.code} model=${request.model} sent=${request.user.length}chars")
         // Leaving the screen stops the request, even in the middle of reading it.
         val stop = currentCoroutineContext().job.invokeOnCompletion { response.close() }
         return try {
