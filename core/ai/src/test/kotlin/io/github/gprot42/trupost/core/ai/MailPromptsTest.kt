@@ -89,4 +89,15 @@ class MailPromptsTest {
         assertTrue(out.contains("Ciao qui"))
         assertFalse(out.contains("https://"))
     }
+
+    @Test
+    fun `translating picks the quickest Grok text model on the list`() {
+        assertEquals(
+            "grok-4-fast-non-reasoning",
+            QuickModel.pick(listOf("grok-4.7", "grok-4-fast-reasoning", "grok-4-fast-non-reasoning", "grok-imagine-fast", "grok-code-fast-1")),
+        )
+        assertEquals("grok-4-fast", QuickModel.pick(listOf("grok-4.7", "grok-4-fast", "grok-3-mini")))
+        assertEquals("grok-3-mini", QuickModel.pick(listOf("grok-4.7", "grok-3-mini")))
+        assertEquals("nothing quick: the chosen model is used", null, QuickModel.pick(listOf("grok-4.7", "grok-4.7-heavy")))
+    }
 }

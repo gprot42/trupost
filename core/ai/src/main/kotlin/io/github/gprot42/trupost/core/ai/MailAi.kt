@@ -39,14 +39,48 @@ class MailAi @Inject constructor(
      */
     suspend fun translate(messages: List<MessageDetail>, onText: (String) -> Unit = {}): String {
         val config = repo.current()
-        val provider = config.provider ?: throw AiException.BadKey()
-        val key = SyncTiming.measure("ai sign-in") { repo.key(provider) } ?: throw AiException.BadKey()
+        val provider = config.provider
+        val key = provider?.let { p -> SyncTiming.measure("ai sign-in") { repo.key(p) } }
+        if (provider == null || key == null) throw AiException.BadKey()
         val task = MailPrompts.translate(TranslateLanguages.englishName(config.translateTo), several = messages.size > 1)
-        val request = AiRequest(
+        val chosen = AiRequest(
             provider, key, config.model(provider), MailPrompts.SYSTEM + "\n\n" + task,
             MailPrompts.conversation(messages, forReading = true), GrokEffort.FAST,
         )
-        return client.stream(request, onText).trim()
+        val quick = quickModel(provider, key)?.takeIf { it != chosen.model } ?: return client.stream(chosen, onText).trim()
+        return try {
+            client.stream(chosen.copy(model = quick), onText).trim()
+        } catch (e: AiException.UnknownModel) {
+            withChosenModel(chosen, onText, e)
+        } catch (e: AiException.Server) {
+            withChosenModel(chosen, onText, e)
+        }
+    }
+
+    /** The account can't use the quick model after all: forget it and translate with the chosen one. */
+    private suspend fun withChosenModel(chosen: AiRequest, onText: (String) -> Unit, why: AiException): String {
+        SyncTiming.note("ai quick model refused ${why.javaClass.simpleName}")
+        quickModels[chosen.provider] = ""
+        return client.stream(chosen, onText).trim()
+    }
+
+    /** Looked up once per run of the app from the account's own model list; "" means there is none to use. */
+    private val quickModels = java.util.concurrent.ConcurrentHashMap<AiProvider, String>()
+
+    @Suppress("TooGenericExceptionCaught") // no list only means the chosen model is used
+    private suspend fun quickModel(provider: AiProvider, key: String): String? {
+        if (provider != AiProvider.XAI) return null
+        quickModels[provider]?.let { return it.ifEmpty { null } }
+        val found = try {
+            QuickModel.pick(client.models(provider, key)).orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SyncTiming.note("ai model list failed ${e.javaClass.simpleName}")
+            return null
+        }
+        quickModels[provider] = found
+        return found.ifEmpty { null }
     }
 
     /** A message body from a short instruction. [draft] is what's in the editor now (a quoted reply, or nothing). */
