@@ -100,6 +100,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gprot42.trupost.core.designsystem.component.AttachmentTile
 import io.github.gprot42.trupost.providers.masked.Masked
+import io.github.gprot42.trupost.core.ai.TranslateLanguages
 import io.github.gprot42.trupost.core.data.MessageButton
 import io.github.gprot42.trupost.core.designsystem.component.ListDivider
 import io.github.gprot42.trupost.core.designsystem.component.Notice
@@ -227,6 +228,8 @@ fun ThreadRoute(
     ) {
         ThreadScreen(
             buttons = settings.messageButtons,
+            foreignLanguage = ai.foreignLanguage,
+            translateTo = ai.translateTo,
             messages = messages,
             bodyLoadFailed = failed,
             actions = ThreadActions(
@@ -434,6 +437,9 @@ fun ThreadScreen(
     inviteAnswers: Map<String, InviteAnswer> = emptyMap(),
     /** The buttons under the message, in the order chosen in Settings. */
     buttons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
+    /** The newest message is in this language (a tag) rather than the reader's: Translate is offered under the subject. */
+    foreignLanguage: String? = null,
+    translateTo: String = TranslateLanguages.DEFAULT,
 ) {
     var snoozing by remember { mutableStateOf(false) }
     val onBack = actions.onBack
@@ -510,6 +516,7 @@ fun ThreadScreen(
                         Text(stringResource(R.string.thread_unsubscribe_from, sender.name))
                     }
                 }
+                TranslateOffer(foreignLanguage, translateTo, actions.onTranslate)
                 cards.forEach { card -> AssistantCardView(card, onTrack, onWhy) }
                 if (muted) {
                     Text(
@@ -952,6 +959,23 @@ private fun NewFolderDialog(label: Boolean, onSave: (String) -> Unit, onDismiss:
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.thread_cancel)) } },
     )
+}
+
+/** Under the subject of a message in another language: one tap translates it. Nothing is sent until the tap. */
+@Composable
+private fun TranslateOffer(foreignLanguage: String?, translateTo: String, onTranslate: (() -> Unit)?) {
+    if (foreignLanguage == null || onTranslate == null) return
+    TextButton(onClick = onTranslate, modifier = Modifier.padding(start = Space.s)) {
+        Icon(MailIcons.Globe, null, Modifier.size(18.dp))
+        Text(
+            stringResource(
+                R.string.thread_translate_suggest,
+                TranslateLanguages.displayName(foreignLanguage),
+                TranslateLanguages.displayName(translateTo),
+            ),
+            modifier = Modifier.padding(start = Space.s),
+        )
+    }
 }
 
 /** The ⋮ menu: everything that isn't a toolbar button. */

@@ -73,6 +73,14 @@ class Notifier @Inject constructor(
         manager.areNotificationsEnabled() &&
             (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
+    /**
+     * The app was installed or updated in the last two days. The inbox's "notifications are off" reminder waits
+     * that long, so an update isn't followed straight away by a nag about a choice already made.
+     */
+    fun recentlyUpdated(now: Long = System.currentTimeMillis()): Boolean = runCatching {
+        withinQuietPeriod(context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime, now)
+    }.getOrDefault(false)
+
     suspend fun notifyNew() {
         val s = settings.current()
         val accounts = accountDao.getAll().map { it.toModel() }
@@ -334,3 +342,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val EXTRA_NOTIFICATION_ID = "notification_id"
     }
 }
+
+/** How long after an install or update the "notifications are off" reminder stays away. */
+internal const val UpdateQuietMillis = 2 * 24 * 60 * 60 * 1000L
+
+internal fun withinQuietPeriod(updatedAt: Long, now: Long): Boolean = now - updatedAt in 0 until UpdateQuietMillis

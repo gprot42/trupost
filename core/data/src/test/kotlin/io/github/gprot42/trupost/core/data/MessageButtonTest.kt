@@ -28,4 +28,13 @@ class MessageButtonTest {
         assertEquals(listOf(DELETE, REPLY, ARCHIVE), notificationActions(listOf(DELETE, REPLY, FORWARD, ARCHIVE)))
         assertEquals(listOf(ARCHIVE, REPLY, DELETE), notificationActions(listOf(ARCHIVE, FORWARD, REPLY, DELETE)))
     }
+
+    @Test
+    fun `the notifications reminder stays away for two days after an update`() {
+        val day = 24 * 60 * 60 * 1000L
+        assertEquals(true, withinQuietPeriod(updatedAt = 0, now = day))
+        assertEquals(true, withinQuietPeriod(updatedAt = 0, now = 2 * day - 1))
+        assertEquals(false, withinQuietPeriod(updatedAt = 0, now = 2 * day))
+        assertEquals("a clock set back doesn't hide it for ever", false, withinQuietPeriod(updatedAt = day, now = 0))
+    }
 }

@@ -134,9 +134,9 @@ private fun createLockedDownWebView(
  * The two gestures a message body needs that the surrounding list would otherwise swallow.
  *
  * Sideways: a wide email (a table, a long line) can be dragged left and right. The message sits in a list that
- * scrolls up and down, and without this the list takes every drag that isn't perfectly level. While the finger is
- * down on a body wider than the screen, the list is asked to wait; once the direction is clear, a sideways drag
- * stays with the body and anything else is handed back to the list.
+ * scrolls up and down, and without this the list takes every drag that isn't perfectly level. Once a drag is
+ * clearly sideways on a body wider than the screen, the list is asked to leave it alone; any other drag is the
+ * list's, untouched.
  *
  * Pinch: two fingers change the text size. While the fingers move, the body is stretched like a picture, which
  * follows them without a pause; when they lift, the text is laid out again at that size, so lines still fit the
@@ -218,21 +218,26 @@ private class BodyGestures(context: android.content.Context, private val onZoom:
                 startX = event.x
                 startY = event.y
                 decided = false
-                val wide = view.canScrollHorizontally(1) || view.canScrollHorizontally(-1)
-                view.parent?.requestDisallowInterceptTouchEvent(wide)
             }
-            MotionEvent.ACTION_MOVE -> if (!decided) {
-                val dx = event.x - startX
-                val dy = event.y - startY
-                if (abs(dx) > slop || abs(dy) > slop) {
-                    decided = true
-                    val sideways = abs(dx) > abs(dy) && view.canScrollHorizontally(if (dx < 0) 1 else -1)
-                    view.parent?.requestDisallowInterceptTouchEvent(sideways)
-                }
-            }
+            // The list is only asked to wait once the drag is clearly sideways. Asking it at touch-down, before
+            // the direction is known, made it give up on the whole gesture, so a wide message could not be
+            // scrolled up or down from its text. Sideways is settled at half the usual distance, so the body
+            // claims a level drag before the list has seen enough movement to start scrolling.
+            MotionEvent.ACTION_MOVE -> if (!decided) settle(view, event.x - startX, event.y - startY)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.parent?.requestDisallowInterceptTouchEvent(false)
         }
         return false
+    }
+
+    /** Works out, once, whether this drag is the body's (sideways on a wide message) or the list's. */
+    private fun settle(view: View, dx: Float, dy: Float) {
+        when {
+            abs(dy) > slop -> decided = true
+            abs(dx) > slop / 2 && abs(dx) > abs(dy) -> {
+                decided = true
+                if (view.canScrollHorizontally(if (dx < 0) 1 else -1)) view.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+        }
     }
 
     private companion object {

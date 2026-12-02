@@ -126,6 +126,7 @@
     <string name="thread_ai_summarise">Resumir</string>
     <string name="thread_ai_actions">O que eu preciso fazer?</string>
     <string name="thread_translate">Traduzir</string>
+    <string name="thread_translate_suggest">Escrito em %1$s. Traduzir para: %2$s</string>
     <string name="thread_ai_translate">Traduzir para: %1$s</string>
     <string name="thread_ai_question">Faça uma pergunta</string>
     <string name="thread_ai_ask">Perguntar</string>

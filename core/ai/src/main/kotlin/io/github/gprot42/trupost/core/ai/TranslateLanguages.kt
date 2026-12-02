@@ -22,7 +22,8 @@ object TranslateLanguages {
         name(code, locale).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
 
     private fun name(code: String, locale: Locale): String {
-        val language = Locale.forLanguageTag(parse(code))
+        // Our own codes, and any other language tag (the language a message was found to be written in).
+        val language = Locale.forLanguageTag(code).takeIf { it.language.isNotEmpty() } ?: Locale.forLanguageTag(DEFAULT)
         return language.getDisplayName(locale).ifBlank { language.toLanguageTag() }
     }
 }

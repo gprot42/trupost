@@ -59,7 +59,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -85,6 +88,8 @@ data class ThreadAiState(
     val awaitingConsent: AiAsk? = null,
     /** The language "Translate" turns the conversation into (a code; English unless changed in Settings). */
     val translateTo: String = TranslateLanguages.DEFAULT,
+    /** The newest message is in this language (a tag), which isn't [translateTo]: Translate is offered above it. */
+    val foreignLanguage: String? = null,
 )
 
 @HiltViewModel
@@ -99,7 +104,15 @@ class ThreadAiViewModel @Inject constructor(
     private val local = MutableStateFlow(ThreadAiState())
     private var running: Job? = null
 
-    val state = combine(ai.config, local) { config, s -> s.copy(provider = config.provider.takeIf { config.ready }, translateTo = config.translateTo) }
+    /** Worked out on the phone, and only while the AI is set up: without it there is nothing to translate with. */
+    private val foreign = combine(ai.config, mail.observeThread(threadId)) { config, messages ->
+        if (!config.ready) return@combine null
+        LanguageGuess.detect(context, LanguageGuess.sample(messages))?.takeIf { LanguageGuess.differs(it, config.translateTo) }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    val state = combine(ai.config, local, foreign) { config, s, language ->
+        s.copy(provider = config.provider.takeIf { config.ready }, translateTo = config.translateTo, foreignLanguage = language)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThreadAiState())
 
     fun ask(what: AiAsk) {

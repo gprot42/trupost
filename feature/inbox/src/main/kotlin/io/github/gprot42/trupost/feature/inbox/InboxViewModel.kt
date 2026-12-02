@@ -223,7 +223,8 @@ class InboxViewModel @Inject constructor(
         combine(core, drafts.drafts, settings.settings, undoCenter.current, combine(waiting, canNotify, assistantState, ::Triple)) { base, d, s, undo, (w, can, a) ->
             base.copy(
                 drafts = d, settings = s, undo = undo, screenerWaiting = w,
-                notificationsBlocked = base.accounts.any { s.notifyModeFor(it.id.value) != NotifyMode.OFF } && !can,
+                notificationsBlocked = base.accounts.any { s.notifyModeFor(it.id.value) != NotifyMode.OFF } && !can &&
+                    !notifier.recentlyUpdated(),
                 today = a.first, cards = a.second, filter = a.third,
             )
         }.onEach { state ->
