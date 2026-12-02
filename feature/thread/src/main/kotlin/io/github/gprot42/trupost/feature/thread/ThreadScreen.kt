@@ -93,6 +93,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -228,8 +232,7 @@ fun ThreadRoute(
     ) {
         ThreadScreen(
             buttons = settings.messageButtons,
-            foreignLanguage = ai.foreignLanguage,
-            translateTo = ai.translateTo,
+            translation = ai,
             messages = messages,
             bodyLoadFailed = failed,
             actions = ThreadActions(
@@ -248,7 +251,8 @@ fun ThreadRoute(
                 onToggleVip = viewModel::toggleVip,
                 onUnsubscribe = viewModel::unsubscribe,
                 onAskAi = if (ai.provider != null) ({ aiOpen = true }) else null,
-                onTranslate = if (ai.provider != null) ({ aiOpen = true; aiViewModel.ask(AiAsk.Translate) }) else null,
+                onTranslate = if (ai.provider != null) ({ aiViewModel.ask(AiAsk.TranslateHere) }) else null,
+                onHideTranslation = aiViewModel::hideTranslation,
                 onMoveTo = { picking = ThreadPicker.MOVE },
                 onLabels = { picking = ThreadPicker.LABELS },
                 onSpam = { viewModel.moveTo(if (place?.inSpam == true) SystemLabels.INBOX else SystemLabels.SPAM) },
@@ -310,6 +314,7 @@ fun ThreadRoute(
         }
     }
 
+    if (!aiOpen) ThreadAiConsent(ai, aiViewModel::consent)
     if (aiOpen) {
         ThreadAiSheet(ai, onAsk = aiViewModel::ask, onConsent = aiViewModel::consent, onDismiss = { aiViewModel.cancel(); aiOpen = false })
     }
@@ -407,6 +412,7 @@ data class ThreadActions(
     val onAskAi: (() -> Unit)? = null,
     /** Opens the AI sheet and translates the conversation straight away; null like [onAskAi]. */
     val onTranslate: (() -> Unit)? = null,
+    val onHideTranslation: () -> Unit = {},
     val onMoveTo: () -> Unit = {},
     val onLabels: () -> Unit = {},
     /** Report spam, or Not spam when the conversation is already in Spam. */
@@ -437,9 +443,8 @@ fun ThreadScreen(
     inviteAnswers: Map<String, InviteAnswer> = emptyMap(),
     /** The buttons under the message, in the order chosen in Settings. */
     buttons: List<MessageButton> = MessageButton.DEFAULT_ORDER,
-    /** The newest message is in this language (a tag) rather than the reader's: Translate is offered under the subject. */
-    foreignLanguage: String? = null,
-    translateTo: String = TranslateLanguages.DEFAULT,
+    /** Translating the conversation: the offer, the progress and the translation, all under the subject. */
+    translation: ThreadAiState = ThreadAiState(),
 ) {
     var snoozing by remember { mutableStateOf(false) }
     val onBack = actions.onBack
@@ -501,7 +506,10 @@ fun ThreadScreen(
                 messages.forEachIndexed { i, m -> put(m.summary.id.value, i == messages.lastIndex || !m.summary.isRead) }
             }
         }
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+        // Translating from the menu while reading further down: bring the translation, at the top, into view.
+        val list = rememberLazyListState()
+        LaunchedEffect(translation.translating) { if (translation.translating) list.animateScrollToItem(0) }
+        LazyColumn(Modifier.fillMaxSize().padding(padding), state = list) {
             item(key = "subject") {
                 Text(
                     messages.firstOrNull()?.summary?.subject?.ifEmpty { null } ?: stringResource(R.string.thread_no_subject),
@@ -516,7 +524,7 @@ fun ThreadScreen(
                         Text(stringResource(R.string.thread_unsubscribe_from, sender.name))
                     }
                 }
-                TranslateOffer(foreignLanguage, translateTo, actions.onTranslate)
+                TranslationSection(translation, actions.onTranslate, actions.onHideTranslation)
                 cards.forEach { card -> AssistantCardView(card, onTrack, onWhy) }
                 if (muted) {
                     Text(
@@ -961,20 +969,79 @@ private fun NewFolderDialog(label: Boolean, onSave: (String) -> Unit, onDismiss:
     )
 }
 
-/** Under the subject of a message in another language: one tap translates it. Nothing is sent until the tap. */
+/**
+ * Translating, under the subject. A message in another language gets a tinted band offering to translate it (the
+ * whole band is the button; nothing is sent until it's tapped). Once asked for, here or from the menu, the band
+ * gives way to progress and then to the translation itself, which can be selected, and hidden again.
+ */
 @Composable
-private fun TranslateOffer(foreignLanguage: String?, translateTo: String, onTranslate: (() -> Unit)?) {
-    if (foreignLanguage == null || onTranslate == null) return
-    TextButton(onClick = onTranslate, modifier = Modifier.padding(start = Space.s)) {
-        Icon(MailIcons.Globe, null, Modifier.size(18.dp))
-        Text(
-            stringResource(
-                R.string.thread_translate_suggest,
-                TranslateLanguages.displayName(foreignLanguage),
-                TranslateLanguages.displayName(translateTo),
-            ),
-            modifier = Modifier.padding(start = Space.s),
-        )
+private fun TranslationSection(state: ThreadAiState, onTranslate: (() -> Unit)?, onHide: () -> Unit) {
+    if (onTranslate == null) return
+    val into = TranslateLanguages.displayName(state.translateTo)
+    val text = state.translation
+    when {
+        text != null -> TranslationCard(into, text, onHide)
+        state.translating -> TranslationBand(onClick = null) {
+            Text(stringResource(R.string.thread_translating), style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Space.s))
+        }
+        state.translationError != null -> TranslationBand(onClick = onTranslate) {
+            Text(state.translationError, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.thread_retry), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+        state.foreignLanguage != null -> TranslationBand(onClick = onTranslate) {
+            Text(
+                stringResource(R.string.thread_translate_suggest, TranslateLanguages.displayName(state.foreignLanguage)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(stringResource(R.string.thread_ai_translate, into), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun TranslationBand(onClick: (() -> Unit)?, content: @Composable () -> Unit) {
+    Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
+    ) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = Space.l, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+            Icon(MailIcons.Globe, null, Modifier.size(20.dp))
+            Column(Modifier.padding(start = Space.m).weight(1f)) { content() }
+        }
+    }
+}
+
+@Composable
+private fun TranslationCard(into: String, text: String, onHide: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
+    ) {
+        Column(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(MailIcons.Globe, null, Modifier.size(20.dp))
+                Text(
+                    stringResource(R.string.thread_translated, into),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = Space.m).semantics { heading() },
+                )
+            }
+            SelectionContainer(Modifier.padding(top = Space.s)) {
+                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            Text(stringResource(R.string.thread_ai_check), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Space.s))
+            TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.thread_translation_hide), color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
     }
 }
 

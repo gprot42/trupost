@@ -73,8 +73,11 @@ sealed interface AiAsk {
     data object Summarise : AiAsk
     data object ActionItems : AiAsk
 
-    /** Into the language chosen in Settings. */
+    /** Into the language chosen in Settings; the answer is shown in the AI sheet. */
     data object Translate : AiAsk
+
+    /** The same, with the translation shown in the conversation itself, under the subject. */
+    data object TranslateHere : AiAsk
     data class Question(val text: String) : AiAsk
 }
 
@@ -90,6 +93,10 @@ data class ThreadAiState(
     val translateTo: String = TranslateLanguages.DEFAULT,
     /** The newest message is in this language (a tag), which isn't [translateTo]: Translate is offered above it. */
     val foreignLanguage: String? = null,
+    /** The translation shown in the conversation, once asked for; with [translating] and [translationError]. */
+    val translation: String? = null,
+    val translating: Boolean = false,
+    val translationError: String? = null,
 )
 
 @HiltViewModel
@@ -103,6 +110,7 @@ class ThreadAiViewModel @Inject constructor(
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ThreadViewModel.ARG_THREAD_ID)))
     private val local = MutableStateFlow(ThreadAiState())
     private var running: Job? = null
+    private var translatingJob: Job? = null
 
     /** Worked out on the phone, and only while the AI is set up: without it there is nothing to translate with. */
     private val foreign = combine(ai.config, mail.observeThread(threadId)) { config, messages ->
@@ -143,8 +151,33 @@ class ThreadAiViewModel @Inject constructor(
         local.update { it.copy(busy = false) }
     }
 
+    fun hideTranslation() {
+        translatingJob?.cancel()
+        local.update { it.copy(translation = null, translating = false, translationError = null) }
+    }
+
+    /** Translates into the conversation itself. Its own job, so closing the AI sheet doesn't stop it. */
+    @Suppress("TooGenericExceptionCaught") // every failure is shown under the subject with what to do
+    private fun translateHere() {
+        translatingJob?.cancel()
+        local.update { it.copy(translating = true, translation = null, translationError = null) }
+        translatingJob = viewModelScope.launch {
+            try {
+                runCatching { mail.ensureBodies(threadId) }
+                val text = ai.translate(mail.observeThread(threadId).first())
+                local.update { it.copy(translating = false, translation = text) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MailLog.w(TAG, "translation failed", e)
+                local.update { it.copy(translating = false, translationError = e.aiMessage(context.resources)) }
+            }
+        }
+    }
+
     @Suppress("TooGenericExceptionCaught") // every failure is shown in the sheet with what to do
     private fun run(what: AiAsk) {
+        if (what == AiAsk.TranslateHere) return translateHere()
         running?.cancel()
         local.update { it.copy(busy = true, answer = null, error = null) }
         running = viewModelScope.launch {
@@ -154,7 +187,7 @@ class ThreadAiViewModel @Inject constructor(
                 val answer = when (what) {
                     AiAsk.Summarise -> ai.summarise(messages)
                     AiAsk.ActionItems -> ai.actionItems(messages)
-                    AiAsk.Translate -> ai.translate(messages)
+                    AiAsk.Translate, AiAsk.TranslateHere -> ai.translate(messages)
                     is AiAsk.Question -> ai.answer(messages, what.text)
                 }
                 local.update { it.copy(busy = false, answer = answer) }
@@ -230,6 +263,13 @@ fun ThreadAiSheet(state: ThreadAiState, onAsk: (AiAsk) -> Unit, onConsent: (Bool
             }
         }
     }
+    if (state.awaitingConsent != null) AiConsentDialog(provider, onConsent)
+}
+
+/** The once-only "send this to the provider?" question, for an AI action started outside the sheet. */
+@Composable
+fun ThreadAiConsent(state: ThreadAiState, onConsent: (Boolean) -> Unit) {
+    val provider = state.provider ?: return
     if (state.awaitingConsent != null) AiConsentDialog(provider, onConsent)
 }
 

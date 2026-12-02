@@ -98,11 +98,8 @@ class AiRepository @Inject constructor(
     /** Keeps the tokens from an approved SuperGrok sign-in (encrypted, like keys). */
     suspend fun saveXaiSignIn(fresh: XaiTokens, now: Long = System.currentTimeMillis()) {
         storeXai(fresh, keepRefresh = null, now = now)
-        context.aiStore.edit {
-            it[xaiAccountKey] = XaiSignIn.emailOf(fresh.accessToken).orEmpty()
-            // A different account may now be in use: ask again before sending mail with it.
-            it[consentKey] = it[consentKey].orEmpty() - AiProvider.XAI.id
-        }
+        // The question "send this to xAI?" is asked once, ever: signing in again doesn't ask it again.
+        context.aiStore.edit { it[xaiAccountKey] = XaiSignIn.emailOf(fresh.accessToken).orEmpty() }
     }
 
     suspend fun signOutXai() {

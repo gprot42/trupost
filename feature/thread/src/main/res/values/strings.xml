@@ -123,7 +123,10 @@
     <string name="thread_ai_summarise">Summarise</string>
     <string name="thread_ai_actions">What do I need to do?</string>
     <string name="thread_translate">Translate</string>
-    <string name="thread_translate_suggest">Written in %1$s. Translate into %2$s</string>
+    <string name="thread_translate_suggest">Written in %1$s</string>
+    <string name="thread_translating">Translating…</string>
+    <string name="thread_translated">Translated into %1$s</string>
+    <string name="thread_translation_hide">Hide translation</string>
     <string name="thread_ai_translate">Translate into %1$s</string>
     <string name="thread_ai_question">Ask a question</string>
     <string name="thread_ai_ask">Ask</string>
