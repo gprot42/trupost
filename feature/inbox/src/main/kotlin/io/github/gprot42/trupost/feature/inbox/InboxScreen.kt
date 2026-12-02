@@ -56,9 +56,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import io.github.gprot42.trupost.core.designsystem.component.CompassRefreshIndicator
+import io.github.gprot42.trupost.core.designsystem.component.EasyPullThreshold
 import io.github.gprot42.trupost.core.designsystem.component.CompassSpinner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -265,12 +266,14 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                     Welcome(actions, Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.TopEnd).padding(Space.xs)) { SettingsButton(actions.onOpenSettings) }
                 }
-                else -> PullToRefreshBox(
-                    isRefreshing = state.refreshing,
-                    onRefresh = actions.onRefresh,
-                    modifier = Modifier.fillMaxSize(),
-                    state = pullState,
-                    indicator = { CompassRefreshIndicator(pullState, state.refreshing, Modifier.align(Alignment.TopCenter)) },
+                // PullToRefreshBox with a shorter pull: its own distance can't be changed.
+                else -> Box(
+                    Modifier.fillMaxSize().pullToRefresh(
+                        isRefreshing = state.refreshing,
+                        state = pullState,
+                        threshold = EasyPullThreshold,
+                        onRefresh = actions.onRefresh,
+                    ),
                 ) {
                     InboxList(
                         state,
@@ -283,6 +286,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                         selection = selection.ids,
                         onSelect = selection::toggle,
                     )
+                    CompassRefreshIndicator(pullState, state.refreshing, Modifier.align(Alignment.TopCenter))
                 }
             }
         }

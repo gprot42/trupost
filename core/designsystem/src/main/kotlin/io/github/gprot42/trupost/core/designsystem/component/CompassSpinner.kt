@@ -75,6 +75,7 @@ fun CompassRefreshIndicator(state: PullToRefreshState, isRefreshing: Boolean, mo
     Box(
         modifier.graphicsLayer {
             val reach = (PullToRefreshDefaults.PositionalThreshold + RestingDrop).toPx()
+            // The compass still travels the usual distance; only the pull needed to set it off is shorter.
             val pulled = if (isRefreshing) reach else min(fraction, 1f) * reach
             translationY = pulled - size.height * Half
             val grow = if (isRefreshing) 1f else min(fraction, 1f)
@@ -168,6 +169,12 @@ private const val MaxPullSweep = 300f
 private const val QuarterTurn = 90f
 private const val Half = 0.5f
 private val IndicatorSize = 88.dp
+
+/**
+ * How far the list must be pulled down to check for mail. Material's own distance (80dp, which is twice that under
+ * the finger) was easy to fall short of with a thumb, and a short pull then did nothing.
+ */
+val EasyPullThreshold = 48.dp
 
 /** How far below the top the compass rests while refreshing: the pull distance plus a little, so all of it shows. */
 private val RestingDrop = 32.dp

@@ -98,7 +98,16 @@ class SyncScheduler @Inject constructor(
     fun syncNow() {
         SyncTiming.requestedAt.compareAndSet(0, System.currentTimeMillis())
         val request = OneTimeWorkRequestBuilder<SyncWorker>().build()
-        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
+        // A check that failed waits (up to hours) before trying again, and while it waited a new request was
+        // ignored: pulling down the inbox did nothing. A waiting check is replaced; a running one is left to finish.
+        val existing = workManager.getWorkInfosForUniqueWork(NOW)
+        existing.addListener(
+            {
+                val running = runCatching { existing.get().any { it.state == WorkInfo.State.RUNNING } }.getOrDefault(false)
+                workManager.enqueueUniqueWork(NOW, if (running) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, request)
+            },
+            Runnable::run,
+        )
     }
 
     /**
@@ -111,7 +120,9 @@ class SyncScheduler @Inject constructor(
     }
 
     val isSyncing: Flow<Boolean> = workManager.getWorkInfosForUniqueWorkFlow(NOW).map { infos ->
-        infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+        // A check waiting to retry after a failure isn't "checking": showing it as such kept the spinner turning
+        // and switched off pull-to-refresh for as long as it waited.
+        infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 0 }
     }
 
     init {
