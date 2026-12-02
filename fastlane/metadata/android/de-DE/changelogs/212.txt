@@ -1,0 +1,3 @@
+• Die Übersetzung erscheint jetzt in der Unterhaltung selbst, unter dem Betreff, mit einer Schaltfläche zum Ausblenden
+• Das Angebot, eine Nachricht in einer anderen Sprache zu übersetzen, ist ein gut sichtbares farbiges Band
+• "An den KI-Anbieter senden?" wird einmal gefragt, nicht erneut nach dem Anmelden

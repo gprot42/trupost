@@ -1,0 +1,3 @@
+• The translation now appears in the conversation itself, under the subject, with a button to hide it
+• The offer to translate a message in another language is a tinted band that is easy to see
+• "Send this to the AI provider?" is asked once, not again after signing in

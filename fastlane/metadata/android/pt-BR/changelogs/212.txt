@@ -1,0 +1,3 @@
+• A tradução agora aparece na própria conversa, abaixo do assunto, com um botão para ocultá-la
+• A oferta de traduzir uma mensagem em outro idioma é uma faixa colorida fácil de ver
+• "Enviar isto ao provedor de IA?" é perguntado uma vez, não de novo ao entrar
