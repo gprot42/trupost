@@ -318,6 +318,8 @@
     <string name="settings_grouping_detail">Antworten werden zusammen angezeigt. Aus: Jede Nachricht steht in einer eigenen Zeile, und Archivieren, Löschen und Verschieben gelten nur für diese eine Nachricht.</string>
     <string name="ai_supergrok_short">mit SuperGrok angemeldet</string>
     <string name="ai_supergrok">Mit SuperGrok anmelden</string>
+    <string name="ai_supergrok_active">Mit SuperGrok angemeldet</string>
+    <string name="ai_key_not_needed">Nicht nötig, solange du mit SuperGrok angemeldet bist</string>
     <string name="ai_supergrok_detail">Nutze dein Abo von SuperGrok oder SuperGrok Heavy statt eines API-Schlüssels</string>
     <string name="ai_supergrok_signed_in">Angemeldet. Tippe zum Abmelden</string>
     <string name="ai_supergrok_signed_in_as">Angemeldet als %1$s. Tippe zum Abmelden</string>

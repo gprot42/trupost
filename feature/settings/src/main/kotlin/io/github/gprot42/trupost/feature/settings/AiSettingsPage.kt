@@ -239,7 +239,13 @@ internal fun AiSettingsPage(viewModel: AiSettingsViewModel = hiltViewModel()) {
         row {
             SettingRow(
                 title = stringResource(R.string.ai_key),
-                subtitle = stringResource(if (hasKey) R.string.ai_key_saved_detail else R.string.ai_key_missing_detail),
+                subtitle = stringResource(
+                    when {
+                        hasKey -> R.string.ai_key_saved_detail
+                        provider == AiProvider.XAI && config.xaiAccount != null -> R.string.ai_key_not_needed
+                        else -> R.string.ai_key_missing_detail
+                    },
+                ),
                 icon = MailIcons.Lock,
                 onClick = { dialog = AiDialog.KEY },
             )
@@ -345,15 +351,23 @@ private fun TestRow(state: AiSettingsState, onTest: () -> Unit) {
 
 @Composable
 private fun SuperGrokRow(account: String?, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    val active = account != null
     SettingRow(
-        title = stringResource(R.string.ai_supergrok),
+        // Signed in: the row says so in the accent colour with a tick, so it can't be mistaken for an offer to sign in.
+        title = stringResource(if (active) R.string.ai_supergrok_active else R.string.ai_supergrok),
         subtitle = when {
             account == null -> stringResource(R.string.ai_supergrok_detail)
             account.isEmpty() -> stringResource(R.string.ai_supergrok_signed_in)
             else -> stringResource(R.string.ai_supergrok_signed_in_as, account)
         },
-        icon = MailIcons.Person,
-        onClick = if (account == null) onSignIn else onSignOut,
+        icon = if (active) MailIcons.ShieldCheck else MailIcons.Person,
+        titleColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        trailing = if (active) {
+            { Icon(MailIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }
+        } else {
+            null
+        },
+        onClick = if (active) onSignOut else onSignIn,
     )
 }
 

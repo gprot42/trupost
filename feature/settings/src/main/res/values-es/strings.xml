@@ -320,6 +320,8 @@
     <string name="settings_grouping_detail">Las respuestas se muestran juntas. Desactivado: cada mensaje va en su propia fila, y archivar, eliminar y mover se aplican solo a ese mensaje.</string>
     <string name="ai_supergrok_short">sesión iniciada con SuperGrok</string>
     <string name="ai_supergrok">Iniciar sesión con SuperGrok</string>
+    <string name="ai_supergrok_active">Sesión iniciada con SuperGrok</string>
+    <string name="ai_key_not_needed">No hace falta mientras tengas la sesión iniciada con SuperGrok</string>
     <string name="ai_supergrok_detail">Usa tu suscripción a SuperGrok o SuperGrok Heavy en lugar de una clave de API</string>
     <string name="ai_supergrok_signed_in">Sesión iniciada. Toca para cerrarla</string>
     <string name="ai_supergrok_signed_in_as">Sesión iniciada como %1$s. Toca para cerrarla</string>

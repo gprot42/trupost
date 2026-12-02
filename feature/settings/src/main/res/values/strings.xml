@@ -336,6 +336,8 @@
     <string name="settings_keywords_grouping" translatable="false">threads threading conversation view separate messages</string>
     <string name="ai_supergrok_short">signed in with SuperGrok</string>
     <string name="ai_supergrok">Sign in with SuperGrok</string>
+    <string name="ai_supergrok_active">Signed in with SuperGrok</string>
+    <string name="ai_key_not_needed">Not needed while you are signed in with SuperGrok</string>
     <string name="ai_supergrok_detail">Use your SuperGrok or SuperGrok Heavy subscription instead of an API key</string>
     <string name="ai_supergrok_signed_in">Signed in. Tap to sign out</string>
     <string name="ai_supergrok_signed_in_as">Signed in as %1$s. Tap to sign out</string>

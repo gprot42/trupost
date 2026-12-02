@@ -320,6 +320,8 @@
     <string name="settings_grouping_detail">As respostas aparecem juntas. Desativado: cada mensagem fica em uma linha própria, e arquivar, excluir e mover valem só para aquela mensagem.</string>
     <string name="ai_supergrok_short">conectado com SuperGrok</string>
     <string name="ai_supergrok">Entrar com SuperGrok</string>
+    <string name="ai_supergrok_active">Conectado com SuperGrok</string>
+    <string name="ai_key_not_needed">Não é necessária enquanto você estiver conectado com SuperGrok</string>
     <string name="ai_supergrok_detail">Use sua assinatura SuperGrok ou SuperGrok Heavy em vez de uma chave de API</string>
     <string name="ai_supergrok_signed_in">Conectado. Toque para sair</string>
     <string name="ai_supergrok_signed_in_as">Conectado como %1$s. Toque para sair</string>
