@@ -1,0 +1,4 @@
+• Traduce una conversación con el asistente de IA: ⋮ → Traducir. Elige el idioma en Ajustes → Asistente de IA → Traducir a (inglés si no lo cambias)
+• El zoom con dos dedos sigue tus dedos, y el texto se ajusta al nuevo tamaño al soltar
+• Una sesión de SuperGrok activa se marca claramente en Ajustes
+• Las filas de la bandeja se reutilizan al desplazarte

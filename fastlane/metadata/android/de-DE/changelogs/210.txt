@@ -1,0 +1,4 @@
+• Unterhaltung mit dem KI-Assistenten übersetzen: ⋮ → Übersetzen. Sprache unter Einstellungen → KI-Assistent → Übersetzen in wählen (Englisch, wenn nicht geändert)
+• Zoomen mit zwei Fingern folgt den Fingern; beim Loslassen wird der Text in der neuen Größe umbrochen
+• Eine aktive SuperGrok-Anmeldung ist in den Einstellungen deutlich markiert
+• Posteingangszeilen werden beim Scrollen wiederverwendet

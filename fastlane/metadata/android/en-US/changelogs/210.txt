@@ -1,0 +1,4 @@
+• Translate a conversation with the AI assistant: ⋮ → Translate. Choose the language in Settings → AI assistant → Translate into (English unless changed)
+• Pinch to zoom follows your fingers, and the text is laid out at the new size when you let go
+• An active SuperGrok sign-in is clearly marked in Settings
+• Inbox rows are reused while scrolling
