@@ -46,6 +46,7 @@ import io.github.gprot42.trupost.core.ai.XaiTokens
 import io.github.gprot42.trupost.core.ai.aiMessage
 import io.github.gprot42.trupost.core.ai.nameRes
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.data.TranslationCache
 import io.github.gprot42.trupost.core.designsystem.icon.MailIcons
 import io.github.gprot42.trupost.core.designsystem.theme.Space
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,6 +74,8 @@ data class AiSettingsState(
     val loadingModels: Boolean = false,
     /** A SuperGrok sign-in under way: the code to approve on x.ai. */
     val signIn: SuperGrokSignIn? = null,
+    /** "Clear saved translations" was just tapped: the row says so. */
+    val translationsCleared: Boolean = false,
 )
 
 data class SuperGrokSignIn(val userCode: String = "", val url: String = "", val error: String? = null)
@@ -82,6 +85,7 @@ class AiSettingsViewModel @Inject constructor(
     private val repo: AiRepository,
     private val ai: MailAi,
     private val xai: XaiSignIn,
+    private val translations: TranslationCache,
     @ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
     private val extra = MutableStateFlow(AiSettingsState())
@@ -160,6 +164,12 @@ class AiSettingsViewModel @Inject constructor(
     fun setEffort(effort: GrokEffort) = viewModelScope.launch { repo.setEffort(effort) }
 
     fun setTranslateTo(code: String) = viewModelScope.launch { repo.setTranslateTo(code) }
+
+    /** Forgets the translations kept on the phone; the next Translate asks the AI again. */
+    fun clearTranslations() = viewModelScope.launch {
+        translations.clear()
+        extra.update { it.copy(translationsCleared = true) }
+    }
 
     /** One tiny request ("reply OK"): proves the key and model work without sending any mail. */
     @Suppress("TooGenericExceptionCaught") // any failure is shown as the test result
@@ -278,6 +288,7 @@ internal fun AiSettingsPage(viewModel: AiSettingsViewModel = hiltViewModel()) {
                     onClick = { dialog = AiDialog.TRANSLATE },
                 )
             }
+            row { ClearTranslationsRow(state.translationsCleared, viewModel::clearTranslations) }
             row { TestRow(state, onTest = { viewModel.test(provider) }) }
         }
     }
@@ -324,6 +335,15 @@ private fun ProviderRow(title: String, subtitle: String, selected: Boolean, onCl
             null
         },
         onClick = onClick,
+    )
+}
+
+@Composable
+private fun ClearTranslationsRow(cleared: Boolean, onClear: () -> Unit) {
+    SettingRow(
+        title = stringResource(R.string.ai_translations_clear),
+        subtitle = stringResource(if (cleared) R.string.ai_translations_cleared else R.string.ai_translations_clear_detail),
+        onClick = onClear,
     )
 }
 

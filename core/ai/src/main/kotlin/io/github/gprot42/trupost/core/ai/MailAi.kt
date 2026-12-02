@@ -31,11 +31,22 @@ class MailAi @Inject constructor(
     suspend fun answer(messages: List<MessageDetail>, question: String): String =
         ask(MailPrompts.question(question), MailPrompts.conversation(messages))
 
-    /** The conversation in the language chosen in Settings (English unless changed). */
-    suspend fun translate(messages: List<MessageDetail>): String = ask(
-        MailPrompts.translate(TranslateLanguages.englishName(repo.current().translateTo), several = messages.size > 1),
-        MailPrompts.conversation(messages, forReading = true),
-    )
+    /**
+     * The conversation in the language chosen in Settings (English unless changed). [onText] is told the translation
+     * so far as it is written. Translating needs no deliberation, so Grok is always asked at its quickest setting,
+     * whatever "Thinking" is set to for other questions.
+     */
+    suspend fun translate(messages: List<MessageDetail>, onText: (String) -> Unit = {}): String {
+        val config = repo.current()
+        val provider = config.provider ?: throw AiException.BadKey()
+        val key = repo.key(provider) ?: throw AiException.BadKey()
+        val task = MailPrompts.translate(TranslateLanguages.englishName(config.translateTo), several = messages.size > 1)
+        val request = AiRequest(
+            provider, key, config.model(provider), MailPrompts.SYSTEM + "\n\n" + task,
+            MailPrompts.conversation(messages, forReading = true), GrokEffort.FAST,
+        )
+        return client.stream(request, onText).trim()
+    }
 
     /** A message body from a short instruction. [draft] is what's in the editor now (a quoted reply, or nothing). */
     suspend fun draft(instruction: String, draft: String, senderName: String?): String =

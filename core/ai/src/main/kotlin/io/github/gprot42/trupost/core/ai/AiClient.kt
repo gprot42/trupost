@@ -1,6 +1,10 @@
 package io.github.gprot42.trupost.core.ai
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -42,6 +46,12 @@ data class AiRequest(
 interface AiBackend {
     suspend fun complete(request: AiRequest): String
 
+    /**
+     * The same answer, with [onText] told the answer so far each time more of it arrives, so a long one can be read
+     * while it is written. A backend that can't do that gives it once, at the end.
+     */
+    suspend fun stream(request: AiRequest, onText: (String) -> Unit): String = complete(request).also(onText)
+
     /** Model IDs this key can use for text, as the provider lists them. */
     suspend fun models(provider: AiProvider, apiKey: String): List<String>
 }
@@ -79,49 +89,100 @@ class AiClient(
         }.filter { it.isNotBlank() }.distinct()
     }
 
-    private suspend fun chatCompletion(r: AiRequest): String {
-        val payload = buildJsonObject {
-            put("model", r.model)
-            putJsonArray("messages") {
-                add(message("system", r.system))
-                add(message("user", r.user))
-            }
-            put("stream", false)
-            // xAI: Fast / Auto / Expert / Heavy map to reasoning effort.
-            if (r.provider == AiProvider.XAI && r.effort != null) putJsonObject("reasoning") { put("effort", r.effort.api) }
+    override suspend fun stream(request: AiRequest, onText: (String) -> Unit): String {
+        val (path, payload) = when (request.provider) {
+            AiProvider.GEMINI -> "models/${request.model}:streamGenerateContent?alt=sse" to geminiPayload(request)
+            AiProvider.XAI, AiProvider.OPENROUTER -> "chat/completions" to chatPayload(request, stream = true)
         }
-        val body = call(r.provider, r.apiKey, r.model, "chat/completions", payload)
+        val response = open(request.provider, request.apiKey, path, payload)
+        // Leaving the screen stops the request, even in the middle of reading it.
+        val stop = currentCoroutineContext().job.invokeOnCompletion { response.close() }
+        return try {
+            withContext(Dispatchers.IO) { readStream(response, request, onText) }
+        } finally {
+            stop.dispose()
+            response.close()
+        }
+    }
+
+    /** Server-sent events: each "data:" line carries the next piece of the answer. */
+    private fun readStream(response: Response, r: AiRequest, onText: (String) -> Unit): String {
+        if (!response.isSuccessful) throw failure(response.code, response.body?.string().orEmpty(), r.model)
+        val answer = StringBuilder()
+        try {
+            val lines = generateSequence { response.body?.source()?.readUtf8Line() }
+            lines.mapNotNull { piece(it, r.provider) }.filter { it.isNotEmpty() }.forEach {
+                answer.append(it)
+                onText(answer.toString())
+            }
+        } catch (e: IOException) {
+            throw AiException.Offline(e)
+        }
+        return answered(answer.toString())
+    }
+
+    private fun answered(text: String): String = text.trim().ifEmpty { throw AiException.NoAnswer("no text") }
+
+    /** The text one stream line adds; null for comments, blank lines and the end marker. */
+    private fun piece(line: String, provider: AiProvider): String? {
+        if (!line.startsWith("data:")) return null
+        val json = runCatching { parser.parseToJsonElement(line.removePrefix("data:").trim()).jsonObject }.getOrNull() ?: return null
+        return when (provider) {
+            AiProvider.GEMINI -> (json["candidates"].items().firstOrNull()["content"] as? JsonObject)?.get("parts").items()
+                .mapNotNull { it["text"].text() }.joinToString("")
+            else -> (json["choices"].items().firstOrNull()["delta"] as? JsonObject)?.get("content").text().orEmpty()
+        }
+    }
+
+    private fun chatPayload(r: AiRequest, stream: Boolean) = buildJsonObject {
+        put("model", r.model)
+        putJsonArray("messages") {
+            add(message("system", r.system))
+            add(message("user", r.user))
+        }
+        put("stream", stream)
+        // xAI: Fast / Auto / Expert / Heavy map to reasoning effort.
+        if (r.provider == AiProvider.XAI && r.effort != null) putJsonObject("reasoning") { put("effort", r.effort.api) }
+    }
+
+    private fun geminiPayload(r: AiRequest) = buildJsonObject {
+        putJsonObject("systemInstruction") { put("parts", textParts(r.system)) }
+        putJsonArray("contents") {
+            add(buildJsonObject { put("role", "user"); put("parts", textParts(r.user)) })
+        }
+    }
+
+    private suspend fun chatCompletion(r: AiRequest): String {
+        val body = call(r.provider, r.apiKey, r.model, "chat/completions", chatPayload(r, stream = false))
         val choice = body["choices"].items().firstOrNull() ?: throw AiException.NoAnswer("empty response")
         return choice["message"]?.let { it as? JsonObject }?.get("content").text()?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw AiException.NoAnswer(choice["finish_reason"].text() ?: "no text")
     }
 
     private suspend fun gemini(r: AiRequest): String {
-        val payload = buildJsonObject {
-            putJsonObject("systemInstruction") { put("parts", textParts(r.system)) }
-            putJsonArray("contents") {
-                add(buildJsonObject { put("role", "user"); put("parts", textParts(r.user)) })
-            }
-        }
-        val body = call(r.provider, r.apiKey, r.model, "models/${r.model}:generateContent", payload)
+        val body = call(r.provider, r.apiKey, r.model, "models/${r.model}:generateContent", geminiPayload(r))
         val candidate = body["candidates"].items().firstOrNull()
             ?: throw AiException.NoAnswer(body["promptFeedback"]?.let { it as? JsonObject }?.get("blockReason").text() ?: "empty response")
         val text = (candidate["content"] as? JsonObject)?.get("parts").items().mapNotNull { it["text"].text() }.joinToString("").trim()
         return text.takeIf { it.isNotEmpty() } ?: throw AiException.NoAnswer(candidate["finishReason"].text() ?: "no text")
     }
 
-    private suspend fun call(provider: AiProvider, apiKey: String, model: String, path: String, json: JsonObject?): JsonObject {
+    private suspend fun open(provider: AiProvider, apiKey: String, path: String, json: JsonObject?): Response {
         val builder = Request.Builder().url(baseUrl(provider) + path)
         when (provider) {
             AiProvider.GEMINI -> builder.header("x-goog-api-key", apiKey)
             else -> builder.header("Authorization", "Bearer $apiKey")
         }
         if (json != null) builder.post(json.toString().toRequestBody(JSON_TYPE))
-        val response = try {
+        return try {
             http.newCall(builder.build()).await()
         } catch (e: IOException) {
             throw AiException.Offline(e)
         }
+    }
+
+    private suspend fun call(provider: AiProvider, apiKey: String, model: String, path: String, json: JsonObject?): JsonObject {
+        val response = open(provider, apiKey, path, json)
         return response.use { res -> read(res.code, res.isSuccessful, res.body?.string().orEmpty(), model) }
     }
 

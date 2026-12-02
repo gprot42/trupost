@@ -109,4 +109,42 @@ class AiClientTest {
     } catch (e: AiException) {
         e
     }
+
+    @Test
+    fun `a streamed Grok answer is reported as it grows`() = runTest {
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "text/event-stream").setBody(
+                "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n" +
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n" +
+                    ": keep-alive\n\n" +
+                    "data: {\"choices\":[{\"delta\":{\"content\":\" there\"}}]}\n\n" +
+                    "data: [DONE]\n\n",
+            ),
+        )
+        val seen = mutableListOf<String>()
+        assertEquals("Hello there", client.stream(request(AiProvider.XAI, GrokEffort.FAST)) { seen += it })
+        assertEquals(listOf("Hello", "Hello there"), seen)
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"stream\":true"))
+    }
+
+    @Test
+    fun `a streamed Gemini answer is reported as it grows`() = runTest {
+        server.enqueue(
+            MockResponse().setBody(
+                "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Guten\"}]}}]}\n\n" +
+                    "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\" Tag\"}]}}]}\n\n",
+            ),
+        )
+        val seen = mutableListOf<String>()
+        assertEquals("Guten Tag", client.stream(request(AiProvider.GEMINI)) { seen += it })
+        assertEquals(listOf("Guten", "Guten Tag"), seen)
+        assertEquals("/models/model-x:streamGenerateContent?alt=sse", server.takeRequest().path)
+    }
+
+    @Test
+    fun `a refused streamed request says why`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}"""))
+        val error = runCatching { client.stream(request(AiProvider.XAI)) {} }.exceptionOrNull()
+        assertTrue(error is AiException.BadKey)
+    }
 }

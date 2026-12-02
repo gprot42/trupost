@@ -170,17 +170,28 @@ class ThreadAiViewModel @Inject constructor(
                 val messages = mail.observeThread(threadId).first()
                 val language = repo.current().translateTo
                 // Translated before: shown at once, and nothing is sent.
-                val text = translations.get(messages, language)
-                    ?: SyncTiming.measure("translate", { "chars=${it.length}" }) { ai.translate(messages) }
-                        .also { translations.put(messages, language, it) }
+                val text = translations.get(messages, language) ?: translateNow(messages).also { translations.put(messages, language, it) }
                 local.update { it.copy(translating = false, translation = text) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 MailLog.w(TAG, "translation failed", e)
+                SyncTiming.note("translate failed ${e.javaClass.simpleName}")
                 local.update { it.copy(translating = false, translationError = e.aiMessage(context.resources)) }
             }
         }
+    }
+
+    /** Asks the AI, showing the translation as it is written; logs how long the first words and the whole took. */
+    private suspend fun translateNow(messages: List<MessageDetail>): String {
+        val start = System.currentTimeMillis()
+        var first = 0L
+        val text = ai.translate(messages) { soFar ->
+            if (first == 0L) first = System.currentTimeMillis() - start
+            local.update { it.copy(translation = soFar) }
+        }
+        SyncTiming.note("translate first=${first}ms total=${System.currentTimeMillis() - start}ms chars=${text.length}")
+        return text
     }
 
     @Suppress("TooGenericExceptionCaught") // every failure is shown in the sheet with what to do

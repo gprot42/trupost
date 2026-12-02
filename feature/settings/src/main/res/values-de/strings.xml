@@ -297,6 +297,9 @@
     <string name="ai_model_use_typed">Meine Eingabe verwenden</string>
     <string name="ai_effort">Denkaufwand</string>
     <string name="ai_translate_to">Übersetzen in</string>
+    <string name="ai_translations_clear">Gespeicherte Übersetzungen löschen</string>
+    <string name="ai_translations_clear_detail">Übersetzungen bleiben auf diesem Telefon, damit jede Nachricht nur einmal übersetzt wird</string>
+    <string name="ai_translations_cleared">Gelöscht. Die nächste Übersetzung fragt die KI erneut</string>
     <string name="ai_effort_fast">Schnell</string>
     <string name="ai_effort_fast_detail">Schnelle Antworten. Reicht gut für Zusammenfassungen und kurze Antworten.</string>
     <string name="ai_effort_auto">Auto</string>

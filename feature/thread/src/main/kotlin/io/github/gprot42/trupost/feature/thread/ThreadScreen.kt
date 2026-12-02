@@ -980,7 +980,7 @@ private fun TranslationSection(state: ThreadAiState, onTranslate: (() -> Unit)?,
     val into = TranslateLanguages.displayName(state.translateTo)
     val text = state.translation
     when {
-        text != null -> TranslationCard(into, text, onHide)
+        text != null -> TranslationCard(into, text, busy = state.translating, onHide)
         state.translating -> TranslationBand(onClick = null) {
             Text(stringResource(R.string.thread_translating), style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Space.s))
@@ -1017,7 +1017,7 @@ private fun TranslationBand(onClick: (() -> Unit)?, content: @Composable () -> U
 }
 
 @Composable
-private fun TranslationCard(into: String, text: String, onHide: () -> Unit) {
+private fun TranslationCard(into: String, text: String, busy: Boolean, onHide: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1035,8 +1035,11 @@ private fun TranslationCard(into: String, text: String, onHide: () -> Unit) {
                 )
             }
             SelectionContainer(Modifier.padding(top = Space.s)) {
-                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                // Announced once it is whole, not word by word as it arrives.
+                val announce = if (busy) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = announce)
             }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Space.s))
             Text(stringResource(R.string.thread_ai_check), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Space.s))
             TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.thread_translation_hide), color = MaterialTheme.colorScheme.onPrimaryContainer)

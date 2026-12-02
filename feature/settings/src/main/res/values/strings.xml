@@ -313,6 +313,9 @@
     <string name="ai_model_use_typed">Use what I typed</string>
     <string name="ai_effort">Thinking</string>
     <string name="ai_translate_to">Translate into</string>
+    <string name="ai_translations_clear">Clear saved translations</string>
+    <string name="ai_translations_clear_detail">Translations are kept on this phone so a message is only translated once</string>
+    <string name="ai_translations_cleared">Cleared. The next translation asks the AI again</string>
     <string name="ai_effort_fast">Fast</string>
     <string name="ai_effort_fast_detail">Quick answers. Plenty for summaries and short replies.</string>
     <string name="ai_effort_auto">Auto</string>

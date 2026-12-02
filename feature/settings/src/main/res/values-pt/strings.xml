@@ -299,6 +299,9 @@
     <string name="ai_model_use_typed">Usar o que eu digitei</string>
     <string name="ai_effort">Raciocínio</string>
     <string name="ai_translate_to">Traduzir para</string>
+    <string name="ai_translations_clear">Limpar traduções salvas</string>
+    <string name="ai_translations_clear_detail">As traduções ficam neste telefone para que cada mensagem seja traduzida só uma vez</string>
+    <string name="ai_translations_cleared">Limpas. A próxima tradução pergunta à IA de novo</string>
     <string name="ai_effort_fast">Rápido</string>
     <string name="ai_effort_fast_detail">Respostas rápidas. Mais que suficiente para resumos e respostas curtas.</string>
     <string name="ai_effort_auto">Automático</string>
