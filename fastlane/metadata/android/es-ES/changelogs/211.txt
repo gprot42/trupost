@@ -1,0 +1,3 @@
+• Los mensajes anchos (boletines, tablas) vuelven a desplazarse arriba y abajo al arrastrar desde su texto
+• Un mensaje en otro idioma ofrece "Traducir" bajo el asunto, si el asistente de IA está configurado; el idioma se detecta en el teléfono
+• El aviso de notificaciones desactivadas espera dos días tras una actualización

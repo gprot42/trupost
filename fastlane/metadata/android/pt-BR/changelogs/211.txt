@@ -1,0 +1,3 @@
+• Mensagens largas (boletins, tabelas) voltam a rolar para cima e para baixo ao arrastar pelo texto
+• Uma mensagem em outro idioma oferece "Traduzir" abaixo do assunto, se o assistente de IA estiver configurado; o idioma é detectado no telefone
+• O aviso de notificações desativadas espera dois dias após uma atualização

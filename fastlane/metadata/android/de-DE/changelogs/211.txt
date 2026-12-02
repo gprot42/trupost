@@ -1,0 +1,3 @@
+• Breite Nachrichten (Newsletter, Tabellen) lassen sich wieder nach oben und unten scrollen, wenn du im Text ziehst
+• Eine Nachricht in einer anderen Sprache bietet unter dem Betreff "Übersetzen" an, wenn der KI-Assistent eingerichtet ist; die Sprache wird auf dem Telefon erkannt
+• Der Hinweis auf ausgeschaltete Benachrichtigungen wartet nach einem Update zwei Tage

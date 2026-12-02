@@ -1,0 +1,3 @@
+• Wide messages (newsletters, tables) scroll up and down again when you drag from their text
+• A message in another language offers "Translate" under its subject, when the AI assistant is set up; the language is worked out on the phone
+• The "notifications are off" reminder waits two days after an update
