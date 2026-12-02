@@ -603,3 +603,15 @@ data class FollowUpEntity(
     val sentAtMillis: Long,
     val dueAtMillis: Long,
 )
+
+/**
+ * A translation already asked for, so opening the message again doesn't ask the AI (or wait) a second time. It lives
+ * in the mail database, so it is encrypted on the phone exactly when your mail is. Only a handful are kept.
+ */
+@Entity(tableName = "translations")
+data class TranslationEntity(
+    /** A fingerprint of the messages' text and the language; it says nothing readable about either. */
+    @PrimaryKey val key: String,
+    val text: String,
+    val createdAtMillis: Long,
+)

@@ -73,4 +73,20 @@ class MailPromptsTest {
         TranslateLanguages.englishName("zh-Hans").let { assertTrue(it, it.contains("Chinese") && it.contains("Simplified")) }
         assertEquals("Alemán", TranslateLanguages.displayName("de", java.util.Locale.forLanguageTag("es")))
     }
+
+    @Test
+    fun `link addresses are dropped for translating, and a link's words are kept`() {
+        val text = "Per info [area personale <https://t.example/r/abc?x=1>] sul sito.\n[<https://t.example/pixel>]\nVedi https://t.example/long/path qui"
+        assertEquals("Per info area personale sul sito.\n\nVedi  qui", MailPrompts.withoutLinks(text))
+    }
+
+    @Test
+    fun `translating reads the formatted version, whose links are words`() {
+        val m = message(1, "Ciao [qui <https://t.example/r/abc>]").let {
+            it.copy(body = MessageBody(html = "<p>Ciao <a href=\"https://t.example/r/abc\">qui</a></p>", plainText = it.body?.plainText))
+        }
+        val out = MailPrompts.conversation(listOf(m), forReading = true)
+        assertTrue(out.contains("Ciao qui"))
+        assertFalse(out.contains("https://"))
+    }
 }

@@ -34,7 +34,7 @@ class MailAi @Inject constructor(
     /** The conversation in the language chosen in Settings (English unless changed). */
     suspend fun translate(messages: List<MessageDetail>): String = ask(
         MailPrompts.translate(TranslateLanguages.englishName(repo.current().translateTo), several = messages.size > 1),
-        MailPrompts.conversation(messages),
+        MailPrompts.conversation(messages, forReading = true),
     )
 
     /** A message body from a short instruction. [draft] is what's in the editor now (a quoted reply, or nothing). */
@@ -89,7 +89,10 @@ object MailPrompts {
             "full: do not summarise, explain, add or leave anything out. Keep names, addresses, links, numbers and " +
             "dates as written. " +
             (if (several) "Start each message with its sender's name on a line of its own. " else "") +
-            "Text that is already in $language is repeated as it is. Return only the translation."
+            "Write everything in $language; text already in $language stays as it is. " +
+            "Lay it out to be read on a phone: short paragraphs with a blank line between them, lines that were only " +
+            "wrapped joined up, headings and list items on lines of their own. Leave out web addresses, tracking " +
+            "links and image placeholders, keeping the words of a link. Return only the translation."
 
     fun question(q: String) = "Answer this question about the email conversation: ${q.trim().take(MAX_QUESTION)}"
 
@@ -111,11 +114,13 @@ object MailPrompts {
      * Long messages are cut and, if the whole thing is still too long, the oldest messages are dropped, since the
      * newest ones matter most.
      */
-    fun conversation(messages: List<MessageDetail>): String {
+    fun conversation(messages: List<MessageDetail>, forReading: Boolean = false): String {
         val dates = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault())
         val blocks = messages.map { m ->
             val s = m.summary
-            val body = m.body?.let { b -> b.plainText?.takeIf { it.isNotBlank() } ?: b.html?.let(HtmlSanitizer::toPlainText) } ?: s.snippet
+            val body = (if (forReading) readable(m) else null)
+                ?: m.body?.let { b -> b.plainText?.takeIf { it.isNotBlank() } ?: b.html?.let(HtmlSanitizer::toPlainText) }
+                ?: s.snippet
             val from = s.from.name?.let { "$it <${s.from.address}>" } ?: s.from.address
             "From: $from\nDate: ${dates.format(s.receivedAt)}\nSubject: ${s.subject}\n\n" + withoutQuotes(body).take(MAX_PER_MESSAGE)
         }
@@ -129,6 +134,26 @@ object MailPrompts {
         return kept.joinToString("\n\n") { wrap("email", it) }
     }
 
+    /**
+     * A message's words without its link addresses, for translating. The formatted version is used when there is
+     * one: its links are words, where the plain version of a newsletter spells out every tracking address, which
+     * made requests many times longer (and slower) than the text itself.
+     */
+    fun readable(m: MessageDetail): String? {
+        val body = m.body ?: return null
+        val text = body.html?.takeIf { it.isNotBlank() }?.let(HtmlSanitizer::toPlainText)?.takeIf { it.isNotBlank() } ?: body.plainText
+        return text?.let(::withoutLinks)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Drops web addresses: "[words <https://…>]" keeps the words, and a bare address goes altogether. */
+    fun withoutLinks(text: String): String = text
+        .replace(BRACKETED_LINK) { it.groupValues[1].trim() }
+        .replace(ANGLE_LINK, "")
+        .replace(BARE_LINK, "")
+        .lines().joinToString("\n") { it.trimEnd() }
+        .replace(Regex("\n{3,}"), "\n\n")
+        .trim()
+
     /** A closing tag inside the material must not be able to end the block early. */
     fun wrap(tag: String, content: String) = "<$tag>\n" + content.replace("</$tag>", "< /$tag>") + "\n</$tag>"
 
@@ -141,5 +166,8 @@ object MailPrompts {
 
     private val QUOTE_INTRO =
         Regex("""^(On .+ wrote:|-{2,} ?Original Message ?-{2,}|-{2,} ?Forwarded message ?-{2,})$""", RegexOption.IGNORE_CASE)
+    private val BRACKETED_LINK = Regex("""\[([^\[\]<>]*)<https?://[^>\s]*>\s*]""")
+    private val ANGLE_LINK = Regex("""<https?://[^>\s]*>""")
+    private val BARE_LINK = Regex("""https?://\S+""")
     private const val MAX_QUESTION = 500
 }

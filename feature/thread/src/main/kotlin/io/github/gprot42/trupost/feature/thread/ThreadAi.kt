@@ -48,6 +48,8 @@ import io.github.gprot42.trupost.core.ai.TranslateLanguages
 import io.github.gprot42.trupost.core.ai.aiMessage
 import io.github.gprot42.trupost.core.ai.nameRes
 import io.github.gprot42.trupost.core.common.MailLog
+import io.github.gprot42.trupost.core.common.SyncTiming
+import io.github.gprot42.trupost.core.data.TranslationCache
 import io.github.gprot42.trupost.core.data.MailRepository
 import io.github.gprot42.trupost.core.designsystem.icon.MailIcons
 import io.github.gprot42.trupost.core.designsystem.theme.Space
@@ -105,6 +107,7 @@ class ThreadAiViewModel @Inject constructor(
     private val mail: MailRepository,
     private val ai: MailAi,
     private val repo: AiRepository,
+    private val translations: TranslationCache,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val threadId = ThreadId(checkNotNull(savedStateHandle.get<String>(ThreadViewModel.ARG_THREAD_ID)))
@@ -164,7 +167,12 @@ class ThreadAiViewModel @Inject constructor(
         translatingJob = viewModelScope.launch {
             try {
                 runCatching { mail.ensureBodies(threadId) }
-                val text = ai.translate(mail.observeThread(threadId).first())
+                val messages = mail.observeThread(threadId).first()
+                val language = repo.current().translateTo
+                // Translated before: shown at once, and nothing is sent.
+                val text = translations.get(messages, language)
+                    ?: SyncTiming.measure("translate", { "chars=${it.length}" }) { ai.translate(messages) }
+                        .also { translations.put(messages, language, it) }
                 local.update { it.copy(translating = false, translation = text) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

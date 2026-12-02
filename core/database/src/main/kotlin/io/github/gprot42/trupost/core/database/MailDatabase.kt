@@ -2,9 +2,11 @@ package io.github.gprot42.trupost.core.database
 
 import io.github.gprot42.trupost.core.database.dao.MaskedDao
 import io.github.gprot42.trupost.core.database.dao.FollowUpDao
+import io.github.gprot42.trupost.core.database.dao.TranslationDao
 
 import io.github.gprot42.trupost.core.database.entity.MaskedAddressEntity
 import io.github.gprot42.trupost.core.database.entity.FollowUpEntity
+import io.github.gprot42.trupost.core.database.entity.TranslationEntity
 
 import io.github.gprot42.trupost.core.database.entity.MaskedServiceEntity
 
@@ -77,8 +79,9 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         MaskedServiceEntity::class,
         MaskedAddressEntity::class,
         FollowUpEntity::class,
+        TranslationEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
     // Keeps your mail when the app updates. (Older versions still start over: they were never released.)
     autoMigrations = [AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
@@ -88,6 +91,7 @@ import io.github.gprot42.trupost.core.database.entity.SortRuleEntity
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
+        AutoMigration(from = 18, to = 19),
     ],
 )
 abstract class MailDatabase : RoomDatabase() {
@@ -115,4 +119,5 @@ abstract class MailDatabase : RoomDatabase() {
     abstract fun addressBookDao(): AddressBookDao
     abstract fun maskedDao(): MaskedDao
     abstract fun followUpDao(): FollowUpDao
+    abstract fun translationDao(): TranslationDao
 }

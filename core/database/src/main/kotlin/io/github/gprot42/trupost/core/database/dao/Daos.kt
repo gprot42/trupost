@@ -34,6 +34,7 @@ import io.github.gprot42.trupost.core.database.entity.MessageBodyEntity
 import io.github.gprot42.trupost.core.database.entity.MessageEntity
 import io.github.gprot42.trupost.core.database.entity.MessageLabelEntity
 import io.github.gprot42.trupost.core.database.entity.FollowUpEntity
+import io.github.gprot42.trupost.core.database.entity.TranslationEntity
 import io.github.gprot42.trupost.core.database.entity.MessageWithDetails
 import io.github.gprot42.trupost.core.database.entity.ThreadRow
 import kotlinx.coroutines.flow.Flow
@@ -1090,4 +1091,23 @@ interface FollowUpDao {
     /** The conversation the sent message is in, once its copy in Sent has synced. */
     @Query("SELECT threadId FROM messages WHERE accountId = :accountId AND messageIdHeader = :messageIdHeader LIMIT 1")
     suspend fun threadOf(accountId: String, messageIdHeader: String): String?
+}
+
+@Dao
+interface TranslationDao {
+    @Query("SELECT text FROM translations WHERE `key` = :key")
+    suspend fun get(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(translation: TranslationEntity)
+
+    /** Keeps the newest [keep], and nothing older than [olderThanMillis]. */
+    @Query(
+        "DELETE FROM translations WHERE createdAtMillis < :olderThanMillis OR `key` NOT IN " +
+            "(SELECT `key` FROM translations ORDER BY createdAtMillis DESC LIMIT :keep)",
+    )
+    suspend fun trim(keep: Int, olderThanMillis: Long)
+
+    @Query("DELETE FROM translations")
+    suspend fun clear()
 }
