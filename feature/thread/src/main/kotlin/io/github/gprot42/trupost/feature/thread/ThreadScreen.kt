@@ -714,6 +714,15 @@ private fun ExpandedMessage(
 
         PgpNotice(s.id.value)
         MaskedNotice(s.id.value)
+        // Gmail's confidential mode: the text isn't in the email, so say where it is and offer to open it.
+        remember(body) { ConfidentialMode.link(body) }?.let { link ->
+            Notice(
+                text = stringResource(R.string.thread_confidential),
+                tone = NoticeTone.Info,
+                actionLabel = stringResource(R.string.thread_confidential_open),
+                onAction = { onLink(link) },
+            )
+        }
 
         // The message itself sits on a white "sheet": emails are authored for white backgrounds.
         Box(

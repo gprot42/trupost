@@ -133,6 +133,8 @@ data class MailSettings(
     val density: ListDensity = ListDensity.COMFORTABLE,
     /** Off: every message is its own row and opens on its own, and actions apply to that message only. */
     val groupConversations: Boolean = true,
+    /** A coloured circle with the sender's initial at the start of each row in the inbox. */
+    val senderPictures: Boolean = true,
     val proxyMode: ProxyMode = ProxyMode.OFF,
     /** For [ProxyMode.CUSTOM]: an HTTP proxy that supports CONNECT. */
     val proxyHost: String = "",
@@ -185,6 +187,7 @@ class SettingsRepository @Inject constructor(
     private val quietEndKey = intPreferencesKey("quiet_end")
     private val screenerKey = booleanPreferencesKey("screener_enabled")
     private val followUpKey = booleanPreferencesKey("follow_up_reminders")
+    private val senderPicturesKey = booleanPreferencesKey("sender_pictures")
     private val appLockKey = booleanPreferencesKey("app_lock_enabled")
     private val smartRepliesKey = booleanPreferencesKey("smart_replies")
     private val encryptAttachmentsKey = booleanPreferencesKey("encrypt_attachments")
@@ -254,6 +257,7 @@ class SettingsRepository @Inject constructor(
             backgroundSyncMinutes = p[backgroundSyncKey]?.takeIf { it in MailSettings.BACKGROUND_SYNC_CHOICES } ?: defaults.backgroundSyncMinutes,
             density = p[densityKey].toEnum<ListDensity>() ?: defaults.density,
             groupConversations = p[groupKey] ?: defaults.groupConversations,
+            senderPictures = p[senderPicturesKey] ?: defaults.senderPictures,
             proxyMode = p[proxyModeKey].toEnum<ProxyMode>() ?: defaults.proxyMode,
             proxyHost = p[proxyHostKey] ?: defaults.proxyHost,
             proxyPort = p[proxyPortKey]?.takeIf { it in 1..MAX_PORT } ?: defaults.proxyPort,
@@ -329,6 +333,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSmartReplies(enabled: Boolean) {
         context.settingsStore.edit { it[smartRepliesKey] = enabled }
+    }
+
+    suspend fun setSenderPictures(enabled: Boolean) {
+        context.settingsStore.edit { it[senderPicturesKey] = enabled }
     }
 
     suspend fun setFollowUpReminders(enabled: Boolean) {

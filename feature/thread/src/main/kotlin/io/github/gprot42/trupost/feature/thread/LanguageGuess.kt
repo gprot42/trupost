@@ -5,7 +5,7 @@ import android.os.Build
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import io.github.gprot42.trupost.core.common.MailLog
-import io.github.gprot42.trupost.core.html.HtmlSanitizer
+import io.github.gprot42.trupost.core.ai.MailPrompts
 import io.github.gprot42.trupost.core.model.MessageDetail
 import java.util.Locale
 
@@ -14,11 +14,15 @@ import java.util.Locale
  * device, and a phone without one (or Android before 10) simply gives no answer. Used only to offer "Translate".
  */
 internal object LanguageGuess {
-    /** The text worth judging: the newest message's own words, or its subject and preview until the body is here. */
+    /**
+     * The text worth judging: the newest message's subject and its own words. Link addresses are left out and the
+     * formatted version is preferred, because a newsletter's plain version is mostly tracking addresses, which
+     * drowned out the language and left the phone unsure.
+     */
     fun sample(messages: List<MessageDetail>): String {
         val newest = messages.lastOrNull() ?: return ""
-        val body = newest.body?.let { b -> b.plainText?.takeIf { it.isNotBlank() } ?: b.html?.let(HtmlSanitizer::toPlainText) }
-        return (body?.takeIf { it.isNotBlank() } ?: (newest.summary.subject + ". " + newest.summary.snippet)).trim().take(SAMPLE_CHARS)
+        val words = MailPrompts.readable(newest) ?: newest.summary.snippet
+        return (newest.summary.subject + ".\n" + words).trim().take(SAMPLE_CHARS)
     }
 
     /** The language tag of [text] when the phone is confident about it; null when unsure, too short or unsupported. */
@@ -45,5 +49,5 @@ internal object LanguageGuess {
 
     private const val SAMPLE_CHARS = 1500
     private const val MIN_CHARS = 40
-    private const val CONFIDENT = 0.8f
+    private const val CONFIDENT = 0.6f
 }

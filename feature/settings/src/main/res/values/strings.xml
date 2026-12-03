@@ -335,7 +335,10 @@
     <string name="settings_density_compact">Compact, sender and subject only</string>
     <string name="settings_grouping">Group into conversations</string>
     <string name="settings_grouping_detail">Replies are shown together. Off: every message is its own row, and archive, delete and move apply to that message only.</string>
+    <string name="settings_sender_pictures">Sender pictures</string>
+    <string name="settings_sender_pictures_detail">A coloured circle with the sender\'s initial at the start of each row. Worked out on the phone; nothing is looked up.</string>
     <string name="settings_keywords_density" translatable="false">compact comfortable rows preview spacing</string>
+    <string name="settings_keywords_sender_pictures" translatable="false">avatar avatars photo photos initials circle picture contact</string>
     <string name="settings_keywords_grouping" translatable="false">threads threading conversation view separate messages</string>
     <string name="ai_supergrok_short">signed in with SuperGrok</string>
     <string name="ai_supergrok">Sign in with SuperGrok</string>

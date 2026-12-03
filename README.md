@@ -91,6 +91,8 @@ switch that on, and stay on the phone.
 
 **Reading and sorting**
 - Conversations, unified inbox across accounts, People and Updates tabs
+- A coloured initial beside each sender in the inbox, so regular senders are found at a glance; nothing is looked up, and Settings → Inbox and reading turns it off
+- A Gmail confidential-mode message says what it is and opens in the browser, where Google shows it (such mail can't be written from here: Google offers no way for other apps to send it)
 - Your own sorting rules: by sender, subject or recipient, move, label, archive, mark read, star or delete new mail as it arrives
 - Sorting rules run by your IMAP server itself *(optional, where it offers Sieve)*: mail is sorted as it arrives, even while the phone is off, and filters you made elsewhere keep working
 - Make, rename and delete folders (labels on Gmail) from the app, or make one straight from "Move to"; a folder that still holds mail is never deleted
@@ -120,7 +122,7 @@ switch that on, and stay on the phone.
 
 **Optional extras, all off by default**
 - Today cards: flights, parcels and bills picked out of your mail, on the phone; switching them off erases what was found
-- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft, translate into your language (English unless changed); it asks before the first send to each provider
+- AI assistant with your own key (Grok, Gemini or OpenRouter): summarise, ask, draft, translate into your language (English unless changed), offered on any message written in another language and shown as it is written; translations are kept on the phone (never for end-to-end encrypted mail) and can be cleared in Settings; it asks before the first send to each provider
 
 **Your phone, your rules**
 - See how much storage the app uses; choose how long downloaded attachments are kept
@@ -154,7 +156,7 @@ switch that on, and stay on the phone.
 
 The aim is a calmer, clearer interface than other email apps:
 
-1. **Content first.** Typography and spacing do the work, with no avatar clutter. Sender, subject and first line
+1. **Content first.** Typography and spacing do the work, with a plain coloured initial for each sender and no photos. Sender, subject and first line
    read at a glance, and unread mail is obvious without relying on colour.
 2. **One-handed.** Search, compose, account switching, reply and delete sit at the bottom, within thumb reach.
 3. **Smart features in context.** Cards, unsubscribe and the privacy shield appear where you're already looking.

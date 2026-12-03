@@ -102,6 +102,10 @@ private fun Gallery() {
         MessageRow("Alice Chen, me", "Re: Dinner on Friday?", "Yes! See you there. I'll bring the book I borrowed.", "10:05", unread = false, messageCount = 2, onClick = {})
         ListDivider()
         MessageRow("SkyWays", "Your trip to Lisbon is confirmed", "Booking ref KX7Q2P · Fri 12 Dec, 07:40 → 10:15", "Nov 23", unread = false, starred = true, onClick = {})
+        MessageRow(
+            "Rosa Lindqvist", "Photos from the crag", "Here's the wall, and the topo for next time.", "Nov 28",
+            unread = true, picture = true, onClick = {},
+        )
         PrivacyShield("Remote images blocked. Nothing could track that you opened this.", protectedState = true, actionLabel = "Load", modifier = Modifier.padding(horizontal = Space.l))
         BottomDock("Search mail", "Write a message", "Switch account", "Y", {}, {}, {}, accountNeedsAttention = true)
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,8 +31,9 @@ import io.github.gprot42.trupost.core.designsystem.theme.MailTheme
 import io.github.gprot42.trupost.core.designsystem.theme.Space
 
 /**
- * One conversation in a list. No avatar: the sender name leads, unread state is shown three ways
- * (dot, weight, accent date) so it never relies on colour alone.
+ * One conversation in a list. The sender name leads; unread state is shown three ways (dot, weight, accent date)
+ * so it never relies on colour alone. With [MessageRow]'s `picture` on, a coloured circle with the sender's
+ * initial comes first, which makes a long list quicker to scan.
  */
 /** A tick when selected, the unread dot when unread, nothing otherwise. */
 @Composable
@@ -42,6 +44,49 @@ private fun RowMarker(selected: Boolean, unread: Boolean) {
         Box(Modifier.size(8.dp).background(MailTheme.colors.unread, CircleShape))
     }
 }
+
+/**
+ * The sender's "picture": their initial on a colour of their own. The colour is worked out from the name, so the
+ * same sender always gets the same one; nothing is looked up, on the phone or anywhere else. Selected rows show a
+ * tick there instead.
+ */
+@Composable
+private fun SenderPicture(sender: String, selected: Boolean) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < Half
+    val hue = (sender.lowercase().hashCode().mod(Hues) * (FullTurn / Hues)).toFloat()
+    val fill = if (selected) MaterialTheme.colorScheme.primary else Color.hsl(hue, FillSaturation, if (dark) DarkFill else LightFill)
+    val ink = if (selected) MaterialTheme.colorScheme.onPrimary else Color.hsl(hue, InkSaturation, if (dark) DarkInk else LightInk)
+    Box(Modifier.size(PictureSize).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+        if (selected) {
+            Icon(MailIcons.Check, null, Modifier.size(20.dp), tint = ink)
+        } else {
+            Text(senderInitial(sender), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = ink)
+        }
+    }
+}
+
+@Composable
+private fun SenderPictureSlot(shown: Boolean, sender: String, selected: Boolean) {
+    if (!shown) return
+    Box(Modifier.padding(start = Space.xs, end = Space.s, top = 2.dp)) { SenderPicture(sender, selected) }
+}
+
+/** The first letter or digit of the sender's name, in capitals; "?" when there is none. */
+internal fun senderInitial(sender: String): String {
+    val first = sender.firstOrNull { it.isLetterOrDigit() } ?: return "?"
+    return first.uppercaseChar().toString()
+}
+
+private val PictureSize = 40.dp
+private const val Hues = 12
+private const val FullTurn = 360
+private const val Half = 0.5f
+private const val FillSaturation = 0.45f
+private const val InkSaturation = 0.55f
+private const val LightFill = 0.86f
+private const val DarkFill = 0.30f
+private const val LightInk = 0.28f
+private const val DarkInk = 0.88f
 
 @OptIn(ExperimentalFoundationApi::class) // combinedClickable, for long-press to select
 @Composable
@@ -66,6 +111,8 @@ fun MessageRow(
     selected: Boolean = false,
     /** Compact density: no preview line and tighter spacing, so more rows fit. */
     compact: Boolean = false,
+    /** The sender's initial on a coloured circle, before the text. */
+    picture: Boolean = false,
 ) {
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -82,8 +129,10 @@ fun MessageRow(
             .padding(vertical = if (compact) 8.dp else 14.dp),
     ) {
         Box(Modifier.width(Space.m).padding(top = 7.dp), contentAlignment = Alignment.TopCenter) {
-            RowMarker(selected, unread)
+            // With a picture, the tick for a selected row is on the picture.
+            RowMarker(selected && !picture, unread)
         }
+        SenderPictureSlot(picture, sender, selected)
         Column(Modifier.padding(start = Space.xs).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {

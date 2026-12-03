@@ -319,6 +319,8 @@
     <string name="settings_density_compact">Kompakt, nur Absender und Betreff</string>
     <string name="settings_grouping">Zu Unterhaltungen gruppieren</string>
     <string name="settings_grouping_detail">Antworten werden zusammen angezeigt. Aus: Jede Nachricht steht in einer eigenen Zeile, und Archivieren, Löschen und Verschieben gelten nur für diese eine Nachricht.</string>
+    <string name="settings_sender_pictures">Absenderbilder</string>
+    <string name="settings_sender_pictures_detail">Ein farbiger Kreis mit dem Anfangsbuchstaben des Absenders am Anfang jeder Zeile. Auf dem Telefon berechnet; es wird nichts abgefragt.</string>
     <string name="ai_supergrok_short">mit SuperGrok angemeldet</string>
     <string name="ai_supergrok">Mit SuperGrok anmelden</string>
     <string name="ai_supergrok_active">Mit SuperGrok angemeldet</string>

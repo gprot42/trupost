@@ -592,6 +592,7 @@ private fun InboxList(
                         onLongClick = { onSelect(thread) },
                         selected = thread.rowId in selection,
                         compact = compact,
+                        picture = state.settings.senderPictures,
                     )
                     if (state.mailbox == Mailbox.SCREENER) ScreenerButtons(thread, actions)
                     if (state.mailbox == Mailbox.SNOOZED) {
@@ -760,6 +761,7 @@ private fun ThreadItem(
     onLongClick: (() -> Unit)? = null,
     selected: Boolean = false,
     compact: Boolean = false,
+    picture: Boolean = false,
 ) {
     val msg = thread.latest
     MessageRow(
@@ -780,6 +782,7 @@ private fun ThreadItem(
         selectLabel = stringResource(R.string.inbox_select),
         selected = selected,
         compact = compact,
+        picture = picture,
     )
 }
 

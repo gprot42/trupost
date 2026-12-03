@@ -126,6 +126,8 @@
     <string name="thread_ai_summarise">Resumir</string>
     <string name="thread_ai_actions">¿Qué tengo que hacer?</string>
     <string name="thread_translate">Traducir</string>
+    <string name="thread_confidential">Enviado con el modo confidencial de Gmail. Su texto está en el sitio de Google, no en este correo, y puede caducar.</string>
+    <string name="thread_confidential_open">Abrir</string>
     <string name="thread_translate_suggest">Escrito en %1$s</string>
     <string name="thread_translating">Traduciendo…</string>
     <string name="thread_translated">Traducido a: %1$s</string>

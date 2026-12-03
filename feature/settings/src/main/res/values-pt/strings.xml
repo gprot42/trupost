@@ -321,6 +321,8 @@
     <string name="settings_density_compact">Compacta, só remetente e assunto</string>
     <string name="settings_grouping">Agrupar em conversas</string>
     <string name="settings_grouping_detail">As respostas aparecem juntas. Desativado: cada mensagem fica em uma linha própria, e arquivar, excluir e mover valem só para aquela mensagem.</string>
+    <string name="settings_sender_pictures">Imagens do remetente</string>
+    <string name="settings_sender_pictures_detail">Um círculo colorido com a inicial do remetente no início de cada linha. Calculado no telefone; nada é consultado.</string>
     <string name="ai_supergrok_short">conectado com SuperGrok</string>
     <string name="ai_supergrok">Entrar com SuperGrok</string>
     <string name="ai_supergrok_active">Conectado com SuperGrok</string>

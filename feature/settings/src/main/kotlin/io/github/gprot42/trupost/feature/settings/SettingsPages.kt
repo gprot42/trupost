@@ -86,6 +86,7 @@ internal object SettingsIndex {
         Entry(R.string.settings_swipe_left, SettingsPage.INBOX, R.string.settings_keywords_swipe),
         Entry(R.string.settings_swipe_right, SettingsPage.INBOX, R.string.settings_keywords_swipe),
         Entry(R.string.settings_density, SettingsPage.INBOX, R.string.settings_keywords_density),
+        Entry(R.string.settings_sender_pictures, SettingsPage.INBOX, R.string.settings_keywords_sender_pictures),
         Entry(R.string.settings_grouping, SettingsPage.INBOX, R.string.settings_keywords_grouping),
         Entry(R.string.settings_message_buttons, SettingsPage.INBOX, R.string.settings_keywords_message_buttons),
         Entry(R.string.settings_after_action, SettingsPage.INBOX),
@@ -188,6 +189,14 @@ private fun InboxPage(state: SettingsUiState, viewModel: SettingsViewModel, onDi
                 title = stringResource(R.string.settings_density),
                 subtitle = stringResource(s.density.labelRes()),
                 onClick = { onDialog(SettingsDialog.DENSITY) },
+            )
+        }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_sender_pictures),
+                subtitle = stringResource(R.string.settings_sender_pictures_detail),
+                checked = s.senderPictures,
+                onChange = viewModel::setSenderPictures,
             )
         }
         row {
