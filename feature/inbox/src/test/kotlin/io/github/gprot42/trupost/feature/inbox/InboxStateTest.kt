@@ -26,4 +26,13 @@ class InboxStateTest {
         assertTrue(s.hasAccounts)
         assertEquals(listOf("b@x.com"), s.reauthEmails)
     }
+
+    @Test
+    fun `packages, travel and bills are only listed while Today cards are on, and then last`() {
+        val off = listedMailboxes(screener = false, todayCards = false)
+        assertEquals(listOf(Mailbox.INBOX, Mailbox.SNOOZED, Mailbox.STARRED, Mailbox.DRAFTS, Mailbox.SENT, Mailbox.ARCHIVE, Mailbox.SPAM, Mailbox.TRASH), off)
+        val on = listedMailboxes(screener = true, todayCards = true)
+        assertEquals(listOf(Mailbox.PACKAGES, Mailbox.TRAVEL, Mailbox.RECEIPTS), on.takeLast(3))
+        assertEquals(Mailbox.SCREENER, on[1])
+    }
 }

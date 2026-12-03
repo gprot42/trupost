@@ -895,7 +895,7 @@ private fun AccountSheet(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.s),
         )
-        Mailbox.entries.filter { (it != Mailbox.SCREENER || state.settings.screenerEnabled) && it != Mailbox.FOLDER }.forEach { box ->
+        listedMailboxes(state.settings.screenerEnabled, state.settings.todayCards).forEach { box ->
             ListRow(
                 title = stringResource(box.titleRes()),
                 leading = {

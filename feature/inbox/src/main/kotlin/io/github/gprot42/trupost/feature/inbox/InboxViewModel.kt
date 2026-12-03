@@ -74,6 +74,15 @@ enum class Mailbox(val label: String) {
     val fetchOnOpen: Boolean get() = this == ARCHIVE || this == SPAM || this == FOLDER
 }
 
+/**
+ * The mailboxes offered in the list, in order: the everyday ones first. Packages, Travel and Bills come last,
+ * and only while Today cards are on, since nothing is ever found for them otherwise.
+ */
+fun listedMailboxes(screener: Boolean, todayCards: Boolean): List<Mailbox> {
+    val everyday = Mailbox.entries.filter { it.assistantKinds == null && it != Mailbox.FOLDER && (screener || it != Mailbox.SCREENER) }
+    return if (todayCards) everyday + Mailbox.entries.filter { it.assistantKinds != null } else everyday
+}
+
 /** Assistant views list cards, not conversations. */
 val Mailbox.assistantKinds: Set<Kind>?
     get() = when (this) {
