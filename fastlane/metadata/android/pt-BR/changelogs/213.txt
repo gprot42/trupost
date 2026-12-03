@@ -1,0 +1,5 @@
+• As linhas da caixa de entrada mostram uma inicial colorida para cada remetente; desative em Configurações → Caixa de entrada e leitura
+• As traduções estão muito mais rápidas, aparecem enquanto são escritas e ficam guardadas no telefone (nunca e-mails criptografados)
+• E-mails em outro idioma são reconhecidos com mais segurança, inclusive boletins
+• Mensagens no modo confidencial do Gmail dizem o que são e abrem no navegador
+• Puxar para baixo para verificar e-mails exige um gesto mais curto

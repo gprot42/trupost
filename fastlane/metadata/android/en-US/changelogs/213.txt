@@ -1,0 +1,5 @@
+• Inbox rows show a coloured initial for each sender; Settings → Inbox and reading turns it off
+• Translations are much faster, appear as they are written, and are remembered on the phone (never for end-to-end encrypted mail)
+• Mail in another language is recognised more reliably, newsletters included
+• Gmail confidential-mode messages say what they are and open in the browser
+• Pulling down to check for mail needs a shorter pull

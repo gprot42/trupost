@@ -1,0 +1,5 @@
+• Im Posteingang steht vor jeder Zeile ein farbiger Anfangsbuchstabe des Absenders; abschaltbar unter Einstellungen → Posteingang und Lesen
+• Übersetzungen sind viel schneller, erscheinen beim Schreiben und werden auf dem Telefon gemerkt (nie verschlüsselte Mails)
+• Mails in einer anderen Sprache werden zuverlässiger erkannt, auch Newsletter
+• Gmail-Nachrichten im vertraulichen Modus sind gekennzeichnet und öffnen sich im Browser
+• Zum Abrufen neuer Mails genügt ein kürzeres Herunterziehen

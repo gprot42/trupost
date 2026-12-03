@@ -1,0 +1,5 @@
+• Las filas de la bandeja muestran una inicial de color para cada remitente; se desactiva en Ajustes → Bandeja de entrada y lectura
+• Las traducciones son mucho más rápidas, aparecen mientras se escriben y se guardan en el teléfono (nunca el correo cifrado)
+• El correo en otro idioma se reconoce mejor, también los boletines
+• Los mensajes en modo confidencial de Gmail lo indican y se abren en el navegador
+• Deslizar hacia abajo para comprobar el correo requiere un gesto más corto
