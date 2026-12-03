@@ -157,6 +157,7 @@ fun ThreadRoute(
     val inviteSubjects = InviteAnswer.entries.associateWith { stringResource(it.subjectRes()) }
     val ai by aiViewModel.state.collectAsStateWithLifecycle()
     var aiOpen by remember { mutableStateOf(false) }
+    var originalOpen by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<ThreadPicker?>(null) }
     val printLabels = HtmlSanitizer.PrintLabels(
         from = stringResource(R.string.thread_print_from),
@@ -265,6 +266,7 @@ fun ThreadRoute(
                         body = context.getString(R.string.invite_propose_body, whenText),
                     )
                 },
+                onShowOriginal = { originalOpen = true },
                 onPrint = {
                     messages?.takeIf { it.isNotEmpty() }?.let { ms ->
                         ConversationPrinter.print(context, ms.first().summary.subject, ms, printLabels)
@@ -314,6 +316,7 @@ fun ThreadRoute(
         }
     }
 
+    if (originalOpen) OriginalMessageDialog(messages.orEmpty(), onDismiss = { originalOpen = false })
     if (!aiOpen) ThreadAiConsent(ai, aiViewModel::consent)
     if (aiOpen) {
         ThreadAiSheet(ai, onAsk = aiViewModel::ask, onConsent = aiViewModel::consent, onDismiss = { aiViewModel.cancel(); aiOpen = false })
@@ -406,6 +409,8 @@ data class ThreadActions(
     val onToggleVip: () -> Unit = {},
     val onUnsubscribe: () -> Unit = {},
     val onPrint: () -> Unit = {},
+    /** Every header and the message as the server stores it, to read, copy or save as an .eml file. */
+    val onShowOriginal: () -> Unit = {},
     val onAnswerInvite: (MessageId, InviteAnswer) -> Unit = { _, _ -> },
     val onProposeInviteTime: (MessageId, Long) -> Unit = { _, _ -> },
     /** Null until an AI provider is set up in Settings; the menu entry is hidden then. */
@@ -1074,6 +1079,7 @@ private fun ThreadMenu(muted: Boolean, sender: SenderInfo?, place: ThreadPlace?,
             if (place?.labelChoices?.isNotEmpty() == true) item(stringResource(R.string.thread_label_as), MailIcons.Label, actions.onLabels)()
             item(stringResource(if (place?.inSpam == true) R.string.thread_not_spam else R.string.thread_report_spam), MailIcons.Spam, actions.onSpam)()
             item(stringResource(R.string.thread_print), MailIcons.Print, actions.onPrint)()
+            item(stringResource(R.string.thread_original), MailIcons.Source, actions.onShowOriginal)()
             val muteIcon = if (muted) MailIcons.Bell else MailIcons.BellOff
             item(stringResource(if (muted) R.string.thread_unmute else R.string.thread_mute), muteIcon, actions.onToggleMute)()
             if (sender != null) SenderMenuItems(sender, actions) { open = false }

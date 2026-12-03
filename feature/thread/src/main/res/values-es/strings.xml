@@ -213,4 +213,17 @@
     <string name="thread_folder_create">Crear y mover</string>
     <string name="thread_folder_exists">Ya hay una carpeta con ese nombre.</string>
     <string name="thread_folder_failed">No se ha podido crear la carpeta. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="thread_original">Mostrar original</string>
+    <string name="original_title">Mensaje original</string>
+    <string name="original_close">Cerrar</string>
+    <string name="original_older">Mensaje anterior</string>
+    <string name="original_newer">Mensaje posterior</string>
+    <string name="original_position">Mensaje %1$d de %2$d</string>
+    <string name="original_unavailable">El original no se puede obtener ahora. Viene directamente de tu servidor de correo, así que necesita conexión y el mensaje debe seguir allí.</string>
+    <string name="original_cut">Solo se muestra la primera parte. Guarda el archivo para tenerlo completo.</string>
+    <string name="original_copy">Copiar</string>
+    <string name="original_save">Guardar como archivo</string>
+    <string name="original_saved">Guardado</string>
+    <string name="original_save_failed">No se pudo guardar el archivo</string>
+    <string name="original_copied">Copiado</string>
 </resources>

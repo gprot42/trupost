@@ -213,4 +213,17 @@
     <string name="thread_folder_create">Criar e mover</string>
     <string name="thread_folder_exists">Já existe uma pasta com esse nome.</string>
     <string name="thread_folder_failed">Não foi possível criar a pasta. Verifique a conexão e tente novamente.</string>
+    <string name="thread_original">Mostrar original</string>
+    <string name="original_title">Mensagem original</string>
+    <string name="original_close">Fechar</string>
+    <string name="original_older">Mensagem anterior</string>
+    <string name="original_newer">Mensagem seguinte</string>
+    <string name="original_position">Mensagem %1$d de %2$d</string>
+    <string name="original_unavailable">Não é possível buscar o original agora. Ele vem direto do seu servidor de e-mail, então precisa de conexão e a mensagem ainda deve estar lá.</string>
+    <string name="original_cut">Só a primeira parte é mostrada. Salve o arquivo para ter tudo.</string>
+    <string name="original_copy">Copiar</string>
+    <string name="original_save">Salvar como arquivo</string>
+    <string name="original_saved">Salvo</string>
+    <string name="original_save_failed">Não foi possível salvar o arquivo</string>
+    <string name="original_copied">Copiado</string>
 </resources>

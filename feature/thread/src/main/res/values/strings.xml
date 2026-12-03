@@ -209,4 +209,17 @@
     <string name="thread_folder_create">Create and move</string>
     <string name="thread_folder_exists">There is already a folder with that name.</string>
     <string name="thread_folder_failed">Couldn’t make the folder. Check your connection and try again.</string>
+    <string name="thread_original">Show original</string>
+    <string name="original_title">Original message</string>
+    <string name="original_close">Close</string>
+    <string name="original_older">Earlier message</string>
+    <string name="original_newer">Later message</string>
+    <string name="original_position">Message %1$d of %2$d</string>
+    <string name="original_unavailable">The original can\'t be fetched right now. It comes straight from your mail server, so it needs a connection, and the message must still be there.</string>
+    <string name="original_cut">Only the first part is shown. Save the file to get all of it.</string>
+    <string name="original_copy">Copy</string>
+    <string name="original_save">Save as file</string>
+    <string name="original_saved">Saved</string>
+    <string name="original_save_failed">Couldn\'t save the file</string>
+    <string name="original_copied">Copied</string>
 </resources>

@@ -209,4 +209,17 @@
     <string name="thread_folder_create">Erstellen und verschieben</string>
     <string name="thread_folder_exists">Es gibt schon einen Ordner mit diesem Namen.</string>
     <string name="thread_folder_failed">Der Ordner konnte nicht erstellt werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="thread_original">Original anzeigen</string>
+    <string name="original_title">Originalnachricht</string>
+    <string name="original_close">Schließen</string>
+    <string name="original_older">Frühere Nachricht</string>
+    <string name="original_newer">Spätere Nachricht</string>
+    <string name="original_position">Nachricht %1$d von %2$d</string>
+    <string name="original_unavailable">Das Original kann gerade nicht abgerufen werden. Es kommt direkt von deinem Mailserver, braucht also eine Verbindung, und die Nachricht muss dort noch vorhanden sein.</string>
+    <string name="original_cut">Es wird nur der erste Teil angezeigt. Speichere die Datei, um alles zu erhalten.</string>
+    <string name="original_copy">Kopieren</string>
+    <string name="original_save">Als Datei speichern</string>
+    <string name="original_saved">Gespeichert</string>
+    <string name="original_save_failed">Die Datei konnte nicht gespeichert werden</string>
+    <string name="original_copied">Kopiert</string>
 </resources>

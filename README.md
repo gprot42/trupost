@@ -98,6 +98,7 @@ switch that on, and stay on the phone.
 - Make, rename and delete folders (labels on Gmail) from the app, or make one straight from "Move to"; a folder that still holds mail is never deleted
 - Search on the phone and on the server, with filters for sender, attachments, unread, starred, date and account
 - Calendar invitations: answer, propose a new time, add to your calendar
+- Show original: every header and the message exactly as your mail server stores it, to read, copy or save as an .eml file that other mail programs open; fetched when you ask and not kept on the phone
 - Previews of photos and the first page of PDFs, drawn on the phone; files are only fetched for a preview when your attachment download setting allows it, or when you tap Preview
 - Snooze, star, archive, move, labels and folders, swipe actions you choose (the right-to-left swipe does nothing until you pick an action, so mail isn't archived by accident while scrolling)
 - The buttons under a message (Reply, Forward, Archive, Delete) in the order you choose

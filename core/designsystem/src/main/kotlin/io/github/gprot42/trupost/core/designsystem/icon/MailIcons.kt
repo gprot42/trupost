@@ -42,6 +42,10 @@ object MailIcons {
     val Globe: ImageVector by lazy {
         stroke("Globe", "M12 3.5A8.5 8.5 0 1 0 12 20.5A8.5 8.5 0 1 0 12 3.5Z M3.5 12H20.5 M12 3.5C8.8 6.8 8.8 17.2 12 20.5 M12 3.5C15.2 6.8 15.2 17.2 12 20.5")
     }
+
+    /** Angle brackets: the message as it was sent, headers and all. */
+    val Source: ImageVector by lazy { stroke("Source", "M8.5 7L3.5 12L8.5 17 M15.5 7L20.5 12L15.5 17") }
+
     val ChevronRight: ImageVector by lazy { stroke("ChevronRight", "M9.5 6L15.5 12L9.5 18") }
     val Sun: ImageVector by lazy {
         stroke("Sun", "M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z M12 3V5 M12 19V21 M3 12H5 M19 12H21 M5.6 5.6L7 7 M17 17L18.4 18.4 M5.6 18.4L7 17 M17 7L18.4 5.6")

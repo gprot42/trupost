@@ -190,6 +190,23 @@ class DemoEngine @Inject constructor(private val messageDao: MessageDao) : MailE
         "Sample attachment: ${attachment.filename}\n\nThis file comes from the debug demo mailbox.\n".toByteArray()
     override suspend fun apply(account: Account, op: PendingOp) = Unit
 
+    /** A stand-in for the stored message, so "Show original" can be tried in the demo mailbox. */
+    override suspend fun rawMessage(account: Account, messageId: MessageId): ByteArray? {
+        val m = messageDao.get(messageId.value) ?: return null
+        val headers = listOfNotNull(
+            "Return-Path: <${m.fromAddress}>",
+            m.authResults?.let { "Authentication-Results: $it" },
+            "From: ${m.fromName.orEmpty()} <${m.fromAddress}>",
+            "To: ${m.toLine}",
+            "Subject: ${m.subject}",
+            "Date: ${java.time.Instant.ofEpochMilli(m.receivedAtMillis)}",
+            m.messageIdHeader?.let { "Message-ID: $it" },
+            "MIME-Version: 1.0",
+            "Content-Type: text/plain; charset=utf-8",
+        )
+        return (headers.joinToString("\r\n") + "\r\n\r\n" + m.snippet + "\r\n").toByteArray()
+    }
+
     /** Kept in memory, so the out-of-office screen can be tried without a Gmail or Outlook account. */
     private var demoReply = io.github.gprot42.trupost.core.sync.AutoReply(enabled = false, subject = "", message = "", endsAtMillis = null)
 
