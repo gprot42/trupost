@@ -406,6 +406,10 @@ class ThreadViewModel @Inject constructor(
         viewModelScope.launch { settingsRepo.setMessageTextZoom(percent) }
     }
 
+    fun imagesLoaded(messageId: String) {
+        viewModelScope.launch { settingsRepo.rememberImagesLoaded(messageId) }
+    }
+
     fun alwaysLoadImagesFrom(address: String) {
         viewModelScope.launch { settingsRepo.setImagesFromSender(address, always = true) }
     }

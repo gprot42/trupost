@@ -105,6 +105,8 @@ private fun createLockedDownWebView(
         allowContentAccess = false
         blockNetworkLoads = true
         blockNetworkImage = true
+        // Pictures already fetched come from the phone's copy, so opening a message again doesn't contact the sender again.
+        cacheMode = android.webkit.WebSettings.LOAD_CACHE_ELSE_NETWORK
         setSupportMultipleWindows(false)
         setGeolocationEnabled(false)
         safeBrowsingEnabled = true

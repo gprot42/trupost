@@ -68,7 +68,7 @@ switch that on, and stay on the phone.
 **Privacy and safety**
 - Masked addresses *(optional)*: a separate forwarding address for each website, from Fastmail Masked Email, SimpleLogin or addy.io (your own key); a message that came to one says so, with a one-tap switch to turn it off
 - No servers of ours, no account with us, no analytics, no ads
-- Tracking pixels removed; remote images off until you ask
+- Tracking pixels removed; remote images off until you ask; once you load a message's images they are kept on the phone and shown again next time, without asking the sender's server for them again where it allows keeping them
 - Tracking tags (utm_…, fbclid, mc_eid and others) removed from links before they open; long-press a link to open it unchanged *(on by default, can be switched off)*
 - Privacy report on every message: trackers blocked, whether the sender is authentic (SPF, DKIM, DMARC), links that lie about where they go
 - Warnings for look-alike senders and forged names, which you can dismiss per message or per trusted sender

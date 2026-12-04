@@ -227,6 +227,7 @@ fun ThreadRoute(
         LocalMaskedNotes provides MaskedNotes(maskedFor, viewModel::setMaskedEnabled),
         LocalBodyStyle provides bodyStyle,
         LocalPgpNotes provides pgp,
+        LocalImageMemory provides ImageMemory(settings.imageMessages, viewModel::imagesLoaded),
         LocalAttachmentPreviews provides viewModel.previews,
         LocalInlineImages provides viewModel.inlineImages,
         LocalLinkMenu provides { linkMenu = it },
@@ -625,7 +626,9 @@ private fun ExpandedMessage(
     onProposeInviteTime: (Long) -> Unit = {},
 ) {
     val s = message.summary
-    var loadedByTap by rememberSaveable(s.id.value) { mutableStateOf(false) }
+    val imageMemory = LocalImageMemory.current
+    var tapped by rememberSaveable(s.id.value) { mutableStateOf(false) }
+    val loadedByTap = tapped || s.id.value in imageMemory.loaded
     val allowRemote = loadedByTap || autoLoadImages
 
     Column(Modifier.fillMaxWidth().padding(bottom = Space.l)) {
@@ -705,7 +708,7 @@ private fun ExpandedMessage(
             },
             protectedState = content == 0 || !allowRemote || trackers > 0,
             actionLabel = if (content > 0 && !allowRemote) stringResource(R.string.thread_load_images) else null,
-            onAction = { loadedByTap = true },
+            onAction = { tapped = true; imageMemory.onLoaded(s.id.value) },
             onClick = onReport,
             clickLabel = stringResource(R.string.thread_report_title),
             modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
@@ -1121,6 +1124,11 @@ private fun InviteAnswer.subjectRes() = when (this) {
 
 /** Below this background brightness a theme counts as dark. */
 private const val DarkLuminance = 0.5f
+
+/** Messages whose images were loaded by hand before, which show again without asking, and how to add one. */
+class ImageMemory(val loaded: Set<String> = emptySet(), val onLoaded: (String) -> Unit = {})
+
+val LocalImageMemory = androidx.compose.runtime.staticCompositionLocalOf { ImageMemory() }
 
 /** What the conversation knows about OpenPGP in its messages, and the two things that can be done about it. */
 class PgpNotes(

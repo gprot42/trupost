@@ -111,6 +111,8 @@ data class MailSettings(
     val stripLinkTracking: Boolean = true,
     /** Senders whose remote images always load. Lower-case addresses. Known trackers stay blocked regardless. */
     val imageSenders: Set<String> = emptySet(),
+    /** Message IDs whose images you loaded by hand, so they show again next time without asking. */
+    val imageMessages: Set<String> = emptySet(),
     /** Senders whose "be careful" notes are hidden. Lower-case addresses. "May be forged" warnings still show. */
     val trustedSenders: Set<String> = emptySet(),
     /** Message IDs whose warning you dismissed as safe. */
@@ -199,6 +201,7 @@ class SettingsRepository @Inject constructor(
     private val messageZoomKey = intPreferencesKey("message_text_zoom")
     private val remoteImagesKey = stringPreferencesKey("remote_images")
     private val imageSendersKey = stringSetPreferencesKey("image_senders")
+    private val imageMessagesKey = stringSetPreferencesKey("image_messages")
     private val trustedSendersKey = stringSetPreferencesKey("trusted_senders")
     private val safeMessagesKey = stringSetPreferencesKey("safe_messages")
     private val confirmDeleteKey = booleanPreferencesKey("confirm_delete")
@@ -246,6 +249,7 @@ class SettingsRepository @Inject constructor(
             messageTextZoom = (p[messageZoomKey] ?: defaults.messageTextZoom).coerceIn(MailSettings.MIN_TEXT_ZOOM, MailSettings.MAX_TEXT_ZOOM),
             remoteImages = p[remoteImagesKey].toEnum<RemoteImages>() ?: defaults.remoteImages,
             imageSenders = p[imageSendersKey] ?: defaults.imageSenders,
+            imageMessages = p[imageMessagesKey] ?: defaults.imageMessages,
             trustedSenders = p[trustedSendersKey] ?: defaults.trustedSenders,
             safeMessages = p[safeMessagesKey] ?: defaults.safeMessages,
             confirmDelete = p[confirmDeleteKey] ?: defaults.confirmDelete,
@@ -426,6 +430,15 @@ class SettingsRepository @Inject constructor(
         context.settingsStore.edit {
             val current = it[imageSendersKey].orEmpty()
             it[imageSendersKey] = if (always) current + a else current - a
+        }
+    }
+
+    /** Remembers that this message's images were loaded by hand. Old entries are dropped so the list can't grow forever. */
+    suspend fun rememberImagesLoaded(messageId: String) {
+        context.settingsStore.edit {
+            val current = it[imageMessagesKey].orEmpty()
+            val kept = if (current.size >= MAX_SAFE_MESSAGES) current.drop(current.size / 2).toSet() else current
+            it[imageMessagesKey] = kept + messageId
         }
     }
 
