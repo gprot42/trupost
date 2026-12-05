@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.gprot42.trupost.core.designsystem.icon.MailIcons
 import io.github.gprot42.trupost.core.designsystem.theme.Space
+import io.github.gprot42.trupost.core.model.SystemLabels
 import io.github.gprot42.trupost.core.model.ThreadSummary
 
 /** What can be done to several conversations at once. */
@@ -61,6 +62,14 @@ class InboxSelection internal constructor(
 
     /** The selected conversations, for "Move to…" (which needs to know their accounts). */
     val threads get() = state.visibleThreads.filter { it.rowId in ids }
+
+    /** In Spam the button offered is Not spam, which puts the mail back in the inbox. */
+    val inSpam: Boolean get() = state.mailbox == Mailbox.SPAM
+
+    /** Sent mail, drafts and Trash have nothing to report. */
+    val canReportSpam: Boolean get() = state.mailbox !in setOf(Mailbox.SENT, Mailbox.DRAFTS, Mailbox.TRASH)
+
+    fun reportSpam() = move(if (inSpam) SystemLabels.INBOX else SystemLabels.SPAM)
 
     fun move(target: String) {
         onMove(threads, target)
@@ -131,6 +140,14 @@ internal fun SelectionDock(selection: InboxSelection, onMoveTo: () -> Unit, modi
                 )
             }
             IconButton(onClick = onMoveTo) { Icon(MailIcons.Folder, stringResource(R.string.inbox_move_to)) }
+            if (selection.canReportSpam) {
+                IconButton(onClick = selection::reportSpam) {
+                    Icon(
+                        if (selection.inSpam) MailIcons.Inbox else MailIcons.Spam,
+                        stringResource(if (selection.inSpam) R.string.inbox_not_spam_action else R.string.inbox_spam_action),
+                    )
+                }
+            }
             IconButton(onClick = { selection.perform(BulkAction.DELETE) }) { Icon(MailIcons.Trash, stringResource(R.string.inbox_action_delete)) }
             IconButton(onClick = { selection.perform(BulkAction.ARCHIVE) }) { Icon(MailIcons.Archive, stringResource(R.string.inbox_action_archive)) }
         }

@@ -468,6 +468,7 @@ fun ThreadScreen(
                 },
                 actions = {
                     // Archive and Delete live in the bottom bar, in reach of a thumb.
+                    SpamButton(inSpam = place?.inSpam == true, onClick = actions.onSpam)
                     IconButton(onClick = { snoozing = true }) { Icon(MailIcons.Clock, stringResource(R.string.thread_snooze)) }
                     SettingsButton(onOpenSettings)
                     ThreadMenu(muted, sender, place, actions)
@@ -1062,6 +1063,17 @@ private fun TranslationCard(into: String, text: String, busy: Boolean, onHide: (
                 Text(stringResource(R.string.thread_translation_hide), color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
+    }
+}
+
+/** Report spam in one tap (or Not spam, from the Spam mailbox). The provider is told, and it can be undone. */
+@Composable
+private fun SpamButton(inSpam: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            if (inSpam) MailIcons.Inbox else MailIcons.Spam,
+            stringResource(if (inSpam) R.string.thread_not_spam else R.string.thread_report_spam),
+        )
     }
 }
 
