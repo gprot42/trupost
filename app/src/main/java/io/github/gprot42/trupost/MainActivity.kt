@@ -447,16 +447,19 @@ class MainActivity : FragmentActivity() {
 
     /** Hide mail from screenshots and the recent-apps preview while the app lock is on. */
     /**
-     * While the app is open, mail is checked on the same schedule as in the background (Settings → Sync and
-     * storage → Check for new mail; 15 minutes unless changed), not on every launch: opening the app checks only if
-     * the last check is older than that. Pulling down the inbox checks at once.
+     * Opening the app, or coming back to it, checks for mail straight away (unless it was checked within the last
+     * minute), so what you see is current. After that, while the app stays open, mail is checked on the same schedule
+     * as in the background (Settings → Sync and storage → Check for new mail; 15 minutes unless changed).
      */
     private fun checkMailOnSchedule() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                var returning = true
                 while (true) {
                     val every = settingsRepository.current().backgroundSyncMinutes.takeIf { it > 0 } ?: OpenOnlyMinutes
-                    val wait = syncScheduler.lastCheckedAt() + every * MinuteMs - System.currentTimeMillis()
+                    val fresh = if (returning) MinuteMs else every * MinuteMs
+                    returning = false
+                    val wait = syncScheduler.lastCheckedAt() + fresh - System.currentTimeMillis()
                     if (wait > 0) {
                         delay(wait)
                     } else {
