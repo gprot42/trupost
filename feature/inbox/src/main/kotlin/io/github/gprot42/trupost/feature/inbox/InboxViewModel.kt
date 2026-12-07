@@ -15,6 +15,8 @@ import io.github.gprot42.trupost.core.data.MailSettings
 import io.github.gprot42.trupost.core.data.Notifier
 import io.github.gprot42.trupost.core.data.NotifyMode
 import io.github.gprot42.trupost.core.data.OpenedFromList
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.Flow
 import io.github.gprot42.trupost.core.data.MailSelection
 import io.github.gprot42.trupost.core.model.MailFolder
@@ -199,7 +201,14 @@ class InboxViewModel @Inject constructor(
                     else -> list(account, box.label, MailRepository.Screen.ALL)
                 }
             },
-        combine(scheduler.isSyncing, fetching) { s, f -> s || f },
+        combine(scheduler.isSyncing, fetching) { s, f -> s || f }.transformLatest { busy ->
+            emit(busy)
+            // A check that hangs (the connection dropped part-way) carries on quietly; the spinner doesn't turn forever.
+            if (busy) {
+                delay(SpinnerLimitMs)
+                emit(false)
+            }
+        },
         combine(folders.observe(null), folder, ::Pair),
     ) { a, (selected, box), threads, syncing, (allFolders, chosen) ->
         // If the selected account was removed, fall back to the unified inbox.
@@ -241,6 +250,9 @@ class InboxViewModel @Inject constructor(
             openedFrom.threads = state.visibleThreads.filter { it.onlyMessage == null }.map { it.threadId }
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState(demoAvailable = demo.isPresent))
+
+    /** Airplane mode, or no Wi-Fi and no mobile data: checking would only wait and fail. */
+    fun offline(): Boolean = scheduler.offline()
 
     fun refresh() {
         scheduler.syncNow()
@@ -374,3 +386,6 @@ class InboxViewModel @Inject constructor(
 }
 
 private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+/** The longest the checking spinner shows for one check. */
+private const val SpinnerLimitMs = 30_000L

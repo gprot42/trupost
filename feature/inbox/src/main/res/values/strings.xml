@@ -134,4 +134,6 @@
     <string name="inbox_not_spam_action">Not spam</string>
     <string name="inbox_spam_action">Report spam</string>
     <string name="inbox_box_empty">Nothing here</string>
+    <string name="inbox_offline">No internet connection. Mail wasn\'t checked.</string>
+    <string name="inbox_retry">Try again</string>
 </resources>

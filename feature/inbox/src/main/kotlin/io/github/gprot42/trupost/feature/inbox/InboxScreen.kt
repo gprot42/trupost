@@ -108,6 +108,8 @@ import io.github.gprot42.trupost.core.model.Provider
 import io.github.gprot42.trupost.core.model.ThreadId
 import io.github.gprot42.trupost.core.model.ThreadSummary
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
 
 @Composable
 fun InboxRoute(
@@ -152,6 +154,7 @@ fun InboxRoute(
             onOpenThread = onOpenThread,
             onOpenMessage = onOpenMessage,
             onRefresh = viewModel::refresh,
+            offline = viewModel::offline,
             onSelectAccount = viewModel::selectAccount,
             onSelectMailbox = viewModel::selectMailbox,
             onSelectFolder = viewModel::selectFolder,
@@ -188,6 +191,8 @@ data class InboxActions(
     val onOpenThread: (ThreadId) -> Unit = {},
     val onOpenMessage: (ThreadId, MessageId) -> Unit = { _, _ -> },
     val onRefresh: () -> Unit = {},
+    /** True when there is no network at all, so a check isn't started. */
+    val offline: () -> Boolean = { false },
     val onSelectAccount: (AccountId?) -> Unit = {},
     val onSelectMailbox: (Mailbox) -> Unit = {},
     val onSelectFolder: (MailFolder) -> Unit = {},
@@ -251,6 +256,8 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
         val result = snackbar.showSnackbar(undoText.orEmpty(), actionLabel = undoLabel, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) actions.onUndo(action) else actions.onDismissUndo(action.id)
     }
+    val pullState = rememberPullToRefreshState()
+    val refresh = rememberRefresh(state, actions, snackbar, pullState)
     val undoSend: (String) -> Unit = { id -> actions.onUndoSend(id) { scope.launch { snackbar.showSnackbar(tooLate) } } }
 
     Scaffold(
@@ -258,7 +265,6 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { InboxBottomBar(state, selection, actions, onMoveTo = { moving = true }, onAccount = { showAccounts = true }) },
     ) { padding ->
-        val pullState = rememberPullToRefreshState()
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.loading -> CompassSpinner(Modifier.align(Alignment.Center), size = 112.dp)
@@ -272,7 +278,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                         isRefreshing = state.refreshing,
                         state = pullState,
                         threshold = EasyPullThreshold,
-                        onRefresh = actions.onRefresh,
+                        onRefresh = refresh,
                     ),
                 ) {
                     InboxList(
@@ -286,7 +292,7 @@ fun InboxScreen(state: InboxUiState, actions: InboxActions, selectedThread: Thre
                         selection = selection.ids,
                         onSelect = selection::toggle,
                     )
-                    CompassRefreshIndicator(pullState, state.refreshing, Modifier.align(Alignment.TopCenter))
+                    CompassRefreshIndicator(pullState, state.refreshing, Modifier.align(Alignment.Center))
                 }
             }
         }
@@ -1000,3 +1006,42 @@ private fun WelcomePreview() {
 
 /** Accounts that sign in with a password the user typed, which they fix in the server settings. */
 private val PASSWORD_ACCOUNTS = setOf(Provider.IMAP, Provider.POP3)
+
+/**
+ * What pulling down does: checks for mail, or, with no network at all, says so and offers to try again instead of
+ * leaving the compass turning. The compass is also put away if a check never gets going.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberRefresh(
+    state: InboxUiState,
+    actions: InboxActions,
+    snackbar: SnackbarHostState,
+    pullState: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val offlineText = stringResource(R.string.inbox_offline)
+    val retry = stringResource(R.string.inbox_retry)
+    val refreshing by rememberUpdatedState(state.refreshing)
+    val current by rememberUpdatedState(actions)
+    return remember(snackbar, pullState) {
+        lateinit var refresh: () -> Unit
+        refresh = {
+            scope.launch {
+                if (current.offline()) {
+                    pullState.animateToHidden()
+                    val answer = snackbar.showSnackbar(offlineText, actionLabel = retry, duration = SnackbarDuration.Long)
+                    if (answer == SnackbarResult.ActionPerformed) refresh()
+                } else {
+                    current.onRefresh()
+                    delay(SettleMs)
+                    if (!refreshing) pullState.animateToHidden()
+                }
+            }
+        }
+        refresh
+    }
+}
+
+/** How long a check gets to show it has started before the pulled-down compass is put away. */
+private const val SettleMs = 1_500L

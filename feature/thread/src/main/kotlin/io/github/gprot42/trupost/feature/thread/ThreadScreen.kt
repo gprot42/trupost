@@ -663,18 +663,7 @@ private fun ExpandedMessage(
                     )
                 }
             }
-            if (s.from.name != null) {
-                Text(s.from.address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (s.to.isNotBlank()) {
-                Text(
-                    stringResource(R.string.thread_to, s.to),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            AddressLines(from = s.from.address, to = s.to, cc = s.cc)
         }
 
         val body = message.body

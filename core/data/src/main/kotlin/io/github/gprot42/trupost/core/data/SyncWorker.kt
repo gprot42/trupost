@@ -42,6 +42,11 @@ class SyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val asked = SyncTiming.requestedAt.getAndSet(0)
         SyncTiming.note(if (asked > 0) "start, ${System.currentTimeMillis() - asked}ms after it was asked for" else "start (scheduled)")
+        if (scheduler.offline()) {
+            // Nothing can be reached, so don't wait on every account to time out. The next open, pull or scheduled check tries again.
+            SyncTiming.note("skipped: no network")
+            return Result.success()
+        }
         val start = System.currentTimeMillis()
         val shouldRetry = SyncTiming.measure("mail") { syncer.syncAll() }
         scheduler.checked()
@@ -72,6 +77,14 @@ class SyncScheduler @Inject constructor(
     fun lastCheckedAt(): Long = state.getLong(LAST_CHECK, 0)
 
     internal fun checked(at: Long = System.currentTimeMillis()) = state.edit().putLong(LAST_CHECK, at).apply()
+    private val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java)
+
+    /**
+     * No network at all: airplane mode, or Wi-Fi and mobile data both off. A network without verified internet
+     * (a LAN-only mail server, captive Wi-Fi) still counts as connected, so those keep working.
+     */
+    fun offline(): Boolean = connectivity != null && connectivity.activeNetwork == null
+
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /**

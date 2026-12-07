@@ -144,4 +144,6 @@
     <string name="inbox_not_spam_action">Não é spam</string>
     <string name="inbox_spam_action">Denunciar spam</string>
     <string name="inbox_box_empty">Nada por aqui</string>
+    <string name="inbox_offline">Sem conexão com a internet. O e-mail não foi verificado.</string>
+    <string name="inbox_retry">Tentar de novo</string>
 </resources>

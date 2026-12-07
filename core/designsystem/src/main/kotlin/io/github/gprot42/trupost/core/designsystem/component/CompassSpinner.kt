@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,7 +65,7 @@ fun CompassSpinner(modifier: Modifier = Modifier, size: Dp = 48.dp, progress: Fl
     }
 }
 
-/** For PullToRefreshBox: the compass comes down with the pull, then spins while refreshing. */
+/** For pull-to-refresh: the compass grows in place with the pull (the caller puts it mid-screen), then spins while refreshing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CompassRefreshIndicator(state: PullToRefreshState, isRefreshing: Boolean, modifier: Modifier = Modifier) {
@@ -74,10 +73,6 @@ fun CompassRefreshIndicator(state: PullToRefreshState, isRefreshing: Boolean, mo
     if (!isRefreshing && fraction <= 0f) return
     Box(
         modifier.graphicsLayer {
-            val reach = (PullToRefreshDefaults.PositionalThreshold + RestingDrop).toPx()
-            // The compass still travels the usual distance; only the pull needed to set it off is shorter.
-            val pulled = if (isRefreshing) reach else min(fraction, 1f) * reach
-            translationY = pulled - size.height * Half
             val grow = if (isRefreshing) 1f else min(fraction, 1f)
             scaleX = grow
             scaleY = grow
@@ -167,7 +162,6 @@ private const val MinSweep = 40f
 private const val MaxSweep = 200f
 private const val MaxPullSweep = 300f
 private const val QuarterTurn = 90f
-private const val Half = 0.5f
 private val IndicatorSize = 88.dp
 
 /**
@@ -175,9 +169,6 @@ private val IndicatorSize = 88.dp
  * the finger) was easy to fall short of with a thumb, and a short pull then did nothing.
  */
 val EasyPullThreshold = 48.dp
-
-/** How far below the top the compass rests while refreshing: the pull distance plus a little, so all of it shows. */
-private val RestingDrop = 32.dp
 
 // Proportions of the radius, measured off the design.
 private const val Face = 0.86f

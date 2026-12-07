@@ -119,7 +119,7 @@ switch that on, and stay on the phone.
 - Address books on CardDAV servers (Fastmail, iCloud, Nextcloud, mailbox.org and others) for suggestions, kept on the phone so they work offline; read-only
 
 **Staying up to date**
-- New mail checked every 15 minutes (or 30, or hourly: Settings → Sync and storage → Check for new mail), and again each time you open or return to the app; pull down the inbox to check at once, or have it arrive instantly without any push server *(optional)*
+- New mail checked every 15 minutes (or 30, or hourly: Settings → Sync and storage → Check for new mail), and again each time you open or return to the app; pull down the inbox to check at once (with no network, it says so and offers to try again instead of waiting), or have it arrive instantly without any push server *(optional)*
 - Notifications per account, quiet hours, a home-screen widget
 
 **Optional extras, all off by default**
