@@ -14,6 +14,7 @@ import io.github.gprot42.trupost.core.mime.MimeBuilder
 import io.github.gprot42.trupost.core.model.Account
 import io.github.gprot42.trupost.core.model.AccountId
 import io.github.gprot42.trupost.core.model.Attachment
+import io.github.gprot42.trupost.core.model.EmailAddress
 import io.github.gprot42.trupost.core.model.MessageId
 import io.github.gprot42.trupost.core.model.OutgoingMessage
 import io.github.gprot42.trupost.core.model.Provider
@@ -271,8 +272,10 @@ class GraphEngine @Inject constructor(
             }
             val pending = pendingOpDao.pendingMessageIds(acct).toSet()
             val (gone, present) = page.value.partition { it.removed != null }
+            // "Removed" means from this folder. A message moved to a folder already checked is stored there by now.
             val goneIds = gone.map { localId(acct, it.id) }.filter { it !in pending }
-            if (goneIds.isNotEmpty()) messageDao.delete(goneIds)
+                .chunked(SQL_CHUNK).flatMap { messageDao.idsWithLabel(it, label) }
+            goneIds.chunked(SQL_CHUNK).forEach { messageDao.delete(it) }
             removed += goneIds.size
             changed += store(acct, present.filter { localId(acct, it.id) !in pending }, folderIds, fallbackLabel = label)
             when {
@@ -303,11 +306,23 @@ class GraphEngine @Inject constructor(
 
     private suspend fun store(acct: String, messages: List<GraphMessage>, folderIds: Map<String, String>, fallbackLabel: String?): Int {
         if (messages.isEmpty()) return 0
-        val rows = messages.map { toEntity(acct, it) }
+        // What only comes with the whole message (unsubscribe links, sign-in results) is kept from last time.
+        val existing = messages.map { localId(acct, it.id) }.chunked(SQL_CHUNK).flatMap { messageDao.getMany(it) }.associateBy { it.id }
+        val rows = messages.map { m ->
+            val row = toEntity(acct, m)
+            val old = existing[row.id] ?: return@map row
+            row.copy(
+                referencesHeader = old.referencesHeader,
+                listUnsubscribe = old.listUnsubscribe,
+                listUnsubscribePost = old.listUnsubscribePost,
+                authResults = old.authResults,
+                autocrypt = old.autocrypt,
+            )
+        }
         val labels = messages.flatMap { m ->
             val id = localId(acct, m.id)
             listOfNotNull(
-                (folderIds[m.parentFolderId] ?: fallbackLabel)?.let { MessageLabelEntity(id, it) },
+                (folderIds[m.parentFolderId] ?: fallbackLabel ?: m.parentFolderId?.let { SystemLabels.FOLDER_PREFIX + it })?.let { MessageLabelEntity(id, it) },
                 if (m.isRead == false) MessageLabelEntity(id, SystemLabels.UNREAD) else null,
                 if (m.flag?.flagStatus == "flagged") MessageLabelEntity(id, SystemLabels.STARRED) else null,
             )
@@ -371,10 +386,16 @@ class GraphEngine @Inject constructor(
                         moveTarget(op)?.let { api.move(bearer, row.remoteId, MoveRequest(it)) }
                     }
                     is PendingOp.Trash -> api.move(bearer, row.remoteId, MoveRequest("deleteditems"))
-                    is PendingOp.Untrash -> api.move(bearer, row.remoteId, MoveRequest("inbox"))
+                    is PendingOp.Untrash -> api.move(bearer, row.remoteId, MoveRequest(placeOutOfTrash(row.id)))
                 }
             }
         }
+    }
+
+    /** The folder a message goes back to: where it was before it was deleted, if that is still known here. */
+    private suspend fun placeOutOfTrash(messageId: String): String {
+        val place = SystemLabels.placeOutOfTrash(messageDao.labelsOf(listOf(messageId)).map { it.labelId }.toSet())
+        return FOLDERS.firstOrNull { (_, label) -> label == place }?.first ?: place.removePrefix(SystemLabels.FOLDER_PREFIX)
     }
 
     override suspend fun send(account: Account, message: OutgoingMessage) = withAuth(account) { bearer ->
@@ -452,7 +473,7 @@ class GraphEngine @Inject constructor(
 
     private fun List<Recipient>?.format() = orEmpty().mapNotNull { r ->
         val a = r.emailAddress?.address ?: return@mapNotNull null
-        r.emailAddress.name?.takeIf { it.isNotBlank() && it != a }?.let { "$it <$a>" } ?: a
+        EmailAddress(a, r.emailAddress.name?.takeIf { it != a }).formatted()
     }.joinToString(", ")
 
     private fun flag(status: String) = buildJsonObject { putJsonObject("flag") { put("flagStatus", status) } }
@@ -484,6 +505,7 @@ class GraphEngine @Inject constructor(
     companion object {
         private const val SEARCH_LIMIT = 25
         private const val HTTP_NOT_FOUND = 404
+        private const val SQL_CHUNK = 200
 
         /** The name of every inbox rule the app makes to block a sender; the address follows. */
         const val BLOCK_RULE_PREFIX = "Trupost: blocked "

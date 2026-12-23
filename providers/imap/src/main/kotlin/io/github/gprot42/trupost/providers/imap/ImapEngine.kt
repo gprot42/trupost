@@ -264,7 +264,7 @@ class ImapEngine @Inject constructor(
                 moveTarget(op, roles)?.let { dest -> move(c, rows, c.ensureFolder(dest)) }
             }
             is PendingOp.Trash -> move(c, rows, roles.trash ?: c.ensureFolder("Trash"))
-            is PendingOp.Untrash -> move(c, rows, roles.inbox)
+            is PendingOp.Untrash -> rows.groupBy { placeOutOfTrash(it.id, roles) }.forEach { (dest, group) -> move(c, group, c.ensureFolder(dest)) }
         }
     }
 
@@ -507,6 +507,18 @@ class ImapEngine @Inject constructor(
             SystemLabels.ARCHIVE in add || SystemLabels.INBOX in op.removeLabels -> roles.archive ?: "Archive"
             else -> null
         }
+    }
+
+    /** The folder a message goes back to: where it was before it was deleted, if that is still known here. */
+    private suspend fun placeOutOfTrash(messageId: String, roles: FolderRoles): String {
+        val place = SystemLabels.placeOutOfTrash(messageDao.labelsOf(listOf(messageId)).map { it.labelId }.toSet())
+        return when (place) {
+            SystemLabels.INBOX -> null
+            SystemLabels.SENT -> roles.sent
+            SystemLabels.SPAM -> roles.spam
+            SystemLabels.ARCHIVE -> roles.archive
+            else -> place.removePrefix(SystemLabels.FOLDER_PREFIX)
+        } ?: roles.inbox
     }
 
     private fun setFlag(c: ImapClient, rows: List<MessageEntity>, flag: Flags.Flag, value: Boolean) {

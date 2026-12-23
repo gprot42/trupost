@@ -179,7 +179,7 @@ data class CalendarInvite(
                 v.length == DATE_LENGTH -> LocalDate.parse(v, DATE).atStartOfDay(zone).toInstant()
                 v.endsWith("Z") -> LocalDateTime.parse(v.dropLast(1), LOCAL).toInstant(ZoneOffset.UTC)
                 else -> {
-                    val named = line.params["TZID"]?.trim('"')?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+                    val named = line.params["TZID"]?.let(WindowsTimeZones::zone)
                     LocalDateTime.parse(v, LOCAL).atZone(named ?: zone).toInstant()
                 }
             }

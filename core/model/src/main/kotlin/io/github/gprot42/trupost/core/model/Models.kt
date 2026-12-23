@@ -44,6 +44,10 @@ object SystemLabels {
 
     /** Labels that say where a message is filed. A move replaces these; Gmail user labels are not among them. */
     fun isLocation(label: String) = label == INBOX || label == ARCHIVE || label == SPAM || label.startsWith(FOLDER_PREFIX)
+
+    /** Where a message taken out of Trash belongs: where its other [labels] say it was, else the inbox. */
+    fun placeOutOfTrash(labels: Set<String>): String =
+        labels.firstOrNull(::isLocation) ?: SENT.takeIf { it in labels } ?: INBOX
 }
 
 /** A folder (IMAP, Outlook) or label (Gmail) the user made, for "Move to" and the mailbox list. */

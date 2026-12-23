@@ -20,8 +20,8 @@ import javax.inject.Singleton
 /** Turns free text into a safe FTS4 MATCH expression: every word must match, as a prefix. */
 object SearchQuery {
     fun toFts(input: String): String? {
-        val terms = input.split(Regex("""\s+"""))
-            .map { it.replace(Regex("""["*^():\-]"""), "").trim() }
+        // Split at punctuation as the index does: "follow-up" is stored as two words, so it is looked for as two.
+        val terms = input.split(Regex("""[\s"*^():\-]+"""))
             .filter { it.isNotEmpty() }
             .take(8)
         if (terms.isEmpty()) return null

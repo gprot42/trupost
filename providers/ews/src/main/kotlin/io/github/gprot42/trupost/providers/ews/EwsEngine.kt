@@ -248,6 +248,16 @@ class EwsEngine @Inject constructor(
     override suspend fun apply(account: Account, op: PendingOp) = withClient(account) { c ->
         val rows = messageDao.getMany(op.messageIds.map { it.value })
         if (rows.isEmpty()) return@withClient
+        try {
+            applyTo(account, c, op, rows)
+        } catch (e: EwsException) {
+            // Refused, not unreachable: asking again gets the same answer, and would hold up every later change.
+            if (e.code in PASSING_ERRORS) throw e
+            throw PermanentFailureException("Exchange refused the change: ${e.code}", e)
+        }
+    }
+
+    private suspend fun applyTo(account: Account, c: EwsClient, op: PendingOp, rows: List<MessageEntity>) {
         val ids = rows.map { it.remoteId }
         when (op) {
             is PendingOp.Modify -> {
@@ -258,7 +268,19 @@ class EwsEngine @Inject constructor(
                 moveTarget(account, c, op)?.let { move(c, rows, it) }
             }
             is PendingOp.Trash -> move(c, rows, "deleteditems")
-            is PendingOp.Untrash -> move(c, rows, "inbox")
+            is PendingOp.Untrash -> rows.groupBy { placeOutOfTrash(account, c, it.id) }.forEach { (to, group) -> move(c, group, to) }
+        }
+    }
+
+    /** The folder a message goes back to: where it was before it was deleted, if that is still known here. */
+    private suspend fun placeOutOfTrash(account: Account, c: EwsClient, messageId: String): String {
+        val place = SystemLabels.placeOutOfTrash(messageDao.labelsOf(listOf(messageId)).map { it.labelId }.toSet())
+        return when (place) {
+            SystemLabels.INBOX -> "inbox"
+            SystemLabels.SENT -> "sentitems"
+            SystemLabels.SPAM -> "junkemail"
+            SystemLabels.ARCHIVE -> folderLabels(account, c, createArchive = false).entries.firstOrNull { it.value == place }?.key ?: "inbox"
+            else -> place.removePrefix(SystemLabels.FOLDER_PREFIX)
         }
     }
 
@@ -427,6 +449,12 @@ class EwsEngine @Inject constructor(
         /** Kept in step on every sync; Junk and your own folders only when opened. */
         private val SYNCED = setOf(SystemLabels.INBOX, SystemLabels.SENT, SystemLabels.TRASH, SystemLabels.ARCHIVE)
 
+        /** Trouble that passes: the server is busy, moving the mailbox or out of reach of its own store. */
+        private val PASSING_ERRORS = setOf(
+            "Fault", "Error", "ErrorServerBusy", "ErrorInternalServerError", "ErrorInternalServerTransientError", "ErrorTimeoutExpired",
+            "ErrorMailboxStoreUnavailable", "ErrorMailboxMoveInProgress", "ErrorConnectionFailed", "ErrorExceededConnectionCount",
+            "ErrorTooManyObjectsOpened", "ErrorInsufficientResources", "ErrorBatchProcessingStopped", "ErrorADUnavailable", "ErrorADOperation",
+        )
         private val PERMANENT_SEND_ERRORS = setOf(
             "ErrorInvalidRecipients", "ErrorMessageSizeExceeded", "ErrorSendAsDenied", "ErrorQuotaExceeded", "ErrorInvalidEmailAddress",
         )

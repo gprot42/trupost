@@ -29,6 +29,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -76,8 +80,7 @@ class MailActions @Inject constructor(
 
     suspend fun archive(selection: MailSelection) {
         val messages = messagesOf(selection)
-        val inInbox = messageDao.idsWithLabel(messages.map { it.id }, SystemLabels.INBOX).toSet()
-        val affected = messages.filter { it.id in inInbox }
+        val affected = messages.labelled(SystemLabels.INBOX)
         change(affected, remove = setOf(SystemLabels.INBOX))
         undo.post(UndoKind.ARCHIVED, selection.size) { change(affected, add = setOf(SystemLabels.INBOX)) }
     }
@@ -85,7 +88,9 @@ class MailActions @Inject constructor(
     suspend fun trash(threadIds: List<ThreadId>) = trash(MailSelection(threadIds))
 
     suspend fun trash(selection: MailSelection) {
-        val messages = messagesOf(selection)
+        // Undo brings back only what this took away, not what was in Trash before.
+        val messages = notInTrash(messagesOf(selection))
+        if (messages.isEmpty()) return
         trashMessages(messages)
         undo.post(UndoKind.DELETED, selection.size) { untrashMessages(messages) }
     }
@@ -93,15 +98,19 @@ class MailActions @Inject constructor(
     /**
      * Files conversations in [target]: INBOX, ARCHIVE, SPAM, a folder (`folder:…`) or a Gmail label (which also
      * leaves the inbox, as Gmail's own "Move to" does). Each message loses where it was filed and gains [target];
-     * messages only in Sent, and ones in Trash, stay put. Undoable.
+     * messages only in Sent, and deleted ones in a conversation that is otherwise not, stay put. A conversation that
+     * is wholly in Trash is taken out of it first. Undoable.
      */
     suspend fun moveTo(threadIds: List<ThreadId>, target: String) = moveTo(MailSelection(threadIds), target)
 
     suspend fun moveTo(selection: MailSelection, target: String) {
         val messages = messagesOf(selection)
+        val deleted = messages.labelled(SystemLabels.TRASH).takeIf { it.size == messages.size }.orEmpty()
+        untrashMessages(deleted)
         val labels = messages.map { it.id }.chunked(SQL_CHUNK).flatMap { messageDao.labelsOf(it) }
             .groupBy({ it.messageId }, { it.labelId })
         val moves = MovePlan.plan(messages.map { it.id to labels[it.id].orEmpty().toSet() }, target)
+        if (moves.isEmpty() && deleted.isEmpty()) return
         val byId = messages.associateBy { it.id }
         for (group in moves) change(group.messageIds.mapNotNull(byId::get), add = group.add, remove = group.remove)
         val kind = when (target) {
@@ -112,6 +121,7 @@ class MailActions @Inject constructor(
         }
         undo.post(kind, selection.size) {
             for (group in moves) change(group.messageIds.mapNotNull(byId::get), add = group.remove, remove = group.add)
+            trashMessages(deleted)
         }
     }
 
@@ -146,18 +156,33 @@ class MailActions @Inject constructor(
     /** Removes INBOX from these threads; returns the messages that had it, so the change can be reverted. */
     suspend fun archiveQuietly(threadIds: List<ThreadId>): List<MessageEntity> {
         val messages = messagesOf(threadIds)
-        val inInbox = messageDao.idsWithLabel(messages.map { it.id }, SystemLabels.INBOX).toSet()
-        val affected = messages.filter { it.id in inInbox }
+        val affected = messages.labelled(SystemLabels.INBOX)
         change(affected, remove = setOf(SystemLabels.INBOX))
         return affected
     }
 
     suspend fun restoreToInbox(messages: List<MessageEntity>) = change(messages, add = setOf(SystemLabels.INBOX))
 
-    suspend fun restoreThreadsToInbox(threadIds: List<ThreadId>) {
-        // Inbound messages only: your own sent replies never had INBOX.
-        val messages = messagesOf(threadIds).filter { m -> messageDao.idsWithLabel(listOf(m.id), SystemLabels.SENT).isEmpty() }
+    /**
+     * Puts conversations back in the inbox, except what was deleted or reported as spam meanwhile and, unless
+     * [fromFolders], what was filed in a folder. Returns whether there was anything to put back.
+     */
+    suspend fun restoreThreadsToInbox(threadIds: List<ThreadId>, fromFolders: Boolean = true): Boolean {
+        val messages = messagesOf(threadIds).filter { m ->
+            val labels = messageDao.labelsOf(listOf(m.id)).map { it.labelId }
+            // Inbound messages only: your own sent replies never had INBOX.
+            labels.none { it in NotForInbox } && (fromFolders || labels.none { it.startsWith(SystemLabels.FOLDER_PREFIX) })
+        }
         change(messages, add = setOf(SystemLabels.INBOX))
+        return messages.isNotEmpty()
+    }
+
+    /** Of [messages], those not already deleted. */
+    suspend fun notInTrash(messages: List<MessageEntity>): List<MessageEntity> = messages - messages.labelled(SystemLabels.TRASH).toSet()
+
+    private suspend fun List<MessageEntity>.labelled(label: String): List<MessageEntity> {
+        val ids = map { it.id }.chunked(SQL_CHUNK).flatMap { messageDao.idsWithLabel(it, label) }.toSet()
+        return filter { it.id in ids }
     }
 
     suspend fun trashMessagesQuietly(messages: List<MessageEntity>) = trashMessages(messages)
@@ -204,7 +229,8 @@ class MailActions @Inject constructor(
         val now = System.currentTimeMillis()
         messages.groupBy { it.accountId }.forEach { (accountId, group) ->
             group.map { it.id }.chunked(SQL_CHUNK).forEach { ids ->
-                applyLocally(ids)
+                // Queued first: if the app is stopped in between, the server still gets the change and sync brings it
+                // back. The other way round, the change would show here until the next sync quietly undid it.
                 pendingOpDao.enqueue(
                     PendingOpEntity(
                         accountId = accountId,
@@ -215,6 +241,7 @@ class MailActions @Inject constructor(
                     ),
                     ids,
                 )
+                applyLocally(ids)
             }
         }
         ops.schedule()
@@ -225,19 +252,26 @@ class MailActions @Inject constructor(
         const val KIND_TRASH = "TRASH"
         const val KIND_UNTRASH = "UNTRASH"
         private const val SQL_CHUNK = 200
+        private val NotForInbox = setOf(SystemLabels.SENT, SystemLabels.TRASH, SystemLabels.SPAM)
     }
 }
 
 /** Pushes queued operations to the server, oldest first, stopping at the first transient failure. */
+@Singleton
 class OpsRunner @Inject constructor(
     private val pendingOpDao: PendingOpDao,
     private val accountDao: AccountDao,
     private val engines: EngineRegistry,
 ) {
+    /** One run per account at a time: a sync and the queue's own job would otherwise send the same change twice. */
+    private val running = ConcurrentHashMap<String, Mutex>()
+
     /** @return true if something should be retried later. */
     suspend fun drainAll(): Boolean = pendingOpDao.accountsWithOps().map { drain(it) }.any { it }
 
-    suspend fun drain(accountId: String): Boolean {
+    suspend fun drain(accountId: String): Boolean = running.getOrPut(accountId) { Mutex() }.withLock { push(accountId) }
+
+    private suspend fun push(accountId: String): Boolean {
         val account = accountDao.get(accountId)?.toModel()
         if (account == null) {
             pendingOpDao.forAccount(accountId).forEach { pendingOpDao.delete(it.id) } // account removed
@@ -255,6 +289,8 @@ class OpsRunner @Inject constructor(
             try {
                 engine.apply(account, model)
                 pendingOpDao.delete(op.id)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: PermanentFailureException) {
                 MailLog.w(TAG, "dropping op ${op.kind}", e)
                 pendingOpDao.delete(op.id)

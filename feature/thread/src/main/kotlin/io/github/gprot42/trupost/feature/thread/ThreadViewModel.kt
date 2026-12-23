@@ -79,6 +79,8 @@ data class ThreadPlace(
     val folders: List<MailFolder>,
     /** Whether Move to can offer "New folder…" (the provider lets apps make folders). */
     val canMakeFolder: Boolean = false,
+    /** Your own addresses in this account, in lower case. */
+    val own: Set<String> = emptySet(),
 ) {
     val inSpam: Boolean get() = SystemLabels.SPAM in labels
     val inInbox: Boolean get() = SystemLabels.INBOX in labels
@@ -286,8 +288,10 @@ class ThreadViewModel @Inject constructor(
                 flowOf(null)
             } else {
                 combine(mail.observeThreadLabels(threadId), folderRepo.observe(account), accounts.accounts) { labels, folders, all ->
-                    val editable = all.firstOrNull { it.id == account }?.let { !it.needsReauth && folderRepo.canEdit(it) } == true
-                    ThreadPlace(account, labels, folders, canMakeFolder = editable)
+                    val mine = all.firstOrNull { it.id == account }
+                    val editable = mine?.let { !it.needsReauth && folderRepo.canEdit(it) } == true
+                    val own = mine?.let { a -> (a.aliases.map { it.address } + a.email).map { it.lowercase() }.toSet() }.orEmpty()
+                    ThreadPlace(account, labels, folders, canMakeFolder = editable, own = own)
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

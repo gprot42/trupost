@@ -5,6 +5,7 @@ import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.database.dao.AccountDao
 import io.github.gprot42.trupost.core.database.entity.toModel
 import io.github.gprot42.trupost.core.model.Account
+import io.github.gprot42.trupost.core.model.ThreadId
 import io.github.gprot42.trupost.core.sync.MailEngine
 import io.github.gprot42.trupost.core.sync.ReauthRequiredException
 import javax.inject.Inject
@@ -60,7 +61,11 @@ class Syncer @Inject constructor(
             }
         }
         // Rules first (block, mute, snooze wake-ups), so notifications only cover what stays in the inbox.
-        SyncTiming.measure("rules") { runCatching { rules.afterSync() }.onFailure { MailLog.w(TAG, "rules failed", it) } }
+        SyncTiming.measure("rules") {
+            runCatching { rules.afterSync() }
+                .onSuccess { back -> if (back.isNotEmpty()) notifier.notifySnoozeReturned(back.map { ThreadId(it.threadId) }) }
+                .onFailure { MailLog.w(TAG, "rules failed", it) }
+        }
         SyncTiming.measure("today cards") { runCatching { assistant.processPending() }.onFailure { MailLog.w(TAG, "assistant failed", it) } }
         SyncTiming.measure("notify") { runCatching { notifier.notifyNew() }.onFailure { MailLog.w(TAG, "notifications failed", it) } }
         listeners.forEach { l -> runCatching { l.onMailboxChanged() }.onFailure { MailLog.w(TAG, "listener failed", it) } }

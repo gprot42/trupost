@@ -14,18 +14,21 @@ import java.util.Date
 object MimeReading {
     /** The headers the app keeps about a message; [seen] and [flagged] come from the server where it has them. */
     fun headers(m: jakarta.mail.internet.MimeMessage, uid: Long, seen: Boolean, flagged: Boolean): ImapMessage {
-        val from = (m.from?.firstOrNull() as? InternetAddress)?.let { EmailAddress(it.address, it.personal) }
+        // An address the library can't read must not stop the whole mailbox: it is then taken as written.
+        val from = runCatching { (m.from?.firstOrNull() as? InternetAddress)?.let { EmailAddress(it.address, it.personal) } }
+            .getOrElse { EmailAddress.parseList(asWritten(m, "From")).firstOrNull() }
         return ImapMessage(
             uid = uid,
             messageId = m.messageID,
             inReplyTo = m.getHeader("In-Reply-To", null),
             references = m.getHeader("References", " "),
             from = from,
-            to = m.getRecipients(Message.RecipientType.TO).format(),
-            cc = m.getRecipients(Message.RecipientType.CC).format(),
+            to = runCatching { m.getRecipients(Message.RecipientType.TO).format() }.getOrElse { asWritten(m, "To") },
+            cc = runCatching { m.getRecipients(Message.RecipientType.CC).format() }.getOrElse { asWritten(m, "Cc") },
             replyTo = m.getHeader("Reply-To", ",")?.let { runCatching { MimeUtility.decodeText(it) }.getOrDefault(it) }.orEmpty(),
             subject = m.subject.orEmpty(),
-            receivedAt = (m.receivedDate ?: m.sentDate ?: Date()).time,
+            // POP3 only has the sender's own date, which can be wrong; mail can't have arrived in the future.
+            receivedAt = (m.receivedDate ?: m.sentDate ?: Date()).time.coerceAtMost(System.currentTimeMillis()),
             seen = seen,
             flagged = flagged,
             hasAttachments = m.isMimeType("multipart/mixed"),
@@ -38,6 +41,11 @@ object MimeReading {
             readReceiptRequested = m.getHeader("Disposition-Notification-To") != null || m.getHeader("Return-Receipt-To") != null,
         )
     }
+
+    private fun asWritten(m: jakarta.mail.internet.MimeMessage, header: String): String = runCatching {
+        val raw = MimeUtility.unfold(m.getHeader(header, ",").orEmpty())
+        runCatching { MimeUtility.decodeText(raw) }.getOrDefault(raw)
+    }.getOrDefault("")
 
     /** The text, HTML, attachments and any meeting invitation in [message]. Attachments are named by part path. */
     @Suppress("CyclomaticComplexMethod") // one walk over the MIME tree, one branch per kind of part

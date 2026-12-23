@@ -271,16 +271,30 @@ class ImapClient(
         if (messages.isEmpty()) return@withFolder emptyMap()
         val oldUids = messages.map { f.getUID(it) }
         val dest = store.getFolder(to)
+        // Servers without UIDPLUS can't say where a message went, and the calls that ask fail on them.
+        val saysWhere = store.hasCapability("UIDPLUS")
         val result = if (store.hasCapability("MOVE")) {
-            f.moveUIDMessages(messages, dest)
+            if (saysWhere) f.moveUIDMessages(messages, dest) else null.also { f.moveMessages(messages, dest) }
         } else {
             // Copy, then delete the originals.
-            f.copyUIDMessages(messages, dest).also {
-                f.setFlags(messages, Flags(Flags.Flag.DELETED), true)
-                f.expunge(messages)
-            }
+            val copied = if (saysWhere) f.copyUIDMessages(messages, dest) else null.also { f.copyMessages(messages, dest) }
+            remove(f, messages)
+            copied
         }
         buildMap { result?.forEachIndexed { i, a -> if (a != null) put(oldUids[i], a.uid) } }
+    }
+
+    /**
+     * Marks [messages] deleted and removes them. Without UIDPLUS a server can only remove everything marked deleted,
+     * so if another app has marked others, ours are left marked too, which hides them all the same.
+     */
+    private fun remove(f: IMAPFolder, messages: Array<Message>) {
+        val marked = if (store.hasCapability("UIDPLUS")) 0 else f.search(FlagTerm(Flags(Flags.Flag.DELETED), true)).size
+        f.setFlags(messages, Flags(Flags.Flag.DELETED), true)
+        when {
+            store.hasCapability("UIDPLUS") -> f.expunge(messages)
+            marked == 0 -> f.expunge()
+        }
     }
 
     fun findByMessageId(folder: String, messageId: String): Long? = withFolder(folder, Folder.READ_ONLY) { f ->
@@ -333,10 +347,7 @@ class ImapClient(
     /** Deletes for good (drafts don't go through Trash). */
     fun delete(folder: String, uids: List<Long>) = withFolder(folder, Folder.READ_WRITE) { f ->
         val messages = f.getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
-        if (messages.isNotEmpty()) {
-            f.setFlags(messages, Flags(Flags.Flag.DELETED), true)
-            f.expunge(messages)
-        }
+        if (messages.isNotEmpty()) remove(f, messages)
     }
 
     /** Sends via SMTP. Recipients come from To/Cc/Bcc; the Bcc header is stripped on the wire. */
@@ -347,7 +358,8 @@ class ImapClient(
         try {
             transport.sendMessage(message, message.allRecipients)
         } finally {
-            transport.close()
+            // The server has the message by now: a failed goodbye must not look like a failed send, or it goes twice.
+            runCatching { transport.close() }
         }
     }
 

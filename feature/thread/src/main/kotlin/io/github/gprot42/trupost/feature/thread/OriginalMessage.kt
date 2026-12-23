@@ -52,6 +52,7 @@ import io.github.gprot42.trupost.core.model.MessageId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -104,6 +105,8 @@ class OriginalViewModel @Inject constructor(
         current.value = Original.Loading
         loading = viewModelScope.launch {
             val raw = runCatching { mail.rawMessage(id) }.getOrNull()
+            // Already looking at another message: this one's result must not replace it.
+            ensureActive()
             current.value = if (raw == null) Original.Unavailable else withContext(Dispatchers.Default) { OriginalText.ready(raw) }
         }
     }

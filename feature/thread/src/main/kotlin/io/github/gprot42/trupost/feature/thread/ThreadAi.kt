@@ -58,6 +58,8 @@ import io.github.gprot42.trupost.core.model.ThreadId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -177,7 +179,7 @@ class ThreadAiViewModel @Inject constructor(
             } catch (e: Exception) {
                 MailLog.w(TAG, "translation failed", e)
                 SyncTiming.note("translate failed ${e.javaClass.simpleName}")
-                local.update { it.copy(translating = false, translationError = e.aiMessage(context.resources)) }
+                local.update { it.copy(translating = false, translation = null, translationError = e.aiMessage(context.resources)) }
             }
         }
     }
@@ -186,9 +188,11 @@ class ThreadAiViewModel @Inject constructor(
     private suspend fun translateNow(messages: List<MessageDetail>): String {
         val start = System.currentTimeMillis()
         var first = 0L
+        val job = currentCoroutineContext().job
         val text = ai.translate(messages) { soFar ->
             if (first == 0L) first = System.currentTimeMillis() - start
-            local.update { it.copy(translation = soFar) }
+            // Words still arriving after "Hide" must not bring it back.
+            local.update { if (job.isActive) it.copy(translation = soFar) else it }
         }
         SyncTiming.note("translate first=${first}ms total=${System.currentTimeMillis() - start}ms chars=${text.length}")
         return text

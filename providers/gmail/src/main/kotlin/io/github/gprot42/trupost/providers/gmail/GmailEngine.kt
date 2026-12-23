@@ -1,5 +1,7 @@
 package io.github.gprot42.trupost.providers.gmail
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gprot42.trupost.core.common.MailLog
 import io.github.gprot42.trupost.core.common.SyncTiming
 import io.github.gprot42.trupost.core.database.dao.AccountDao
@@ -51,9 +53,13 @@ class GmailEngine @Inject constructor(
     private val messageDao: MessageDao,
     private val pendingOpDao: PendingOpDao,
     private val batch: GmailBatch,
+    @ApplicationContext context: Context,
 ) : MailEngine, ServerDrafts, FolderEditing, ServerBlocking {
 
     override val provider = Provider.GMAIL
+
+    /** Per account: the IDs of the Gmail filters this app made to block senders. */
+    private val filterNotes = context.getSharedPreferences("gmail_block_filters", Context.MODE_PRIVATE)
 
     override suspend fun signOut(account: Account) {
         authorizer.revoke(account)
@@ -173,23 +179,38 @@ class GmailEngine @Inject constructor(
     }
 
     /**
-     * One filter per blocked sender: "from this address, send to Trash" (Gmail's own "Delete it"). Ours are the
-     * filters of exactly that shape, so filters you made yourself are never changed.
+     * One filter per blocked sender: "from this address, send to Trash" (Gmail's own "Delete it"). The IDs of the
+     * ones made here are noted, and only those are ever removed: you may have made one just like it yourself.
      */
     override suspend fun setServerBlocked(account: Account, addresses: Set<String>) {
         val auth = "Bearer " + authorizer.accessTokenWith(account, listOf(GmailAuthorizer.SCOPE_SETTINGS))
         try {
             val ours = api.filters(auth).filter.orEmpty().filter(::isBlockFilter)
             val have = ours.mapNotNull { f -> f.criteria?.from?.lowercase()?.let { it to f } }.toMap()
-            for ((address, filter) in have) if (address !in addresses) filter.id?.let { id -> ignore404 { api.deleteFilter(auth, id) } }
-            for (address in addresses - have.keys) {
-                api.createFilter(auth, GmailFilter(criteria = FilterCriteria(from = address), action = FilterAction(addLabelIds = listOf(TRASH))))
+            // Older versions kept no note: the first time, the filters for senders blocked now are taken to be ours.
+            val made = (madeFilters(account) ?: have.filterKeys { it in addresses }.values.mapNotNull { it.id }.toSet()).toMutableSet()
+            noteFilters(account, made)
+            for (filter in ours) {
+                val id = filter.id?.takeIf { it in made && filter.criteria?.from?.lowercase() !in addresses } ?: continue
+                ignore404 { api.deleteFilter(auth, id) }
+                made -= id
             }
+            for (address in addresses - have.keys) {
+                val filter =
+                    GmailFilter(criteria = FilterCriteria(from = address), action = FilterAction(addLabelIds = listOf(TRASH)))
+                api.createFilter(auth, filter).id?.let { made += it }
+                noteFilters(account, made)
+            }
+            noteFilters(account, made)
         } catch (e: HttpException) {
             if (e.code() == 401) throw ReauthRequiredException(account.id, e)
             throw e
         }
     }
+
+    private fun madeFilters(account: Account): Set<String>? = filterNotes.getStringSet(account.id.value, null)
+
+    private fun noteFilters(account: Account, ids: Set<String>) = filterNotes.edit().putStringSet(account.id.value, ids.toSet()).apply()
 
     override suspend fun setAutoReply(account: Account, reply: AutoReply) {
         val token = authorizer.accessTokenWith(account, listOf(GmailAuthorizer.SCOPE_SETTINGS))

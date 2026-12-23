@@ -103,6 +103,14 @@ class EwsClientTest {
     }
 
     @Test
+    fun `meeting invitations, replies and cancellations are messages too`() {
+        for (kind in listOf("MeetingRequest", "MeetingResponse", "MeetingCancellation")) {
+            val item = EwsSoap.items(EwsClient.parse(envelope(GET_ITEMS.replace("t:Message>", "t:$kind>")))).single()
+            assertEquals("Budget", item.subject)
+        }
+    }
+
+    @Test
     fun `messages are read with sender, recipients and flags`() {
         val items = EwsSoap.items(EwsClient.parse(envelope(GET_ITEMS)))
         assertEquals(1, items.size)

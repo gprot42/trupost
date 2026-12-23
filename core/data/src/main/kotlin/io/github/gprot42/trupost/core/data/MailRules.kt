@@ -79,14 +79,15 @@ class MailRules @Inject constructor(
         actions.restoreThreadsToInbox(listOf(threadId))
     }
 
-    /** Brings back every snooze that is due. Safe to call often (sync calls it as a catch-up). */
+    /** Brings back every snooze that is due, and returns those that came back. Safe to call often (sync calls it as a catch-up). */
     suspend fun wakeDue(now: Long = System.currentTimeMillis()): List<SnoozeEntity> {
         val due = rulesDao.dueSnoozes(now)
-        for (s in due) {
-            actions.restoreThreadsToInbox(listOf(ThreadId(s.threadId)))
-            rulesDao.upsertSnooze(s.copy(state = SnoozeEntity.STATE_WOKEN, wokeAtMillis = now))
+        return due.filter { s ->
+            val back = actions.restoreThreadsToInbox(listOf(ThreadId(s.threadId)), fromFolders = false)
+            // Deleted, reported as spam or filed while it was snoozed: it stays where you put it.
+            if (back) rulesDao.upsertSnooze(s.copy(state = SnoozeEntity.STATE_WOKEN, wokeAtMillis = now)) else rulesDao.deleteSnooze(s.threadId)
+            back
         }
-        return due
     }
 
     private fun scheduleWake(atMillis: Long) {
@@ -122,7 +123,7 @@ class MailRules @Inject constructor(
         val a = address.lowercase()
         val previous = rulesDao.sender(a)
         rulesDao.upsertSender((previous ?: SenderEntity(a)).copy(decision = SenderEntity.BLOCKED, automatic = false))
-        val theirs = messageDao.fromSender(a)
+        val theirs = actions.notInTrash(messageDao.fromSender(a))
         actions.trashMessagesQuietly(theirs)
         serverBlocks.changed()
         undo.post(UndoKind.BLOCKED, theirs.map { it.threadId }.distinct().size.coerceAtLeast(1)) {
@@ -163,7 +164,8 @@ class MailRules @Inject constructor(
 
     // ---- After every sync ----
 
-    suspend fun afterSync() {
+    /** Returns the snoozed conversations that came back, to be notified. */
+    suspend fun afterSync(): List<SnoozeEntity> {
         learnFromSentMail()
         val blocked = rulesDao.blockedAddresses().toSet()
         val muted = rulesDao.mutedThreads().toSet()
@@ -176,7 +178,7 @@ class MailRules @Inject constructor(
         }
         // Your own rules, after blocking and muting have taken what they take.
         runCatching { sortRules.afterSync() }.onFailure { MailLog.w("MailRules", "sorting rules failed", it) }
-        wakeDue()
+        return wakeDue()
     }
 
     /** Anyone you have written to passes the screener. */

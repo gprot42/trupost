@@ -1,8 +1,11 @@
 package io.github.gprot42.trupost.core.ai
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -96,16 +99,20 @@ class AiClient(
             AiProvider.XAI, AiProvider.OPENROUTER -> "chat/completions" to chatPayload(request, stream = true)
         }
         val asked = System.currentTimeMillis()
-        val response = open(request.provider, request.apiKey, path, payload)
+        var call: Call? = null
+        val response = open(request.provider, request.apiKey, path, payload) { call = it }
         // How long the provider took to accept the request, apart from how long the model then takes to start writing.
         SyncTiming.note("ai accepted ${System.currentTimeMillis() - asked}ms status=${response.code} model=${request.model} sent=${request.user.length}chars")
         // Leaving the screen stops the request, even in the middle of reading it.
-        val stop = currentCoroutineContext().job.invokeOnCompletion { response.close() }
         return try {
-            withContext(Dispatchers.IO) { readStream(response, request, onText) }
-        } finally {
-            stop.dispose()
-            response.close()
+            coroutineScope {
+                val stop = launch { try { awaitCancellation() } finally { call?.cancel() } }
+                withContext(Dispatchers.IO) { response.use { readStream(it, request, onText) } }.also { stop.cancel() }
+            }
+        } catch (e: AiException) {
+            // Stopped by us, not by the network: nothing to report.
+            currentCoroutineContext().ensureActive()
+            throw e
         }
     }
 
@@ -171,7 +178,7 @@ class AiClient(
         return text.takeIf { it.isNotEmpty() } ?: throw AiException.NoAnswer(candidate["finishReason"].text() ?: "no text")
     }
 
-    private suspend fun open(provider: AiProvider, apiKey: String, path: String, json: JsonObject?): Response {
+    private suspend fun open(provider: AiProvider, apiKey: String, path: String, json: JsonObject?, onCall: (Call) -> Unit = {}): Response {
         val builder = Request.Builder().url(baseUrl(provider) + path)
         when (provider) {
             AiProvider.GEMINI -> builder.header("x-goog-api-key", apiKey)
@@ -179,7 +186,7 @@ class AiClient(
         }
         if (json != null) builder.post(json.toString().toRequestBody(JSON_TYPE))
         return try {
-            http.newCall(builder.build()).await()
+            http.newCall(builder.build()).also(onCall).await()
         } catch (e: IOException) {
             throw AiException.Offline(e)
         }

@@ -13,5 +13,9 @@ class SearchQueryTest {
         assertEquals("\"OR\"* \"abc\"*", SearchQuery.toFts("\"OR\" (abc*) -"))
 
     @Test
+    fun `a hyphenated word is looked for as the words it is stored as`() =
+        assertEquals("\"follow\"* \"up\"*", SearchQuery.toFts("follow-up"))
+
+    @Test
     fun `blank input gives no query`() = assertNull(SearchQuery.toFts("  \"\"  "))
 }

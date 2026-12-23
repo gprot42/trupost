@@ -89,15 +89,17 @@ class Notifier @Inject constructor(
         val vips = rulesDao.vipAddresses().toSet()
         val blocked = rulesDao.blockedAddresses().toSet()
         val muted = rulesDao.mutedThreads().toSet()
+        val now = System.currentTimeMillis()
         for (account in accounts) {
             val acct = account.id.value
-            val since = settings.notifiedUpTo(acct)
+            // Never later than now: one message dated in the future would silence everything until that date.
+            val since = settings.notifiedUpTo(acct)?.coerceAtMost(now)
             if (since == null) {
                 // First sync of this account: everything already there is "old"; never notify a backlog.
-                settings.setNotifiedUpTo(acct, messageDao.latestReceivedAt(acct) ?: System.currentTimeMillis())
+                settings.setNotifiedUpTo(acct, (messageDao.latestReceivedAt(acct) ?: now).coerceAtMost(now))
                 continue
             }
-            val fresh = messageDao.inboxSince(acct, since)
+            val fresh = messageDao.inboxSince(acct, since).filter { it.receivedAtMillis <= now }
             if (fresh.isEmpty()) continue
             settings.setNotifiedUpTo(acct, fresh.maxOf { it.receivedAtMillis })
             val chosen = NotifyFilter.select(fresh, s.notifyModeFor(acct), s.screenerEnabled, allowed, vips, blocked, muted, own)

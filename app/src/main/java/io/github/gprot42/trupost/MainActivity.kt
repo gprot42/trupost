@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -85,7 +86,6 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var securityKeys: SecurityKeys
 
-    private val lockTimer = AppLockTimer()
     private val locked = mutableStateOf(false)
     private var appLockEnabled = false
 
@@ -179,203 +179,211 @@ class MainActivity : FragmentActivity() {
             }
             MailTheme(darkTheme = dark, look = look) {
                 SecurityKeyPromptHost(securityKeys, hidden = locked.value)
+                val screens = rememberSaveableStateHolder()
                 if (locked.value) {
                     LockScreen(onUnlock = ::promptUnlock)
                     return@MailTheme
                 }
-                val nav = rememberNavController()
-                PendingNavigation(nav)
-                NavHost(navController = nav, startDestination = Routes.INBOX) {
-                    composable(Routes.INBOX) {
-                        // Wide screens: the conversation opens in a pane beside the list, with its own back stack.
-                        val detailNav = rememberNavController()
-                        var twoPane by remember { mutableStateOf(false) }
-                        var selected by rememberSaveable { mutableStateOf<String?>(null) }
-                        // In two panes the conversation opens beside the list; otherwise it takes the screen.
-                        // [message] is set for a row that is one message on its own (grouping off).
-                        val openThread: (io.github.gprot42.trupost.core.model.ThreadId, MessageId?) -> Unit = { thread, message ->
-                            val route = threadRoute(thread.value, message?.value)
-                            if (twoPane) {
-                                selected = thread.value
-                                detailNav.navigate(route) {
-                                    popUpTo(Routes.NO_SELECTION)
-                                    launchSingleTop = true
-                                }
-                            } else {
-                                nav.navigate(route)
-                            }
+                // Covered by the lock, the screens are put away and come back as they were: what you were writing or
+                // reading, and the way back, are still there.
+                screens.SaveableStateProvider("screens") { Screens() }
+            }
+        }
+    }
+
+    @Composable
+    private fun Screens() {
+        val nav = rememberNavController()
+        PendingNavigation(nav)
+        NavHost(navController = nav, startDestination = Routes.INBOX) {
+            composable(Routes.INBOX) {
+                // Wide screens: the conversation opens in a pane beside the list, with its own back stack.
+                val detailNav = rememberNavController()
+                var twoPane by remember { mutableStateOf(false) }
+                var selected by rememberSaveable { mutableStateOf<String?>(null) }
+                // In two panes the conversation opens beside the list; otherwise it takes the screen.
+                // [message] is set for a row that is one message on its own (grouping off).
+                val openThread: (io.github.gprot42.trupost.core.model.ThreadId, MessageId?) -> Unit = { thread, message ->
+                    val route = threadRoute(thread.value, message?.value)
+                    if (twoPane) {
+                        selected = thread.value
+                        detailNav.navigate(route) {
+                            popUpTo(Routes.NO_SELECTION)
+                            launchSingleTop = true
                         }
-                        ListDetailLayout(
-                            onTwoPaneChanged = { twoPane = it },
-                            detail = {
-                                NavHost(navController = detailNav, startDestination = Routes.NO_SELECTION) {
-                                    composable(Routes.NO_SELECTION) { NoConversationSelected() }
-                                    composable(
-                                        Routes.THREAD,
-                                        arguments = threadArguments,
-                                    ) {
-                                        ThreadRoute(
-                                            onBack = {
-                                                selected = null
-                                                detailNav.popBackStack(Routes.NO_SELECTION, inclusive = false)
-                                            },
-                                            onReply = { messageId, kind -> nav.reply(messageId, kind) },
-                                            onOpenSettings = { nav.openSettings() },
-                                            onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
-                                            onMakeRule = { address, account -> nav.makeRule(address, account) },
-                                            onOpenNext = { next ->
-                                                selected = next.value
-                                                detailNav.navigate("thread/${Uri.encode(next.value)}") {
-                                                    popUpTo(Routes.NO_SELECTION)
-                                                    launchSingleTop = true
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            },
-                            list = {
-                        InboxRoute(
-                            selectedThread = selected?.let { io.github.gprot42.trupost.core.model.ThreadId(it) }.takeIf { twoPane },
-                            onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
-                            onOpenThread = { openThread(it, null) },
-                            onOpenMessage = { thread, message -> openThread(thread, message) },
-                            onCompose = { accountId -> nav.compose(accountId = accountId?.value) },
-                            onOpenDraft = { draftId -> nav.compose(draftId = draftId) },
-                            onOpenSettings = { nav.openSettings() },
-                            onSearch = { nav.navigate("search") },
-                            onOpenSubscriptions = { nav.navigate(Routes.SUBSCRIPTIONS) },
-                            onOpenPeople = { nav.navigate(Routes.PEOPLE) },
-                            onOpenAttachments = { nav.navigate(Routes.ATTACHMENTS) },
-                            onFixImapAccount = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
-                        )
-                            },
-                        )
-                    }
-                    composable(
-                        Routes.THREAD,
-                        arguments = threadArguments,
-                    ) {
-                        ThreadRoute(
-                            onBack = { nav.popBackStack() },
-                            onReply = { messageId, kind -> nav.reply(messageId, kind) },
-                            onOpenSettings = { nav.openSettings() },
-                            onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
-                            onMakeRule = { address, account -> nav.makeRule(address, account) },
-                            // Replace this conversation with the next one, so Back still goes to the list.
-                            onOpenNext = { next -> nav.navigate("thread/${Uri.encode(next.value)}") { popUpTo(Routes.THREAD) { inclusive = true } } },
-                        )
-                    }
-                    composable(
-                        Routes.COMPOSE,
-                        arguments = listOf(
-                            ComposeViewModel.ARG_DRAFT_ID, ComposeViewModel.ARG_MODE,
-                            ComposeViewModel.ARG_MESSAGE_ID, ComposeViewModel.ARG_ACCOUNT_ID, ComposeViewModel.ARG_TO, ComposeViewModel.ARG_BODY,
-                        ).map { name -> navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null } },
-                    ) {
-                        ComposeRoute(
-                            onClosed = { nav.popBackStack() },
-                            onOpenSettings = { nav.openSettings() },
-                            // After sending, land on the inbox where the "Sending… Undo" notice is.
-                            onSent = { nav.popBackStack(Routes.INBOX, inclusive = false) },
-                        )
-                    }
-                    composable(Routes.ADD_ACCOUNT) {
-                        AddAccountRoute(
-                            onBack = { nav.popBackStack() },
-                            onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) },
-                            onImap = { preset -> nav.navigate(setupRoute(preset)) },
-                            onOpenSettings = { nav.openSettings() },
-                        )
-                    }
-                    composable(
-                        Routes.IMAP_SETUP,
-                        arguments = listOf(navArgument(ImapSetupViewModel.ARG_PRESET) { type = NavType.StringType }),
-                    ) {
-                        ImapSetupRoute(
-                            onBack = { nav.popBackStack() },
-                            onOpenSettings = { nav.openSettings() },
-                            onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) },
-                        )
-                    }
-                    composable(Routes.JMAP_SETUP) {
-                        JmapSetupRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) })
-                    }
-                    composable(Routes.EXCHANGE_SETUP) {
-                        ExchangeSetupRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) })
-                    }
-                    composable(Routes.SUBSCRIPTIONS) {
-                        SubscriptionsRoute(onBack = { nav.popBackStack() }, onOpenSettings = { nav.openSettings() })
-                    }
-                    composable(Routes.PEOPLE) {
-                        PeopleRoute(
-                            onBack = { nav.popBackStack() },
-                            onWriteTo = { address -> nav.compose(to = address) },
-                            onShowConversations = { address -> nav.navigate("search?q=${Uri.encode(address)}") },
-                            onOpenSettings = { nav.openSettings() },
-                        )
-                    }
-                    composable(Routes.ATTACHMENTS) {
-                        AttachmentsRoute(
-                            onBack = { nav.popBackStack() },
-                            onOpenSettings = { nav.openSettings() },
-                            onOpenThread = { nav.navigate("thread/${Uri.encode(it.value)}") },
-                        )
-                    }
-                    composable(
-                        Routes.SEARCH,
-                        arguments = listOf(navArgument(SearchViewModel.ARG_QUERY) { type = NavType.StringType; nullable = true; defaultValue = null }),
-                    ) {
-                        SearchRoute(
-                            onBack = { nav.popBackStack() },
-                            onOpenSettings = { nav.openSettings() },
-                            onOpenThread = { nav.navigate("thread/${Uri.encode(it.value)}") },
-                        )
-                    }
-                    composable(Routes.SETTINGS) {
-                        SettingsRoute(
-                            onBack = { nav.popBackStack() },
-                            onOpenAccount = { nav.navigate("settings/account/${Uri.encode(it.value)}") },
-                            onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
-                            onOpenLicences = { nav.navigate(Routes.LICENCES) },
-                            onOpenRules = { nav.navigate("settings/rules") },
-                        )
-                    }
-                    composable(Routes.LICENCES) { LicencesRoute(onBack = { nav.popBackStack() }) }
-                    composable(
-                        Routes.RULES,
-                        arguments = listOf(
-                            navArgument(SortRulesViewModel.ARG_FROM) { type = NavType.StringType; defaultValue = "" },
-                            navArgument(SortRulesViewModel.ARG_ACCOUNT) { type = NavType.StringType; defaultValue = "" },
-                        ),
-                    ) { SortRulesRoute(onBack = { nav.popBackStack() }) }
-                    composable(
-                        Routes.ACCOUNT_SETTINGS,
-                        arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
-                    ) {
-                        AccountSettingsRoute(
-                            onBack = { nav.popBackStack() },
-                            onEditServer = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
-                            onSignInAgain = { nav.navigate(Routes.ADD_ACCOUNT) },
-                            onAutoReply = { nav.navigate("settings/account/${Uri.encode(it.value)}/autoreply") },
-                        )
-                    }
-                    composable(
-                        Routes.AUTO_REPLY,
-                        arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
-                    ) {
-                        AutoReplyRoute(onBack = { nav.popBackStack() })
-                    }
-                    composable(
-                        Routes.IMAP_EDIT,
-                        arguments = listOf(navArgument(ImapSetupViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
-                    ) {
-                        ImapSetupRoute(
-                            onBack = { nav.popBackStack() },
-                            onDone = { nav.popBackStack() },
-                        )
+                    } else {
+                        nav.navigate(route)
                     }
                 }
+                ListDetailLayout(
+                    onTwoPaneChanged = { twoPane = it },
+                    detail = {
+                        NavHost(navController = detailNav, startDestination = Routes.NO_SELECTION) {
+                            composable(Routes.NO_SELECTION) { NoConversationSelected() }
+                            composable(
+                                Routes.THREAD,
+                                arguments = threadArguments,
+                            ) {
+                                ThreadRoute(
+                                    onBack = {
+                                        selected = null
+                                        detailNav.popBackStack(Routes.NO_SELECTION, inclusive = false)
+                                    },
+                                    onReply = { messageId, kind -> nav.reply(messageId, kind) },
+                                    onOpenSettings = { nav.openSettings() },
+                                    onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
+                                    onMakeRule = { address, account -> nav.makeRule(address, account) },
+                                    onOpenNext = { next ->
+                                        selected = next.value
+                                        detailNav.navigate("thread/${Uri.encode(next.value)}") {
+                                            popUpTo(Routes.NO_SELECTION)
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    },
+                    list = {
+                InboxRoute(
+                    selectedThread = selected?.let { io.github.gprot42.trupost.core.model.ThreadId(it) }.takeIf { twoPane },
+                    onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
+                    onOpenThread = { openThread(it, null) },
+                    onOpenMessage = { thread, message -> openThread(thread, message) },
+                    onCompose = { accountId -> nav.compose(accountId = accountId?.value) },
+                    onOpenDraft = { draftId -> nav.compose(draftId = draftId) },
+                    onOpenSettings = { nav.openSettings() },
+                    onSearch = { nav.navigate("search") },
+                    onOpenSubscriptions = { nav.navigate(Routes.SUBSCRIPTIONS) },
+                    onOpenPeople = { nav.navigate(Routes.PEOPLE) },
+                    onOpenAttachments = { nav.navigate(Routes.ATTACHMENTS) },
+                    onFixImapAccount = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
+                )
+                    },
+                )
+            }
+            composable(
+                Routes.THREAD,
+                arguments = threadArguments,
+            ) {
+                ThreadRoute(
+                    onBack = { nav.popBackStack() },
+                    onReply = { messageId, kind -> nav.reply(messageId, kind) },
+                    onOpenSettings = { nav.openSettings() },
+                    onSmartReply = { messageId, text -> nav.compose(mode = ComposeMode.REPLY, messageId = messageId.value, body = text) },
+                    onMakeRule = { address, account -> nav.makeRule(address, account) },
+                    // Replace this conversation with the next one, so Back still goes to the list.
+                    onOpenNext = { next -> nav.navigate("thread/${Uri.encode(next.value)}") { popUpTo(Routes.THREAD) { inclusive = true } } },
+                )
+            }
+            composable(
+                Routes.COMPOSE,
+                arguments = listOf(
+                    ComposeViewModel.ARG_DRAFT_ID, ComposeViewModel.ARG_MODE,
+                    ComposeViewModel.ARG_MESSAGE_ID, ComposeViewModel.ARG_ACCOUNT_ID, ComposeViewModel.ARG_TO, ComposeViewModel.ARG_BODY,
+                ).map { name -> navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null } },
+            ) {
+                ComposeRoute(
+                    onClosed = { nav.popBackStack() },
+                    onOpenSettings = { nav.openSettings() },
+                    // After sending, land on the inbox where the "Sending… Undo" notice is.
+                    onSent = { nav.popBackStack(Routes.INBOX, inclusive = false) },
+                )
+            }
+            composable(Routes.ADD_ACCOUNT) {
+                AddAccountRoute(
+                    onBack = { nav.popBackStack() },
+                    onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) },
+                    onImap = { preset -> nav.navigate(setupRoute(preset)) },
+                    onOpenSettings = { nav.openSettings() },
+                )
+            }
+            composable(
+                Routes.IMAP_SETUP,
+                arguments = listOf(navArgument(ImapSetupViewModel.ARG_PRESET) { type = NavType.StringType }),
+            ) {
+                ImapSetupRoute(
+                    onBack = { nav.popBackStack() },
+                    onOpenSettings = { nav.openSettings() },
+                    onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) },
+                )
+            }
+            composable(Routes.JMAP_SETUP) {
+                JmapSetupRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) })
+            }
+            composable(Routes.EXCHANGE_SETUP) {
+                ExchangeSetupRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack(Routes.INBOX, inclusive = false) })
+            }
+            composable(Routes.SUBSCRIPTIONS) {
+                SubscriptionsRoute(onBack = { nav.popBackStack() }, onOpenSettings = { nav.openSettings() })
+            }
+            composable(Routes.PEOPLE) {
+                PeopleRoute(
+                    onBack = { nav.popBackStack() },
+                    onWriteTo = { address -> nav.compose(to = address) },
+                    onShowConversations = { address -> nav.navigate("search?q=${Uri.encode(address)}") },
+                    onOpenSettings = { nav.openSettings() },
+                )
+            }
+            composable(Routes.ATTACHMENTS) {
+                AttachmentsRoute(
+                    onBack = { nav.popBackStack() },
+                    onOpenSettings = { nav.openSettings() },
+                    onOpenThread = { nav.navigate("thread/${Uri.encode(it.value)}") },
+                )
+            }
+            composable(
+                Routes.SEARCH,
+                arguments = listOf(navArgument(SearchViewModel.ARG_QUERY) { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) {
+                SearchRoute(
+                    onBack = { nav.popBackStack() },
+                    onOpenSettings = { nav.openSettings() },
+                    onOpenThread = { nav.navigate("thread/${Uri.encode(it.value)}") },
+                )
+            }
+            composable(Routes.SETTINGS) {
+                SettingsRoute(
+                    onBack = { nav.popBackStack() },
+                    onOpenAccount = { nav.navigate("settings/account/${Uri.encode(it.value)}") },
+                    onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
+                    onOpenLicences = { nav.navigate(Routes.LICENCES) },
+                    onOpenRules = { nav.navigate("settings/rules") },
+                )
+            }
+            composable(Routes.LICENCES) { LicencesRoute(onBack = { nav.popBackStack() }) }
+            composable(
+                Routes.RULES,
+                arguments = listOf(
+                    navArgument(SortRulesViewModel.ARG_FROM) { type = NavType.StringType; defaultValue = "" },
+                    navArgument(SortRulesViewModel.ARG_ACCOUNT) { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { SortRulesRoute(onBack = { nav.popBackStack() }) }
+            composable(
+                Routes.ACCOUNT_SETTINGS,
+                arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
+            ) {
+                AccountSettingsRoute(
+                    onBack = { nav.popBackStack() },
+                    onEditServer = { nav.navigate("accounts/imap/edit/${Uri.encode(it.value)}") },
+                    onSignInAgain = { nav.navigate(Routes.ADD_ACCOUNT) },
+                    onAutoReply = { nav.navigate("settings/account/${Uri.encode(it.value)}/autoreply") },
+                )
+            }
+            composable(
+                Routes.AUTO_REPLY,
+                arguments = listOf(navArgument(AccountSettingsViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
+            ) {
+                AutoReplyRoute(onBack = { nav.popBackStack() })
+            }
+            composable(
+                Routes.IMAP_EDIT,
+                arguments = listOf(navArgument(ImapSetupViewModel.ARG_ACCOUNT_ID) { type = NavType.StringType }),
+            ) {
+                ImapSetupRoute(
+                    onBack = { nav.popBackStack() },
+                    onDone = { nav.popBackStack() },
+                )
             }
         }
     }
@@ -424,6 +432,9 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_COMPOSE = "io.github.gprot42.trupost.COMPOSE"
+
+        /** Outside the activity, which Android makes anew when the phone is turned: that is no reason to lock. */
+        private val lockTimer = AppLockTimer()
     }
 
     private fun promptUnlock() {

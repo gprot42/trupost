@@ -155,7 +155,11 @@ object EwsSoap {
 
     fun itemIds(doc: Document): List<String> = doc.all(TYPES, "ItemId").map { it.getAttribute("Id") }.distinct()
 
-    fun items(doc: Document): List<EwsItem> = doc.all(TYPES, "Message").mapNotNull { m ->
+    /** Meeting invitations, replies and cancellations are kinds of message with element names of their own. */
+    private val messageKinds =
+        listOf("Message", "MeetingRequest", "MeetingResponse", "MeetingCancellation", "MeetingMessage")
+
+    fun items(doc: Document): List<EwsItem> = messageKinds.flatMap { doc.all(TYPES, it) }.mapNotNull { m ->
         val id = m.child(TYPES, "ItemId")?.getAttribute("Id") ?: return@mapNotNull null
         EwsItem(
             id = id,
@@ -306,7 +310,7 @@ object EwsSoap {
     }
 
     private fun recipients(e: Element) = e.all(TYPES, "Mailbox").mapNotNull(::mailbox).joinToString(", ") { a ->
-        a.name?.let { "$it <${a.address}>" } ?: a.address
+        a.formatted()
     }
 
     internal fun xml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")

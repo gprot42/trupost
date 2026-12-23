@@ -109,7 +109,13 @@ internal fun rememberInboxSelection(state: InboxUiState, actions: InboxActions):
     val confirm = remember { mutableStateOf(false) }
     val selection = InboxSelection(saved, state, actions.onBulk, confirm, actions.onMove)
     // A different mailbox or account is a different list: start again.
-    LaunchedEffect(state.mailbox, state.selectedAccount) { saved.value = emptyList() }
+    // Remembered with the selection, so turning the phone (which runs this again) keeps it.
+    val list = "${state.mailbox.name}|${state.selectedAccount?.value}"
+    var selectedIn by rememberSaveable { mutableStateOf(list) }
+    LaunchedEffect(list) {
+        if (selectedIn != list) saved.value = emptyList()
+        selectedIn = list
+    }
     BackHandler(enabled = selection.active) { selection.clear() }
     return selection
 }

@@ -171,7 +171,7 @@ class ServerBlocklist @Inject constructor(
     private fun loadStatus(): Map<String, ServerBlockStatus> = prefs.all.mapNotNull { (id, value) ->
         val v = value as? String ?: return@mapNotNull null
         id to when {
-            v.startsWith(DONE) -> ServerBlockStatus.ON
+            v.startsWith(DONE) || v.startsWith(DONE_BEFORE) -> ServerBlockStatus.ON
             v.startsWith(UNSUPPORTED) -> ServerBlockStatus.UNSUPPORTED
             else -> runCatching { ServerBlockStatus.valueOf(v) }.getOrDefault(ServerBlockStatus.FAILED)
         }
@@ -181,7 +181,13 @@ class ServerBlocklist @Inject constructor(
         const val TAG = "ServerBlocks"
         const val PREFS = "server_blocks"
         const val WORK = "server-blocks"
-        const val DONE = "done:"
+
+        /**
+         * Changed once so every server is brought up to date again after an update: that is when the Gmail engine
+         * notes which filters are the app's own.
+         */
+        const val DONE = "done2:"
+        const val DONE_BEFORE = "done:"
         const val UNSUPPORTED = "unsupported:"
 
         /** A fingerprint of the list, so an unchanged list costs nothing. */
@@ -207,4 +213,8 @@ internal abstract class ServerBlocklistModule {
     @Binds
     @IntoSet
     abstract fun companion(blocklist: ServerBlocklist): SyncCompanion
+
+    @Binds
+    @IntoSet
+    abstract fun rulesCompanion(rules: ServerRules): SyncCompanion
 }

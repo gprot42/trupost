@@ -95,4 +95,13 @@ class CalendarInviteTest {
         assertNull(CalendarInvite.parse("BEGIN:VEVENT\nSUMMARY:no uid\nEND:VEVENT"))
         assertNull(CalendarInvite.parse(""))
     }
+
+    @Test
+    fun `Outlook's own time zone names are understood`() {
+        fun start(tz: String) = CalendarInvite.parse("BEGIN:VEVENT\nUID:1\nDTSTART;TZID=$tz:20261203T100000\nEND:VEVENT", zone)!!.start
+        assertEquals(java.time.Instant.parse("2026-12-03T18:00:00Z"), start("Pacific Standard Time"))
+        assertEquals(java.time.Instant.parse("2026-12-03T09:00:00Z"), start("\"W. Europe Standard Time\""))
+        assertEquals(java.time.Instant.parse("2026-12-03T09:00:00Z"), start("/example.org/2024/Europe/Berlin"))
+        assertEquals("unknown names are read as local time", java.time.Instant.parse("2026-12-03T10:00:00Z"), start("Somewhere"))
+    }
 }

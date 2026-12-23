@@ -125,6 +125,7 @@ import io.github.gprot42.trupost.core.designsystem.component.PickerDialog
 import io.github.gprot42.trupost.core.model.Attachment
 import io.github.gprot42.trupost.core.model.MessageDetail
 import io.github.gprot42.trupost.core.model.MessageId
+import io.github.gprot42.trupost.core.model.MessageSummary
 import io.github.gprot42.trupost.core.model.ThreadId
 import io.github.gprot42.trupost.core.safety.LinkCleaner
 import io.github.gprot42.trupost.core.safety.LinkIssue
@@ -482,7 +483,7 @@ fun ThreadScreen(
             if (latest != null) {
                 ReplyBar(
                     buttons = buttons,
-                    others = EmailAddress.parseList(last.to).size + EmailAddress.parseList(last.cc).size > 1,
+                    others = hasOthers(last, place?.own.orEmpty()),
                     suggestions = suggestions,
                     onSuggestion = { text -> onSmartReply(latest, text) },
                     onReply = { kind -> actions.onReply(latest, kind) },
@@ -1205,6 +1206,12 @@ private fun PgpNotice(messageId: String) {
             onAction = { notes.onSaveKey(messageId) },
         )
     }
+}
+
+/** Whether Reply all would reach anyone Reply doesn't: several people, or one address that isn't yours (a mailing list). */
+internal fun hasOthers(message: MessageSummary, own: Set<String>): Boolean {
+    val people = (EmailAddress.parseList(message.to) + EmailAddress.parseList(message.cc)).map { it.address.lowercase() }
+    return people.size > 1 || (own.isNotEmpty() && message.from.address.lowercase() !in own && people.any { it !in own })
 }
 
 private val SuspectSignatures = setOf(Signer.State.BAD, Signer.State.OTHER_KEY)

@@ -1,6 +1,13 @@
 package io.github.gprot42.trupost.core.ai
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -12,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 /** Request shape and response handling for each provider, against a local server. */
 class AiClientTest {
@@ -146,5 +154,27 @@ class AiClientTest {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}"""))
         val error = runCatching { client.stream(request(AiProvider.XAI)) {} }.exceptionOrNull()
         assertTrue(error is AiException.BadKey)
+    }
+
+    @Test
+    fun `stopping a streamed answer ends the request at once and reports no network error`() = runBlocking {
+        val line = "data: {\"choices\":[{\"delta\":{\"content\":\"word \"}}]}\n\n"
+        // One line a second for a minute.
+        server.enqueue(MockResponse().setBody(line.repeat(60)).throttleBody(line.length.toLong(), 1, TimeUnit.SECONDS))
+        val started = CompletableDeferred<Unit>()
+        var failure: Throwable? = null
+        val job = launch(Dispatchers.Default) {
+            try {
+                client.stream(request(AiProvider.XAI)) { started.complete(Unit) }
+            } catch (e: Throwable) {
+                failure = e
+                throw e
+            }
+        }
+        withTimeout(10_000) {
+            started.await()
+            job.cancelAndJoin()
+        }
+        assertTrue("$failure", failure is CancellationException)
     }
 }

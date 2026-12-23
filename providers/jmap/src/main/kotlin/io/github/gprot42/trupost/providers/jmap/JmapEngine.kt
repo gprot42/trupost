@@ -211,7 +211,7 @@ class JmapEngine @Inject constructor(
             referencesHeader = (bracketed("references").ifEmpty { bracketed("inReplyTo") }).joinToString(" ").ifEmpty { null },
             listUnsubscribe = header(e, H_UNSUBSCRIBE),
             listUnsubscribePost = header(e, H_UNSUBSCRIBE_POST),
-            authResults = header(e, H_AUTH),
+            authResults = authResults(e),
             autocrypt = header(e, H_AUTOCRYPT),
             readReceiptRequested = e.string(H_RECEIPT) != null,
         )
@@ -224,12 +224,14 @@ class JmapEngine @Inject constructor(
     private fun header(e: JsonObject, property: String): String? =
         e.string(property)?.replace(Regex("""\r?\n[ \t]+"""), " ")?.trim()?.ifEmpty { null }
 
+    /** Every one, topmost first: the top one is your own provider's. Asked for alone, the server gives the last. */
+    private fun authResults(e: JsonObject): String? = e.array(H_AUTH).mapNotNull { (it as? JsonPrimitive)?.content }
+        .map { it.replace(Regex("""\r?\n[ \t]+"""), " ").trim() }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { null }
+
     private fun addresses(e: JsonObject, name: String): List<EmailAddress> = e.array(name).mapNotNull { a ->
         val o = a.asObject() ?: return@mapNotNull null
         o.string("email")?.let { EmailAddress(it, o.string("name")?.takeIf(String::isNotBlank)) }
     }
-
-    private fun EmailAddress.formatted() = name?.let { "$it <$address>" } ?: address
 
     private suspend fun mailboxes(c: JmapClient): Mailboxes {
         val list = c.call("Mailbox/get" to buildJsonObject { put("ids", JsonNull) }).getValue("c0").array("list").mapNotNull { it.asObject() }
@@ -298,18 +300,48 @@ class JmapEngine @Inject constructor(
     // ---- changing ----
 
     override suspend fun apply(account: Account, op: PendingOp) = withClient(account) { c ->
+        if (op is PendingOp.Untrash) return@withClient untrash(c, op)
+        applyTo(c, if (op is PendingOp.Modify) filed(op) else op)
+    }
+
+    /**
+     * A message must always be in some mailbox, so leaving the inbox with nowhere else named means Archive, and
+     * coming back to the inbox means leaving Archive.
+     */
+    private fun filed(op: PendingOp.Modify): PendingOp.Modify = when {
+        SystemLabels.INBOX in op.removeLabels && op.addLabels.none(SystemLabels::isLocation) -> op.copy(addLabels = op.addLabels + SystemLabels.ARCHIVE)
+        SystemLabels.INBOX in op.addLabels -> op.copy(removeLabels = op.removeLabels + SystemLabels.ARCHIVE)
+        else -> op
+    }
+
+    /** Back to where each message was before it was deleted, if that is still known here; else the inbox. */
+    private suspend fun untrash(c: JmapClient, op: PendingOp.Untrash) {
+        val boxes = mailboxes(c)
+        val inbox = boxes.byRole["inbox"] ?: throw PermanentFailureException("no Inbox mailbox")
         val rows = messageDao.getMany(op.messageIds.map { it.value }).filterNot { it.remoteId.startsWith(LOCAL) }
-        if (rows.isEmpty()) return@withClient
+        val updates = rows.associate { row ->
+            val place = SystemLabels.placeOutOfTrash(messageDao.labelsOf(listOf(row.id)).map { it.labelId }.toSet())
+            row.remoteId to onlyIn(boxes.idFor(place) ?: inbox)
+        }
+        if (updates.isNotEmpty()) update(c, updates)
+    }
+
+    private suspend fun applyTo(c: JmapClient, op: PendingOp) {
+        val rows = messageDao.getMany(op.messageIds.map { it.value }).filterNot { it.remoteId.startsWith(LOCAL) }
+        if (rows.isEmpty()) return
         // Archiving needs somewhere to go: an account without an Archive mailbox gets one, as other mail apps do.
         val archiving = op is PendingOp.Modify && SystemLabels.ARCHIVE in op.addLabels
         val boxes = mailboxes(c).let { if (archiving && "archive" !in it.byRole) createArchive(c) else it }
         val patch: JsonObject = when (op) {
             is PendingOp.Modify -> modifyPatch(op, boxes)
             is PendingOp.Trash -> onlyIn(boxes.byRole["trash"] ?: throw PermanentFailureException("no Trash mailbox"))
-            is PendingOp.Untrash -> onlyIn(boxes.byRole["inbox"] ?: throw PermanentFailureException("no Inbox mailbox"))
+            is PendingOp.Untrash -> return // see untrash
         }
-        if (patch.isEmpty()) return@withClient
-        val result = c.call("Email/set" to buildJsonObject { put("update", JsonObject(rows.associate { it.remoteId to patch })) }).getValue("c0")
+        if (patch.isNotEmpty()) update(c, rows.associate { it.remoteId to patch })
+    }
+
+    private suspend fun update(c: JmapClient, patches: Map<String, JsonObject>) {
+        val result = c.call("Email/set" to buildJsonObject { put("update", JsonObject(patches)) }).getValue("c0")
         val failed = result.obj("notUpdated")?.entries.orEmpty().filter { (_, err) -> err.jsonObject.string("type") != "notFound" }
         if (failed.isNotEmpty()) throw PermanentFailureException("server refused: ${failed.first().value}")
     }
@@ -611,7 +643,7 @@ class JmapEngine @Inject constructor(
         private const val MAX_BODY_BYTES = 2_000_000
         private const val H_UNSUBSCRIBE = "header:List-Unsubscribe:asRaw"
         private const val H_UNSUBSCRIBE_POST = "header:List-Unsubscribe-Post:asRaw"
-        private const val H_AUTH = "header:Authentication-Results:asRaw"
+        private const val H_AUTH = "header:Authentication-Results:asRaw:all"
         private const val H_AUTOCRYPT = "header:Autocrypt:asRaw"
         private const val H_RECEIPT = "header:Disposition-Notification-To:asRaw"
 

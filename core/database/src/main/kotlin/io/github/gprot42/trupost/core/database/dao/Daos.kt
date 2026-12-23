@@ -283,6 +283,7 @@ interface MessageDao {
                s.untilMillis AS snoozedUntil
         FROM messages m JOIN snoozes s ON s.threadId = m.threadId
         WHERE s.state = 'PENDING' AND (:accountId IS NULL OR m.accountId = :accountId)
+          AND m.id NOT IN (SELECT messageId FROM message_labels WHERE labelId IN ('TRASH', 'SPAM'))
         GROUP BY m.threadId
         ORDER BY snoozedUntil
         """,
