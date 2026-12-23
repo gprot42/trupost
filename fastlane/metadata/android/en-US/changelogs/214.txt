@@ -1,0 +1,6 @@
+• Many fixes: interrupted sends no longer hang or go twice, and attachments are always included
+• Replies to encrypted mail stay encrypted; "Verified" and "Signed by" are stricter
+• Snoozed, deleted and blocked mail stays where you put it; undo puts mail back where it was
+• Report spam has its own button; images you load stay loaded
+• No network? Checking stops at once, with Try again
+• Opening the app checks for mail; From, To and Cc are clearer

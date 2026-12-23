@@ -1,0 +1,6 @@
+• Muitas correções: envios interrompidos não travam nem se repetem, e os anexos sempre são incluídos
+• Respostas a mensagens criptografadas continuam criptografadas; "Verificado" e "Assinado por" são mais rigorosos
+• O que foi adiado, excluído ou bloqueado fica onde você deixou
+• Botão próprio para denunciar spam; imagens carregadas são mantidas
+• Sem rede? A busca para na hora, com opção de tentar de novo
+• Abrir o app busca e-mails; De, Para e Cc mais claros

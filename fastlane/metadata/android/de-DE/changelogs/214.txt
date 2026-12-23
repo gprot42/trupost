@@ -1,0 +1,6 @@
+• Viele Korrekturen: Unterbrochenes Senden hängt nicht mehr und sendet nicht doppelt; Anhänge sind immer dabei
+• Antworten auf verschlüsselte Mails bleiben verschlüsselt; „Verifiziert“ und „Signiert von“ sind strenger
+• Zurückgestelltes, Gelöschtes und Blockiertes bleibt, wo es ist
+• Eigene Taste für Spam; geladene Bilder bleiben geladen
+• Kein Netz? Der Abruf stoppt sofort, mit „Erneut versuchen“
+• Beim Öffnen wird abgerufen; Von, An und Cc sind klarer

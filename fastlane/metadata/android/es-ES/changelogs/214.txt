@@ -1,0 +1,6 @@
+• Muchos arreglos: los envíos interrumpidos ya no se atascan ni se repiten y los adjuntos siempre se incluyen
+• Las respuestas a correo cifrado siguen cifradas; «Verificado» y «Firmado por» son más estrictos
+• Lo pospuesto, eliminado o bloqueado se queda donde lo pusiste
+• Botón propio para denunciar spam; las imágenes cargadas se conservan
+• ¿Sin red? La búsqueda para al momento, con opción de reintentar
+• Al abrir la app se busca correo; De, Para y Cc más claros
