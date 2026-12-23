@@ -229,6 +229,12 @@ class MailCrypto @Inject constructor(
         return smime.missing(recipients).filter { it in noKey }
     }
 
+    /**
+     * A draft with its formatting, kept encrypted as one; null if the account can't encrypt. The formatted version
+     * holds the whole text, so it must never be stored beside the sealed one.
+     */
+    suspend fun sealDraft(accountId: String, text: String, html: String?): String? = sealDraft(accountId, SealedDraft.join(text, html))
+
     /** A draft's text kept encrypted to yourself; that form is also what marks the draft as one to send encrypted. */
     suspend fun sealDraft(accountId: String, text: String): String? = pgp.encryptToSelf(accountId, text) ?: smime.sealToSelf(accountId, text)
 

@@ -40,7 +40,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -95,7 +97,8 @@ class DraftRepository @Inject constructor(
         if (!crypto.isSealed(kept.body)) return readable(row, kept, account)
         if (pgp.securityKey(account.id.value) != null) return presealed(row, account)
         return try {
-            sealed(readable(row, kept.copy(body = crypto.openDraft(kept.body) ?: unreadableDraft()), account), account)
+            val opened = SealedDraft.split(crypto.openDraft(kept.body) ?: unreadableDraft(), kept.bodyHtml)
+            sealed(readable(row, kept.copy(body = opened.text, bodyHtml = opened.html), account), account)
         } catch (e: MissingPgpKeyException) {
             // Retrying can't help: the key or certificate has to be there first.
             throw PermanentFailureException(e.message.orEmpty(), e)
@@ -130,11 +133,14 @@ class DraftRepository @Inject constructor(
         val sealedBody = kept.body.toByteArray()
         val stored = when (crypto.methodFor(account.id.value, everyone)) {
             CryptoMethod.PGP -> SEALED_PGP + "\n" + pgp.encryptWithSecurityKey(account.id.value, everyone) { decrypt ->
-                MimeBuilder.buildContent(readable(row, kept.copy(body = decrypt(sealedBody).toString(Charsets.UTF_8)), account))
+                val opened = SealedDraft.split(decrypt(sealedBody).toString(Charsets.UTF_8), kept.bodyHtml)
+                MimeBuilder.buildContent(readable(row, kept.copy(body = opened.text, bodyHtml = opened.html), account))
             }
             CryptoMethod.SMIME -> {
-                val body = pgp.decryptWithSecurityKey(account.id.value, sealedBody, SecurityKeyPurpose.SEND).plain.toString(Charsets.UTF_8)
-                SEALED_SMIME + "\n" + smime.sealFor(account.id.value, everyone, MimeBuilder.buildContent(readable(row, kept.copy(body = body), account)))
+                val plain = pgp.decryptWithSecurityKey(account.id.value, sealedBody, SecurityKeyPurpose.SEND).plain.toString(Charsets.UTF_8)
+                val opened = SealedDraft.split(plain, kept.bodyHtml)
+                val content = MimeBuilder.buildContent(readable(row, kept.copy(body = opened.text, bodyHtml = opened.html), account))
+                SEALED_SMIME + "\n" + smime.sealFor(account.id.value, everyone, content)
             }
             null -> throw MissingPgpKeyException(crypto.missing(everyone))
         }
@@ -215,14 +221,23 @@ class DraftRepository @Inject constructor(
     /**
      * A reply typed into a notification: the usual reply (recipients, subject, threading, signature, quote) with
      * [text] at the top, sent after the undo delay like any other. With [encrypt] (the conversation was encrypted)
-     * it is kept sealed, so it goes out encrypted, or waits in the outbox saying why if it can't be.
+     * it is kept sealed, so it goes out encrypted. If it can't be sealed, or it isn't known whether the conversation
+     * is encrypted ([encrypt] is null), nothing is sent: it waits in the inbox as "couldn't send", to open and decide.
      */
-    suspend fun replyFromNotification(messageId: MessageId, text: String, encrypt: Boolean): Int {
+    suspend fun replyFromNotification(messageId: MessageId, text: String, encrypt: Boolean?): Int {
         val draft = createReply(messageId, ReplyMode.REPLY)
         val row = checkNotNull(draftDao.get(draft.id)).draft
         val plain = text.trim() + "\n" + row.body
-        val body = if (encrypt) crypto.sealDraft(row.accountId, plain) ?: plain else plain
-        draftDao.upsert(row.copy(body = body, bodyHtml = null, updatedAtMillis = System.currentTimeMillis()))
+        val body = when (encrypt) {
+            true -> crypto.sealDraft(row.accountId, plain)
+            false -> plain
+            null -> null
+        }
+        draftDao.upsert(row.copy(body = body ?: plain, bodyHtml = null, updatedAtMillis = System.currentTimeMillis()))
+        if (body == null) {
+            draftDao.setStatus(draft.id, DraftEntity.STATUS_FAILED, SendWorker.ERROR_NOT_ENCRYPTED)
+            return 0
+        }
         return send(draft.id)
     }
 
@@ -249,7 +264,8 @@ class DraftRepository @Inject constructor(
         val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(original.receivedAtMillis))
         val aliases = account.toModel().aliases
         // Mail sent to one of your aliases is answered from that alias, as Gmail does, with that alias's signature.
-        val receivedAs = (EmailAddress.parseList(original.toLine) + EmailAddress.parseList(original.ccLine))
+        // Following up on your own message goes out from the address you sent it from.
+        val receivedAs = (listOf(from) + EmailAddress.parseList(original.toLine) + EmailAddress.parseList(original.ccLine))
             .firstNotNullOfOrNull { to -> aliases.firstOrNull { it.address.equals(to.address, ignoreCase = true) } }
         val signature = signatureBlock(account, receivedAs)
 
@@ -260,7 +276,7 @@ class DraftRepository @Inject constructor(
                 subject = ReplyBuilder.forwardSubject(original.subject),
                 body = signature + ReplyBuilder.forwardBlock(originalText, from, date, original.subject, original.toLine),
                 updatedAtMillis = System.currentTimeMillis(),
-                fromAlias = receivedAs?.format(),
+                fromAlias = receivedAs?.formatted(),
             )
             else -> {
                 val recipients = ReplyBuilder.recipients(
@@ -276,15 +292,15 @@ class DraftRepository @Inject constructor(
                 DraftEntity(
                     id = UUID.randomUUID().toString(),
                     accountId = account.id,
-                    toLine = recipients.to.joinToString(", ") { it.format() },
-                    ccLine = recipients.cc.joinToString(", ") { it.format() },
+                    toLine = recipients.to.joinToString(", ") { it.formatted() },
+                    ccLine = recipients.cc.joinToString(", ") { it.formatted() },
                     subject = ReplyBuilder.replySubject(original.subject),
                     body = signature + ReplyBuilder.quote(originalText, from, date),
                     inReplyToHeader = original.messageIdHeader,
                     referencesHeader = ReplyBuilder.references(original.referencesHeader, original.messageIdHeader).joinToString(" ").ifEmpty { null },
                     threadRemoteId = original.threadId.removePrefix("${original.accountId}|"),
                     updatedAtMillis = System.currentTimeMillis(),
-                    fromAlias = receivedAs?.format(),
+                    fromAlias = receivedAs?.formatted(),
                 )
             }
         }
@@ -318,15 +334,25 @@ class DraftRepository @Inject constructor(
         val existing = draftDao.get(id)?.draft ?: return
         if (existing.status != DraftEntity.STATUS_DRAFT && existing.status != DraftEntity.STATUS_FAILED) return
         draftDao.upsert(
-            existing.copy(
+            (if (existing.accountId == accountId.value) existing else movedTo(existing, accountId.value)).copy(
                 accountId = accountId.value, toLine = fields.to, ccLine = fields.cc, bccLine = fields.bcc,
-                subject = fields.subject, body = fields.body, fromAlias = fields.fromAlias?.format(),
+                subject = fields.subject, body = fields.body, fromAlias = fields.fromAlias?.formatted(),
                 bodyHtml = fields.bodyHtml, followUpAtMillis = fields.followUpAtMillis,
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
         forgetSealed(id)
         scheduleUpload(id)
+    }
+
+    /**
+     * [draft] now to be sent from another account: its server copy and conversation belong to the old one, so the
+     * copy is taken down there, and the conversation is looked up again in the new account.
+     */
+    private suspend fun movedTo(draft: DraftEntity, accountId: String): DraftEntity {
+        draft.remoteId?.let { deleteRemoteLater(draft.accountId, it) }
+        val thread = draft.inReplyToHeader?.let { messageDao.threadIdByHeader(accountId, it) }?.removePrefix("$accountId|")
+        return draft.copy(remoteId = null, remoteVersion = null, uploadedAtMillis = 0, threadRemoteId = thread)
     }
 
     /** Copies the draft to the server shortly after the last edit, so it can be finished on another device. */
@@ -384,10 +410,13 @@ class DraftRepository @Inject constructor(
     suspend fun delete(id: String) {
         val draft = draftDao.get(id)?.draft
         deleteLocal(id)
-        val remoteId = draft?.remoteId ?: return
+        draft?.remoteId?.let { deleteRemoteLater(draft.accountId, it) }
+    }
+
+    private fun deleteRemoteLater(accountId: String, remoteId: String) {
         val request = OneTimeWorkRequestBuilder<DraftRemoteDeleteWorker>()
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .setInputData(workDataOf(DraftRemoteDeleteWorker.KEY_ACCOUNT_ID to draft.accountId, DraftRemoteDeleteWorker.KEY_REMOTE_ID to remoteId))
+            .setInputData(workDataOf(DraftRemoteDeleteWorker.KEY_ACCOUNT_ID to accountId, DraftRemoteDeleteWorker.KEY_REMOTE_ID to remoteId))
             .build()
         workManager.enqueue(request)
     }
@@ -409,6 +438,17 @@ class DraftRepository @Inject constructor(
         if (all.isEmpty()) return SendCheck.NoRecipients
         val bad = all.filterNot { EMAIL.matches(it.address) }.map { it.address }
         return if (bad.isEmpty()) SendCheck.Ok else SendCheck.InvalidAddresses(bad)
+    }
+
+    /**
+     * Messages left at "Sending…" with nothing sending them any more, because the app was stopped part-way. They
+     * may or may not have gone, so they are shown as not sent for you to decide, never sent again unasked.
+     */
+    internal suspend fun recoverInterrupted() {
+        for (id in draftDao.idsWithStatus(DraftEntity.STATUS_SENDING)) {
+            val active = workManager.getWorkInfosForUniqueWorkFlow(workName(id)).first().any { !it.state.isFinished }
+            if (!active) draftDao.interrupted(id, SendWorker.ERROR_INTERRUPTED)
+        }
     }
 
     /** Queues the draft; returns the undo window in seconds. */
@@ -476,8 +516,6 @@ class DraftRepository @Inject constructor(
         return if (signature.isBlank()) "" else "\n\n-- \n$signature"
     }
 
-    private fun EmailAddress.format() = name?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
-
     /** Attachments live in the draft's own folder, so the path names the draft. */
     private fun draftIdOf(path: String): String = File(path).parentFile?.name.orEmpty()
 
@@ -505,18 +543,22 @@ class SendWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val id = inputData.getString(KEY_DRAFT_ID) ?: return Result.failure()
-        if (draftDao.markSending(id) == 0) return Result.success() // undone, or another run took it
+        if (draftDao.markSending(id) == 0) {
+            // Undone; or an earlier run was stopped while sending, and whether the message went is not known.
+            draftDao.interrupted(id, ERROR_INTERRUPTED)
+            return Result.success()
+        }
         val row = draftDao.get(id) ?: return Result.success()
         val account = accountDao.get(row.draft.accountId)?.toModel()
             ?: return fail(id, ERROR_ACCOUNT)
 
-        val message = drafts.outgoing(row, account)
         return try {
+            val message = drafts.outgoing(row, account)
             engines.forAccount(account).send(account, message)
-            row.draft.followUpAtMillis?.let { due -> message.messageId?.let { mid -> followUps.sent(account.id.value, mid, message.subject, due) } }
-            drafts.delete(id)
-            syncScheduler.syncNow()
+            afterSending(row.draft, message)
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: ReauthRequiredException) {
             accountDao.setNeedsReauth(account.id.value, true)
             fail(id, ERROR_SIGN_IN)
@@ -534,6 +576,17 @@ class SendWorker @AssistedInject constructor(
         }
     }
 
+    /** It has gone: nothing that fails from here on may lead to sending it again. */
+    private suspend fun afterSending(draft: DraftEntity, message: OutgoingMessage) = withContext(NonCancellable) {
+        runCatching {
+            val due = draft.followUpAtMillis
+            val messageId = message.messageId
+            if (due != null && messageId != null) followUps.sent(draft.accountId, messageId, message.subject, due)
+        }.onFailure { MailLog.w(TAG, "couldn't set the reminder", it) }
+        drafts.delete(draft.id)
+        syncScheduler.syncNow()
+    }
+
     private suspend fun fail(id: String, error: String): Result {
         draftDao.setStatus(id, DraftEntity.STATUS_FAILED, error)
         return Result.success()
@@ -546,6 +599,13 @@ class SendWorker @AssistedInject constructor(
         const val ERROR_REJECTED = "REJECTED"
         const val ERROR_NETWORK = "NETWORK"
         const val ERROR_ACCOUNT = "ACCOUNT"
+
+        /** The app was stopped while sending; the message may have gone. */
+        const val ERROR_INTERRUPTED = "INTERRUPTED"
+
+        /** A reply to an encrypted conversation that couldn't be encrypted. */
+        const val ERROR_NOT_ENCRYPTED = "NOT_ENCRYPTED"
+
         /** ~8 minutes of retries (15s, 30s, 1m, 2m, 4m) before showing "Couldn't send". */
         private const val MAX_ATTEMPTS = 6
     }

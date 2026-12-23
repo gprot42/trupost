@@ -138,8 +138,6 @@ class FolderRepository @Inject constructor(
     private fun isShared(labelId: String) = labelId == io.github.gprot42.trupost.core.model.SystemLabels.SPAM ||
         labelId == io.github.gprot42.trupost.core.model.SystemLabels.ARCHIVE
 
-    private fun io.github.gprot42.trupost.core.model.EmailAddress.formatted() = name?.takeIf { it.isNotBlank() }?.let { "$it <$address>" } ?: address
-
     private companion object {
         const val TAG = "Folders"
         const val REFRESH_MS = 6 * 60 * 60 * 1000L

@@ -13,6 +13,10 @@ import io.github.gprot42.trupost.core.data.AccountRepository
 import io.github.gprot42.trupost.core.data.SettingsRepository
 import io.github.gprot42.trupost.core.model.EmailAddress
 import io.github.gprot42.trupost.core.data.MailCrypto
+import io.github.gprot42.trupost.core.data.MailRepository
+import io.github.gprot42.trupost.core.data.PgpMail
+import io.github.gprot42.trupost.core.data.SealedDraft
+import io.github.gprot42.trupost.core.data.SmimeMail
 import io.github.gprot42.trupost.core.data.RecipientSuggestions
 import io.github.gprot42.trupost.core.data.RecipientMatcher
 import io.github.gprot42.trupost.core.data.Contact
@@ -25,7 +29,10 @@ import io.github.gprot42.trupost.core.model.Draft
 import io.github.gprot42.trupost.core.model.DraftAttachment
 import io.github.gprot42.trupost.core.model.MessageId
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +57,12 @@ sealed interface ComposeError {
 
     /** Encryption is on, but there is no OpenPGP key for these recipients. */
     data class NoKeys(val addresses: List<String>) : ComposeError
+
+    /** Encryption names every recipient's key in the message itself, so everyone could see who was in Bcc. */
+    data object EncryptedBcc : ComposeError
+
+    /** Answering an encrypted message from an account that has no key: said up front, not found out afterwards. */
+    data object ReplyNotEncrypted : ComposeError
 }
 
 data class ComposeUiState(
@@ -101,6 +114,9 @@ class ComposeViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val recipients: RecipientSuggestions,
     private val crypto: MailCrypto,
+    private val mail: MailRepository,
+    private val pgpMail: PgpMail,
+    private val smimeMail: SmimeMail,
 ) : ViewModel() {
     /** Loaded once per compose screen; the list doesn't change while you type. */
     private var contacts: List<Contact> = emptyList()
@@ -115,6 +131,9 @@ class ComposeViewModel @Inject constructor(
     private var draftId: String? = savedStateHandle[ARG_DRAFT_ID]
     /** The message as first shown (prefilled reply, signature…). Closing without changes discards it. */
     private var initial: ComposeUiState? = null
+
+    /** Files and pictures still being copied in; each gives whether it worked. Sending and closing wait for them. */
+    private val attaching = mutableListOf<Deferred<Boolean>>()
 
     init {
         viewModelScope.launch { load() }
@@ -148,7 +167,11 @@ class ComposeViewModel @Inject constructor(
                 }
             }
             val canEncrypt = crypto.canEncrypt(draft.accountId.value)
-            val opened = openEncrypted(draft.body, canEncrypt)
+            // Brought back after Android closed the app: what is here now is what you wrote, not the starting point.
+            val restored = savedStateHandle.get<Boolean>(KEY_OPENED) == true
+            savedStateHandle[KEY_OPENED] = true
+            val answersEncrypted = !crypto.isSealed(draft.body) && answersEncrypted(mode)
+            val opened = openEncrypted(draft, canEncrypt).let { if (answersEncrypted) it.copy(encrypt = canEncrypt) else it }
             draftId = draft.id
             drafts.opened(draft.id)
             savedStateHandle[ARG_DRAFT_ID] = draft.id // survive process death without creating a second draft
@@ -162,9 +185,10 @@ class ComposeViewModel @Inject constructor(
                 cc = draft.cc,
                 bcc = draft.bcc,
                 subject = draft.subject,
-                body = opened.first,
-                bodyHtml = draft.bodyHtml,
-                encrypt = opened.second,
+                body = opened.text,
+                bodyHtml = opened.html,
+                encrypt = opened.encrypt,
+                error = ComposeError.ReplyNotEncrypted.takeIf { answersEncrypted && !canEncrypt },
                 canEncrypt = canEncrypt,
                 bodyCursor = savedStateHandle.get<String>(ARG_BODY)?.takeIf { it.isNotBlank() && mode != ComposeMode.DRAFT }?.length ?: 0,
                 showCcBcc = draft.cc.isNotBlank() || draft.bcc.isNotBlank(),
@@ -172,7 +196,9 @@ class ComposeViewModel @Inject constructor(
                 followUpAt = draft.followUpAtMillis,
                 followUpsOffered = settings.current().followUpReminders,
             )
-            if (mode != ComposeMode.DRAFT) initial = _state.value
+            if (mode != ComposeMode.DRAFT && !restored) initial = _state.value
+            // Kept encrypted from the start, so it is still a message to encrypt if Android closes the app.
+            if (opened.encrypt && !crypto.isSealed(draft.body)) edits.tryEmit(Unit)
         } catch (e: Exception) {
             MailLog.w(TAG, "could not open draft", e)
             _state.update { it.copy(loading = false, error = ComposeError.LoadFailed) }
@@ -244,7 +270,7 @@ class ComposeViewModel @Inject constructor(
             val old = before.from?.let { drafts.signatureBlock(it, before.fromAlias) }.orEmpty()
             val new = drafts.signatureBlock(id, alias)
             edit {
-                val swapped = swapSignature(body, bodyHtml, old, new) ?: return@edit this
+                val swapped = swapSignature(body, bodyHtml?.takeIf(ComposeHtml::hasFormatting), old, new) ?: return@edit this
                 copy(body = swapped, bodyHtml = null, bodyRevision = bodyRevision + 1)
             }
             // Encryption needs the sending account's own key; another account may not have one.
@@ -265,21 +291,30 @@ class ComposeViewModel @Inject constructor(
 
     fun addAttachments(uris: List<Uri>) {
         val id = draftId ?: return
-        viewModelScope.launch {
-            uris.forEach { uri ->
+        copying {
+            val worked = uris.map { uri ->
                 runCatching { drafts.addAttachment(id, uri) }.onFailure {
                     MailLog.w(TAG, "attach failed", it)
                     _state.update { s -> s.copy(error = ComposeError.AttachFailed) }
-                }
+                }.isSuccess
             }
             refreshAttachments()
+            worked.all { it }
         }
     }
+
+    private fun copying(block: suspend () -> Boolean) {
+        attaching.removeAll { it.isCompleted }
+        attaching += viewModelScope.async { block() }
+    }
+
+    /** Waits for files still being copied in; false if one of them couldn't be. */
+    private suspend fun attached(): Boolean = attaching.toList().filter { it.isActive }.awaitAll().all { it }
 
     /** A picture placed in the text: [onPlaced] gets the marker to put at the cursor. */
     fun insertPicture(uri: Uri, onPlaced: (String) -> Unit) {
         val id = draftId ?: return
-        viewModelScope.launch {
+        copying {
             val marker = runCatching { drafts.addInlinePicture(id, uri) }.onFailure { MailLog.w(TAG, "picture failed", it) }.getOrNull()
             if (marker == null) {
                 _state.update { s -> s.copy(error = ComposeError.AttachFailed) }
@@ -287,6 +322,7 @@ class ComposeViewModel @Inject constructor(
                 onPlaced(marker)
                 refreshAttachments()
             }
+            marker != null
         }
     }
 
@@ -301,17 +337,31 @@ class ComposeViewModel @Inject constructor(
      * The text to edit and whether encryption starts on. A draft kept encrypted is opened with your key. A reply to
      * an encrypted message starts encrypted too, without the unreadable block it would otherwise quote.
      */
-    private suspend fun openEncrypted(body: String, canEncrypt: Boolean): Pair<String, Boolean> {
+    private suspend fun openEncrypted(draft: Draft, canEncrypt: Boolean): Opened {
+        val body = draft.body
         if (crypto.isSealed(body)) {
             val plain = crypto.openDraft(body, withSecurityKey = true)
-            if (plain == null) MailLog.w(TAG, "couldn't open the encrypted draft")
-            return (plain ?: body) to (plain != null)
+            if (plain == null) {
+                MailLog.w(TAG, "couldn't open the encrypted draft")
+                return Opened(body, draft.bodyHtml, encrypt = false)
+            }
+            val content = SealedDraft.split(plain, draft.bodyHtml)
+            return Opened(content.text, content.html, encrypt = true)
         }
         val quoted = body.lines()
         val first = quoted.indexOfFirst { it.trimStart('>', ' ').startsWith(ARMOR_START) && it.startsWith(">") }
         val last = quoted.indexOfLast { it.trimStart('>', ' ').startsWith(ARMOR_END) && it.startsWith(">") }
-        if (first < 0 || last < first) return body to false
-        return (quoted.take(first) + quoted.drop(last + 1)).joinToString("\n") to canEncrypt
+        if (first < 0 || last < first) return Opened(body, draft.bodyHtml, encrypt = false)
+        return Opened((quoted.take(first) + quoted.drop(last + 1)).joinToString("\n"), draft.bodyHtml, canEncrypt)
+    }
+
+    private data class Opened(val text: String, val html: String?, val encrypt: Boolean)
+
+    /** Replying to, or forwarding, a message that came encrypted, in whichever form. */
+    private suspend fun answersEncrypted(mode: ComposeMode): Boolean {
+        if (mode != ComposeMode.REPLY && mode != ComposeMode.REPLY_ALL && mode != ComposeMode.FORWARD) return false
+        val original = savedStateHandle.get<String>(ARG_MESSAGE_ID)?.let { mail.messageDetail(MessageId(it)) } ?: return false
+        return pgpMail.looksEncrypted(original) || smimeMail.mayBeEncrypted(original)
     }
 
     fun onEncrypt(on: Boolean) {
@@ -328,11 +378,16 @@ class ComposeViewModel @Inject constructor(
     private fun sendAt(atMillis: Long?) {
         val s = _state.value
         val id = draftId ?: return
+        if (s.sending) return
         when (val check = drafts.check(s.to, s.cc, s.bcc)) {
             SendCheck.NoRecipients -> _state.update { it.copy(error = ComposeError.NoRecipients) }
             is SendCheck.InvalidAddresses -> _state.update { it.copy(error = ComposeError.InvalidAddresses(check.addresses)) }
             SendCheck.Ok -> viewModelScope.launch {
                 if (s.encrypt) {
+                    if (EmailAddress.parseList(s.bcc).isNotEmpty()) {
+                        _state.update { it.copy(error = ComposeError.EncryptedBcc) }
+                        return@launch
+                    }
                     val everyone = (EmailAddress.parseList(s.to) + EmailAddress.parseList(s.cc) + EmailAddress.parseList(s.bcc)).map { it.address }
                     val from = s.from
                     if (from == null || crypto.methodFor(from.value, everyone) == null) {
@@ -341,6 +396,10 @@ class ComposeViewModel @Inject constructor(
                     }
                 }
                 _state.update { it.copy(sending = true) }
+                if (!attached()) {
+                    _state.update { it.copy(sending = false, error = ComposeError.AttachFailed) }
+                    return@launch
+                }
                 save()
                 // An account whose key is on a security key seals and signs now, while the key is at hand.
                 try {
@@ -363,6 +422,7 @@ class ComposeViewModel @Inject constructor(
         viewModelScope.launch {
             val id = draftId
             if (id != null) {
+                attached()
                 if (isEmpty()) drafts.delete(id) else save()
             }
             _events.send(ComposeEvent.Closed)
@@ -396,10 +456,15 @@ class ComposeViewModel @Inject constructor(
         val html = s.bodyHtml?.takeIf(ComposeHtml::hasFormatting)
         // An encrypted message is kept encrypted (to yourself) while it is a draft. That is also what tells the
         // rest of the app to keep it off the server's Drafts folder and to encrypt it when it is sent.
-        val body = if (s.encrypt) crypto.sealDraft(from.value, s.body) ?: s.body else s.body
+        val sealed = if (s.encrypt) crypto.sealDraft(from.value, s.body, html) else null
         drafts.save(
             id, from,
-            DraftRepository.Fields(s.to, s.cc, s.bcc, s.subject, body, s.fromAlias, bodyHtml = html, followUpAtMillis = s.followUpAt),
+            DraftRepository.Fields(
+                s.to, s.cc, s.bcc, s.subject, sealed ?: s.body, s.fromAlias,
+                // Encrypted, the formatting is inside with the text.
+                bodyHtml = html.takeIf { sealed == null },
+                followUpAtMillis = s.followUpAt,
+            ),
         )
     }
 
@@ -422,6 +487,7 @@ class ComposeViewModel @Inject constructor(
         const val ARG_ACCOUNT_ID = "accountId"
         const val ARG_TO = "to"
         const val ARG_BODY = "body"
+        private const val KEY_OPENED = "opened"
         private const val AUTOSAVE_MS = 600L
         private const val TAG = "Compose"
         private const val ARMOR_START = "-----BEGIN PGP MESSAGE-----"

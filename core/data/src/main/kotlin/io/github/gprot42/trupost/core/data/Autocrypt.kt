@@ -51,7 +51,7 @@ object Autocrypt {
     fun mayAccept(header: Header, fromAddress: String, authResults: String?, haveKeyAlready: Boolean): Boolean {
         if (!header.address.equals(fromAddress.trim(), ignoreCase = true)) return false
         val auth = Safety.parseAuth(authResults) ?: return !haveKeyAlready
-        val passed = auth.dmarc == "pass" || (auth.spf == "pass" && auth.dkim == "pass")
+        val passed = auth.confirms(fromAddress.trim().substringAfterLast('@').lowercase())
         val failed = auth.dmarc == "fail" || auth.dkim == "fail" || auth.spf == "fail"
         return when {
             failed -> false

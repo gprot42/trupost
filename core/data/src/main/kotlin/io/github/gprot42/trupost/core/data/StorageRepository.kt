@@ -33,6 +33,7 @@ class StorageRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val messageDao: MessageDao,
     private val settings: SettingsRepository,
+    private val store: AttachmentStore,
 ) {
     private var lastTidy = 0L
 
@@ -47,6 +48,7 @@ class StorageRepository @Inject constructor(
     suspend fun removeDownloads(days: Int = 0): Int = withContext(Dispatchers.IO) {
         val before = if (days <= 0) Long.MAX_VALUE else System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong())
         val files = messageDao.downloadedFilesBefore(before)
+        if (days <= 0) store.clearOpened()
         files.forEach { f ->
             val file = File(f.path)
             // Only ever inside the app's own attachment folder, whatever the database says.
@@ -62,6 +64,7 @@ class StorageRepository @Inject constructor(
 
     /** Applies "keep downloaded attachments for…". Called after syncs; does the work a few times a day at most. */
     suspend fun tidy() {
+        store.clearOpened(before = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(OPENED_KEPT_HOURS))
         val days = settings.current().attachmentKeepDays
         val now = System.currentTimeMillis()
         if (days <= 0 || now - lastTidy < TIDY_EVERY_MS) return
@@ -76,6 +79,9 @@ class StorageRepository @Inject constructor(
     private companion object {
         const val TAG = "Storage"
         const val SQL_CHUNK = 200
+
+        /** Long enough to finish with a file opened from an encrypted message. */
+        const val OPENED_KEPT_HOURS = 1L
         val TIDY_EVERY_MS = TimeUnit.HOURS.toMillis(6)
     }
 }

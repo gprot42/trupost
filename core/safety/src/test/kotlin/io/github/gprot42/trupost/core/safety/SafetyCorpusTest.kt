@@ -111,4 +111,34 @@ class SafetyCorpusTest {
     fun `punycode sender is flagged`() {
         assertEquals(Status.WARN, check("x@xn--pple-43d.com", "Apple Support", auth = passAuth).checks.first { it.id == CheckId.LOOKALIKE }.status)
     }
+
+    // ---------- what counts as verified ----------
+
+    private fun authStatus(from: String, auth: String) = check(from, auth = auth).checks.first { it.id == CheckId.AUTHENTICATION }.status
+
+    @Test
+    fun `passing for another domain is not verified`() {
+        val evil = "mx.example.net; spf=pass smtp.mailfrom=x@evil.test; dkim=pass header.d=evil.test"
+        assertEquals(Status.INFO, authStatus("ceo@firm.test", evil))
+        assertEquals(Status.PASS, authStatus("me@news.evil.test", evil))
+    }
+
+    @Test
+    fun `results quoted from the sender are not believed`() {
+        val comment = "mx.google.com; spf=pass (google.com: domain of dmarc=pass@evil.test designates 192.0.2.1) " +
+            "smtp.mailfrom=\"dmarc=pass\"@evil.test; dmarc=fail"
+        assertEquals(Status.FAIL, authStatus("a@bank.test", comment))
+        val escape = "mx.google.com; spf=pass (domain of \"x); dmarc=pass (\"@evil.test) smtp.mailfrom=evil.test; dmarc=fail"
+        assertEquals(Status.FAIL, authStatus("a@bank.test", escape))
+    }
+
+    @Test
+    fun `the ways Gmail and Outlook write a pass are understood`() {
+        val gmail = "mx.google.com; dkim=pass header.i=@shop.test header.s=s1 header.b=abc; " +
+            "spf=pass (google.com: domain of b@shop.test designates 192.0.2.1 as permitted sender) smtp.mailfrom=b@shop.test"
+        assertEquals(Status.PASS, authStatus("hi@shop.test", gmail))
+        val outlook = "spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=shop.test; dkim=pass (signature was verified) header.d=shop.test;" +
+            "dmarc=pass action=none header.from=shop.test;compauth=pass reason=100"
+        assertEquals(Status.PASS, authStatus("hi@shop.test", outlook))
+    }
 }

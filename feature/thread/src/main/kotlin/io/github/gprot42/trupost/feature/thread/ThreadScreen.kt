@@ -1179,7 +1179,7 @@ private fun PgpNotice(messageId: String) {
             OpenedMail.Outcome.READ -> {
                 val opening =
                     stringResource(if (mail.encrypted) R.string.secure_encrypted else R.string.secure_signed_only)
-                val tone = if (mail.signer.state == Signer.State.BAD) NoticeTone.Warning else NoticeTone.Info
+                val tone = if (mail.signer.state in SuspectSignatures) NoticeTone.Warning else NoticeTone.Info
                 "$opening ${signedText(mail.signer)}$saved" to tone
             }
             OpenedMail.Outcome.SIGNED_UNCHECKED -> stringResource(R.string.secure_signed_unchecked) + saved to NoticeTone.Info
@@ -1207,11 +1207,14 @@ private fun PgpNotice(messageId: String) {
     }
 }
 
+private val SuspectSignatures = setOf(Signer.State.BAD, Signer.State.OTHER_KEY)
+
 @Composable
 private fun signedText(signer: Signer): String = when (signer.state) {
     Signer.State.GOOD -> stringResource(R.string.secure_signed_by, signer.name.orEmpty())
     Signer.State.UNKNOWN -> stringResource(R.string.secure_signed_unknown)
     Signer.State.UNVOUCHED -> stringResource(R.string.secure_signed_unvouched, signer.name.orEmpty())
+    Signer.State.OTHER_KEY -> stringResource(R.string.secure_signed_other_key, signer.name.orEmpty())
     Signer.State.BAD -> stringResource(R.string.secure_signed_bad)
     Signer.State.NONE -> stringResource(R.string.secure_unsigned)
 }

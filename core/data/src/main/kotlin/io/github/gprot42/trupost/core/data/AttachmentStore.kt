@@ -82,10 +82,20 @@ class AttachmentStore @Inject constructor(
      */
     suspend fun convertAll(encrypt: Boolean): Int = withContext(Dispatchers.IO) {
         val converted = messageDao.downloadedFilesBefore(Long.MAX_VALUE).count { convert(it.id, File(it.path), encrypt) }
-        root.listFiles { f -> f.name.startsWith(OPENED_PREFIX) }.orEmpty().forEach { it.deleteRecursively() }
+        clearOpened()
         // Plain copies left behind (of mail since deleted, or that failed to convert) shouldn't outlive the switch.
         if (encrypt) root.walkTopDown().filter { it.isFile && !cipher.isEncrypted(it) }.forEach { it.delete() }
         converted
+    }
+
+    /**
+     * Deletes files taken out of encrypted mail to be opened, so they don't stay readable on the phone. They are
+     * made again when next opened. Ones made after [before] are kept: an app may still be showing them.
+     */
+    suspend fun clearOpened(before: Long = Long.MAX_VALUE) = withContext(Dispatchers.IO) {
+        root.listFiles { f -> f.name.startsWith(OPENED_PREFIX) }.orEmpty()
+            .filter { dir -> (dir.walkTopDown().maxOfOrNull { it.lastModified() } ?: 0) < before }
+            .forEach { it.deleteRecursively() }
     }
 
     /** One file into the other form; true if it was converted. A file that can't be is dropped, to download again. */

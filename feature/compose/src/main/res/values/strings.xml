@@ -61,4 +61,6 @@
     <string name="compose_follow_up_three_days">In 3 days</string>
     <string name="compose_follow_up_friday">Friday</string>
     <string name="compose_follow_up_next_week">Next week</string>
+    <string name="compose_error_encrypted_bcc">An encrypted message can reveal who is in Bcc. Move them to To or Cc, send them a separate message, or turn encryption off.</string>
+    <string name="compose_error_reply_not_encrypted">The message you\'re answering was encrypted. This account has no key, so your reply will not be encrypted.</string>
 </resources>

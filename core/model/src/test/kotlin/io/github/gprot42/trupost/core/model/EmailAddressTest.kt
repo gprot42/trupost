@@ -47,4 +47,13 @@ class EmailAddressTest {
         assertEquals("a@x.com", EmailAddress("a@x.com", "a@x.com").displayName) // same address is fine
         assertEquals("Alice", EmailAddress("a@x.com", "Alice").displayName)
     }
+
+    @Test
+    fun `names are written so they read back unchanged`() {
+        val people = listOf(
+            EmailAddress("j@x.com", "Doe, Jane"), EmailAddress("b@x.com", "Bo \"B\" \\ Li"), EmailAddress("a@x.com", "Alice"), EmailAddress("n@x.com", null),
+        )
+        assertEquals(people, EmailAddress.parseList(people.joinToString(", ") { it.formatted() }))
+        assertEquals("Alice <a@x.com>", EmailAddress("a@x.com", "Alice").formatted())
+    }
 }

@@ -315,6 +315,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     ACTION_REPLY -> reply(intent, threadId)
                 }
                 NotificationManagerCompat.from(context).cancel(notificationId)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // e.g. the message is gone by now: no reason to crash
+                MailLog.w("Notifier", "a notification button failed", e)
             } finally {
                 pending.finish()
             }
@@ -325,9 +327,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
     private suspend fun reply(intent: Intent, threadId: String) {
         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY_TEXT)?.toString()?.takeIf { it.isNotBlank() } ?: return
         val messageId = MessageId(intent.getStringExtra(EXTRA_MESSAGE_ID) ?: return)
+        // An encrypted conversation is answered encrypted, never in the clear. Some providers only say what a
+        // message holds once its text is fetched; if that can't be done, whether it's encrypted isn't known.
+        runCatching { mail.ensureBodies(ThreadId(threadId)) }.onFailure { MailLog.w("Notifier", "couldn't fetch the message to answer", it) }
         val original = mail.messageDetail(messageId)
-        // An encrypted conversation is answered encrypted, never in the clear.
-        val encrypted = original != null && (pgpMail.looksEncrypted(original) || smimeMail.mayBeEncrypted(original))
+        val encrypted = original?.takeIf { it.body != null }?.let { pgpMail.looksEncrypted(it) || smimeMail.mayBeEncrypted(it) }
         drafts.replyFromNotification(messageId, text, encrypt = encrypted)
         actions.setRead(listOf(ThreadId(threadId)), read = true)
     }

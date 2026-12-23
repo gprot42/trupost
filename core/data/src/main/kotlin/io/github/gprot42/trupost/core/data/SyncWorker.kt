@@ -35,6 +35,7 @@ class SyncWorker @AssistedInject constructor(
     private val syncer: Syncer,
     private val scheduler: SyncScheduler,
     private val draftSync: DraftSync,
+    private val drafts: DraftRepository,
     private val storage: StorageRepository,
     private val companions: Set<@JvmSuppressWildcards SyncCompanion>,
 ) : CoroutineWorker(context, params) {
@@ -42,6 +43,7 @@ class SyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val asked = SyncTiming.requestedAt.getAndSet(0)
         SyncTiming.note(if (asked > 0) "start, ${System.currentTimeMillis() - asked}ms after it was asked for" else "start (scheduled)")
+        drafts.recoverInterrupted()
         if (scheduler.offline()) {
             // Nothing can be reached, so don't wait on every account to time out. The next open, pull or scheduled check tries again.
             SyncTiming.note("skipped: no network")

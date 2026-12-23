@@ -537,6 +537,8 @@ private fun errorText(error: ComposeError): String = when (error) {
     ComposeError.NoRecipients -> stringResource(R.string.compose_error_no_recipients)
     is ComposeError.InvalidAddresses -> stringResource(R.string.compose_error_invalid, error.addresses.joinToString(", "))
     ComposeError.AttachFailed -> stringResource(R.string.compose_error_attach)
+    ComposeError.EncryptedBcc -> stringResource(R.string.compose_error_encrypted_bcc)
+    ComposeError.ReplyNotEncrypted -> stringResource(R.string.compose_error_reply_not_encrypted)
     ComposeError.LoadFailed -> stringResource(R.string.compose_error_load)
     is ComposeError.NoKeys -> stringResource(R.string.compose_error_no_keys, error.addresses.joinToString(", "))
 }

@@ -91,9 +91,10 @@ class DraftSync @Inject constructor(
         val engine = engines.forAccount(account) as? ServerDrafts ?: return@withLock
         if (drafts.isEncrypted(d)) {
             // An encrypted message is never put on the server before it is sealed for its recipients. If an
-            // earlier, unencrypted version was uploaded, take that copy down.
+            // earlier, unencrypted version was uploaded, take that copy down. If that fails, this throws and is
+            // tried again: the copy is forgotten only once it is gone.
             d.remoteId?.let { old ->
-                runCatching { engine.deleteDraft(account, old) }
+                engine.deleteDraft(account, old)
                 draftDao.setRemote(draftId, null, null, d.updatedAtMillis)
             }
             return@withLock
@@ -130,6 +131,9 @@ class DraftSync @Inject constructor(
             "drafts ${account.provider} server=${remote.size} here=${local.size} new=${plan.bringIn.size} " +
                 "changed=${plan.refresh.size} gone=${plan.remove.size}",
         )
+        // An unencrypted copy that couldn't be taken down when encryption was turned on: try again.
+        local.filter { it.remoteId != null && it.status == DraftEntity.STATUS_DRAFT && drafts.isEncrypted(it) }
+            .forEach { drafts.scheduleUpload(it.id) }
         plan.remove.forEach { drafts.deleteLocal(it) }
         plan.uploadAgain.forEach {
             draftDao.setRemote(it, null, null, 0)
@@ -156,7 +160,7 @@ class DraftSync @Inject constructor(
             bodyHtml = parsed.html?.let(ComposeHtml::fromForeign),
             inReplyToHeader = parsed.inReplyTo,
             referencesHeader = parsed.references,
-            fromAlias = alias?.let { a -> a.name?.takeIf { it.isNotBlank() }?.let { "$it <${a.address}>" } ?: a.address },
+            fromAlias = alias?.let { a -> a.formatted() },
             updatedAtMillis = now,
             uploadedAtMillis = now,
             remoteId = remote.remoteId,

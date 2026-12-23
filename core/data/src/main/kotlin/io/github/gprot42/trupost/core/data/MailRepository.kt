@@ -30,6 +30,7 @@ class AccountRepository @Inject constructor(
     private val engines: EngineRegistry,
     private val settings: SettingsRepository,
     private val notifier: Notifier,
+    private val store: AttachmentStore,
     private val listeners: Set<@JvmSuppressWildcards MailboxListener>,
 ) {
     val accounts: Flow<List<Account>> = accountDao.observeAll().map { rows -> rows.map { it.toModel() } }
@@ -41,7 +42,7 @@ class AccountRepository @Inject constructor(
 
     /** Addresses you send from besides the account's own (IMAP, where the server can't tell us). One per line. */
     suspend fun setAliases(id: AccountId, aliases: List<EmailAddress>) =
-        accountDao.setAliases(id.value, aliases.joinToString("\n") { a -> a.name?.takeIf { it.isNotBlank() }?.let { "$it <${a.address}>" } ?: a.address })
+        accountDao.setAliases(id.value, aliases.joinToString("\n") { a -> a.formatted() })
 
     /** The name people see next to your address. Blank goes back to just the address. */
     suspend fun setSenderName(id: AccountId, name: String) = accountDao.setDisplayName(id.value, name.trim().ifBlank { null })
@@ -56,6 +57,7 @@ class AccountRepository @Inject constructor(
         val files = removalDao.localFiles(id.value)
         removalDao.deleteWithData(id.value)
         files.forEach { path -> runCatching { File(path).run { delete(); parentFile?.delete() } } } // parent only if now empty
+        store.clearOpened()
         settings.forgetAccount(id)
         runCatching { notifier.forgetAccount(account) }.onFailure { MailLog.w(TAG, "clearing notifications failed", it) }
         listeners.forEach { l -> runCatching { l.onMailboxChanged() } }

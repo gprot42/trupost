@@ -308,7 +308,9 @@ internal object Flights {
 
 /** Bills and receipts from text: needs the right wording and an amount of money. */
 internal object Money {
-    private val amountRe = Regex("""(?:([$€£])\s?(\d{1,3}(?:[,.]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2}))|(\d+(?:[.,]\d{2}))\s?(EUR|USD|GBP))""")
+    /** "1,234", "1,234.56" or "64.20", and never only the start of a longer number. */
+    private const val NUMBER = """(\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+[.,]\d{2}(?!\d))"""
+    private val amountRe = Regex("""(?:([$€£])\s?$NUMBER|$NUMBER\s?(EUR|USD|GBP))""")
     private val billWords = Regex("""(?i)\b(amount due|payment due|bill is ready|statement is ready|balance due|total due)\b""")
     private val invoiceWord = Regex("""(?i)\binvoice\b""")
     private val receiptWords = Regex("""(?i)\b(receipt|order confirmation|thank you for your order|order total|payment received|you paid)\b""")

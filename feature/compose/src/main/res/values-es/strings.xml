@@ -61,4 +61,6 @@
     <string name="compose_follow_up_three_days">Dentro de 3 días</string>
     <string name="compose_follow_up_friday">El viernes</string>
     <string name="compose_follow_up_next_week">La semana que viene</string>
+    <string name="compose_error_encrypted_bcc">Un mensaje cifrado puede revelar quién está en Cco. Pásalos a Para o Cc, envíales otro mensaje o desactiva el cifrado.</string>
+    <string name="compose_error_reply_not_encrypted">El mensaje al que respondes estaba cifrado. Esta cuenta no tiene clave, así que tu respuesta no irá cifrada.</string>
 </resources>

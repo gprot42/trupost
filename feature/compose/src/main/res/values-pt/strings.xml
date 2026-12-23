@@ -61,4 +61,6 @@
     <string name="compose_follow_up_three_days">Daqui a 3 dias</string>
     <string name="compose_follow_up_friday">Sexta-feira</string>
     <string name="compose_follow_up_next_week">Na próxima semana</string>
+    <string name="compose_error_encrypted_bcc">Uma mensagem criptografada pode revelar quem está em Cco. Passe para Para ou Cc, envie outra mensagem ou desative a criptografia.</string>
+    <string name="compose_error_reply_not_encrypted">A mensagem que você está respondendo estava criptografada. Esta conta não tem chave, então sua resposta não será criptografada.</string>
 </resources>

@@ -89,4 +89,12 @@ class HtmlSanitizerTest {
         assertFalse(light.contains("invert("))
         assertTrue(HtmlSanitizer.plainTextToHtml("hi", dark = true).contains("invert(1)"))
     }
+
+    @Test
+    fun `odd picture references neither crash nor lose the picture`() {
+        val images = mapOf("a+b@x" to "data:image/png;base64,AA", "c d@x" to "data:image/png;base64,BB")
+        assertEquals("<img src=\"cid:%zz\">", HtmlSanitizer.withInlineImages("<img src=\"cid:%zz\">", images))
+        assertTrue("AA" in HtmlSanitizer.withInlineImages("<img src=\"cid:a+b@x\">", images))
+        assertTrue("BB" in HtmlSanitizer.withInlineImages("<img src=\"cid:c%20d@x\">", images))
+    }
 }

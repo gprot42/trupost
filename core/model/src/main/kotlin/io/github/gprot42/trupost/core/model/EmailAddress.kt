@@ -12,7 +12,19 @@ data class EmailAddress(val address: String, val name: String? = null) {
             return if (shownAddress != null && !shownAddress.equals(address, ignoreCase = true)) address else n
         }
 
+    /**
+     * As written in an address line, in a form [parseList] reads back unchanged: a name with a comma in it
+     * ("Doe, Jane") is quoted, or it would read as two people.
+     */
+    fun formatted(): String {
+        val n = name?.replace(LineBreaks, " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return address
+        val safe = if (n.any { it in NeedsQuoting }) "\"" + n.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" else n
+        return "$safe <$address>"
+    }
+
     companion object {
+        private const val NeedsQuoting = ",;<>\"\\"
+        private val LineBreaks = Regex("[\\r\\n]+")
         private val angle = Regex("""^(.*?)<\s*([^<>\s]+)\s*>\s*$""")
 
         /**

@@ -369,6 +369,10 @@ interface MessageDao {
     )
     suspend fun bodyByHeader(accountId: String, header: String): MessageBodyEntity?
 
+    /** The conversation of the message with this Message-ID header, as this account has it. */
+    @Query("SELECT threadId FROM messages WHERE accountId = :accountId AND messageIdHeader = :header LIMIT 1")
+    suspend fun threadIdByHeader(accountId: String, header: String): String?
+
     @Upsert
     suspend fun upsertMessages(messages: List<MessageEntity>)
 
@@ -915,6 +919,13 @@ interface DraftDao {
 
     @Query("UPDATE drafts SET status = 'DRAFT', sendAtMillis = NULL WHERE id = :id AND status = 'QUEUED'")
     suspend fun cancelQueued(id: String): Int
+
+    @Query("SELECT id FROM drafts WHERE status = :status")
+    suspend fun idsWithStatus(status: String): List<String>
+
+    /** A send that was stopped part-way becomes a failed one; other states are left alone. */
+    @Query("UPDATE drafts SET status = 'FAILED', error = :error WHERE id = :id AND status = 'SENDING'")
+    suspend fun interrupted(id: String, error: String)
 
     @Query("UPDATE drafts SET status = :status, error = :error WHERE id = :id")
     suspend fun setStatus(id: String, status: String, error: String?)

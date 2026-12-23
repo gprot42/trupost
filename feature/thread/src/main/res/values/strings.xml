@@ -222,4 +222,5 @@
     <string name="original_saved">Saved</string>
     <string name="original_save_failed">Couldn\'t save the file</string>
     <string name="original_copied">Copied</string>
+    <string name="secure_signed_other_key">It is signed, but the key isn\'t known to belong to this sender. Key: %1$s</string>
 </resources>

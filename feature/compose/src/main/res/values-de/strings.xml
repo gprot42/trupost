@@ -61,4 +61,6 @@
     <string name="compose_follow_up_three_days">In 3 Tagen</string>
     <string name="compose_follow_up_friday">Freitag</string>
     <string name="compose_follow_up_next_week">Nächste Woche</string>
+    <string name="compose_error_encrypted_bcc">Eine verschlüsselte Nachricht kann verraten, wer in Bcc steht. Verschiebe sie nach An oder Cc, schreib ihnen separat oder schalte die Verschlüsselung aus.</string>
+    <string name="compose_error_reply_not_encrypted">Die Nachricht, auf die du antwortest, war verschlüsselt. Dieses Konto hat keinen Schlüssel, daher wird deine Antwort nicht verschlüsselt.</string>
 </resources>

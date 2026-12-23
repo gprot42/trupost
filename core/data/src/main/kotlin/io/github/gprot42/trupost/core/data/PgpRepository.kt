@@ -206,7 +206,13 @@ class PgpRepository @Inject constructor(
      * A key file on the phone. [automatic] keys arrived in a mail header (Autocrypt) and are believed only until
      * you save a key for that person yourself; yours always wins.
      */
-    private class Stored(val key: PgpPublicKey, val automatic: Boolean, val seenAtMillis: Long)
+    private class Stored(val key: PgpPublicKey, val automatic: Boolean, val seenAtMillis: Long, addresses: Set<String>) {
+        /**
+         * Whose key this is. A key can list any address it likes, so one that arrived by itself only counts for the
+         * address whose mail brought it; one you saved counts for every address on it.
+         */
+        val belongsTo: Set<String> = if (automatic) addresses else key.info.emails.toSet()
+    }
 
     private var stored: List<Stored>? = null
 
@@ -218,6 +224,7 @@ class PgpRepository @Inject constructor(
             found.forEach {
                 File(dir, "${it.info.fingerprint}$MANUAL").writeText(it.armored)
                 File(dir, "${it.info.fingerprint}$AUTOMATIC").delete()
+                addressFile(it.info.fingerprint).delete()
             }
             reload()
         }
@@ -240,10 +247,22 @@ class PgpRepository @Inject constructor(
         if (usable.isNotEmpty()) {
             dir.mkdirs()
             // Rewritten even when unchanged: the file's time records when this key was last seen in use.
-            usable.forEach { File(dir, "${it.info.fingerprint}$AUTOMATIC").writeText(it.armored) }
+            usable.forEach {
+                addressFile(it.info.fingerprint).writeText((learnedFor(it) + a).joinToString("\n"))
+                File(dir, "${it.info.fingerprint}$AUTOMATIC").writeText(it.armored)
+            }
             reload()
         }
         usable.size
+    }
+
+    private fun addressFile(fingerprint: String) = File(dir, "$fingerprint$ADDRESSES")
+
+    /** The addresses an automatic key arrived from. Older versions didn't note it: then only a key with one address is sure. */
+    private fun learnedFor(key: PgpPublicKey): Set<String> {
+        val noted = addressFile(key.info.fingerprint)
+        if (noted.exists()) return noted.readLines().filter { it.isNotBlank() }.toSet()
+        return if (File(dir, "${key.info.fingerprint}$AUTOMATIC").exists()) setOfNotNull(key.info.emails.distinct().singleOrNull()) else emptySet()
     }
 
     private fun isPostQuantum(file: File): Boolean =
@@ -281,6 +300,7 @@ class PgpRepository @Inject constructor(
         val name = fingerprint.filter { it.isLetterOrDigit() }
         File(dir, "$name$MANUAL").delete()
         File(dir, "$name$AUTOMATIC").delete()
+        addressFile(name).delete()
         reload()
         Unit
     }
@@ -295,7 +315,8 @@ class PgpRepository @Inject constructor(
         val files = dir.listFiles { f -> f.name.endsWith(MANUAL) }.orEmpty()
         val read = files.flatMap { f ->
             val automatic = f.name.endsWith(AUTOMATIC)
-            runCatching { Pgp.readPublicKeys(f.readBytes()) }.getOrDefault(emptyList()).map { Stored(it, automatic, f.lastModified()) }
+            runCatching { Pgp.readPublicKeys(f.readBytes()) }.getOrDefault(emptyList())
+                .map { Stored(it, automatic, f.lastModified(), if (automatic) learnedFor(it) else emptySet()) }
         }
         stored = read
         _keys.value = read.sortedBy { it.automatic }.map { it.key }.distinctBy { it.info.fingerprint }
@@ -309,10 +330,17 @@ class PgpRepository @Inject constructor(
      */
     suspend fun keysFor(address: String): List<PgpPublicKey> {
         val a = address.trim().lowercase()
-        val theirs = all().filter { it.key.info.canEncrypt && a in it.key.info.emails }
+        val theirs = all().filter { it.key.info.canEncrypt && a in it.belongsTo }
         val saved = theirs.filterNot { it.automatic }
         if (saved.isNotEmpty()) return saved.map { it.key }
         return listOfNotNull(theirs.maxByOrNull { it.seenAtMillis }?.key)
+    }
+
+    /** The name on the key with [fingerprint] if it is known to be [address]'s key; null if it is someone else's. */
+    suspend fun signerName(fingerprint: String, address: String): String? {
+        val a = address.trim().lowercase()
+        val key = all().firstOrNull { it.key.info.fingerprint == fingerprint && a in it.belongsTo }?.key ?: return null
+        return key.info.userIds.firstOrNull { a in it.lowercase() } ?: a
     }
 
     /** Of [addresses], those we can't encrypt to. */
@@ -380,5 +408,8 @@ class PgpRepository @Inject constructor(
         /** File name endings. An automatic key's name also ends in the manual ending, so one listing finds both. */
         const val MANUAL = ".asc"
         const val AUTOMATIC = ".auto.asc"
+
+        /** Beside an automatic key: the addresses whose mail brought it, one per line. */
+        const val ADDRESSES = ".auto.from"
     }
 }

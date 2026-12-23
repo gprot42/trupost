@@ -222,4 +222,5 @@
     <string name="original_saved">Gespeichert</string>
     <string name="original_save_failed">Die Datei konnte nicht gespeichert werden</string>
     <string name="original_copied">Kopiert</string>
+    <string name="secure_signed_other_key">Sie ist signiert, aber es ist nicht bekannt, dass der Schlüssel diesem Absender gehört. Schlüssel: %1$s</string>
 </resources>

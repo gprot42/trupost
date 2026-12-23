@@ -226,4 +226,5 @@
     <string name="original_saved">Guardado</string>
     <string name="original_save_failed">No se pudo guardar el archivo</string>
     <string name="original_copied">Copiado</string>
+    <string name="secure_signed_other_key">Está firmado, pero no consta que la clave sea de este remitente. Clave: %1$s</string>
 </resources>

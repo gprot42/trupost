@@ -70,7 +70,7 @@ object Safety {
     fun analyze(input: SafetyInput): SafetyReport {
         val fromDomain = input.fromAddress.substringAfter('@', "").lowercase()
         val checks = listOf(
-            authentication(input.authResults),
+            authentication(input.authResults, fromDomain),
             impersonation(input.fromName, fromDomain),
             lookalike(fromDomain),
             links(input.html),
@@ -98,17 +98,59 @@ object Safety {
 
     // ---- Authentication (SPF / DKIM / DMARC) as reported by the receiving server ----
 
-    data class Auth(val spf: String?, val dkim: String?, val dmarc: String?)
+    /** [passedFor]: the domains SPF or DKIM passed for, which need not be the one in From. */
+    data class Auth(val spf: String?, val dkim: String?, val dmarc: String?, val passedFor: Set<String> = emptySet()) {
+        /**
+         * Your provider confirmed the mail came from [fromDomain]: DMARC passed, or (for a domain without DMARC) SPF or
+         * DKIM passed for that same domain. A pass for some other domain says nothing about who is in From.
+         */
+        fun confirms(fromDomain: String): Boolean = dmarc == "pass" ||
+            (dmarc != "fail" && passedFor.any { Domains.registrable(it) == Domains.registrable(fromDomain) })
+    }
 
     fun parseAuth(header: String?): Auth? {
         if (header.isNullOrBlank()) return null
         // Only the first header counts: it's the one your provider added; later ones could come from the sender.
-        val first = header.split("\n").first()
-        fun result(method: String) = Regex("""(?i)\b$method\s*=\s*([a-z]+)""").find(first)?.groupValues?.get(1)?.lowercase()
-        return Auth(result("spf"), result("dkim"), result("dmarc"))
+        val clauses = withoutComments(header.split("\n").first()).split(';').mapNotNull { clause ->
+            authMethod.find(clause)?.let { AuthClause(it.groupValues[1].lowercase(), it.groupValues[2].lowercase(), clause) }
+        }
+        fun result(method: String) = clauses.firstOrNull { it.method == method }?.result
+        val passedFor = clauses.filter { it.result == "pass" && it.method != "dmarc" }.mapNotNull { c ->
+            authDomain.find(c.text)?.groupValues?.get(1)?.substringAfterLast('@')?.lowercase()?.takeIf { it.isNotEmpty() }
+        }
+        return Auth(result("spf"), result("dkim"), result("dmarc"), passedFor.toSet())
     }
 
-    private fun authentication(header: String?): Check {
+    private class AuthClause(val method: String, val result: String, val text: String)
+
+    /** A result starts its clause; the same words anywhere else are only quoting something, perhaps the sender. */
+    private val authMethod = Regex("""(?i)^\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)""")
+    private val authDomain = Regex("""(?i)\s(?:header\.d|header\.i|smtp\.mailfrom|smtp\.mail)\s*=\s*([^\s;]+)""")
+
+    /**
+     * [header] without comments and quoted strings: both can repeat text the sender chose, such as an envelope address
+     * made to look like a result. Anything left open swallows the rest, so a trick ends in "unknown", not "passed".
+     */
+    private fun withoutComments(header: String): String {
+        val out = StringBuilder()
+        var depth = 0
+        var quoted = false
+        var escaped = false
+        for (c in header) {
+            when {
+                escaped -> escaped = false
+                c == '\\' && (quoted || depth > 0) -> escaped = true
+                c == '"' -> quoted = !quoted
+                quoted -> Unit
+                c == '(' -> depth++
+                c == ')' -> if (depth > 0) depth--
+                depth == 0 -> out.append(c)
+            }
+        }
+        return out.toString()
+    }
+
+    private fun authentication(header: String?, fromDomain: String): Check {
         val a = parseAuth(header)
             ?: return Check(CheckId.AUTHENTICATION, Status.INFO, "Your mail provider didn't report whether the sender is authentic.", SafetyNote.AUTH_UNKNOWN)
         return when {
@@ -120,7 +162,7 @@ object Safety {
                 CheckId.AUTHENTICATION, Status.FAIL, "Neither of the sender's signatures checks out (SPF and DKIM failed).",
                 SafetyNote.AUTH_SIGNATURES_FAILED,
             )
-            a.dmarc == "pass" || (a.spf == "pass" && a.dkim == "pass") -> Check(
+            a.confirms(fromDomain) -> Check(
                 CheckId.AUTHENTICATION, Status.PASS, "Verified: your provider confirmed it really came from the sender's domain.",
                 SafetyNote.AUTH_VERIFIED,
             )

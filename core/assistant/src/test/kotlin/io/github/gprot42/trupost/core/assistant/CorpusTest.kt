@@ -145,4 +145,10 @@ class CorpusTest {
         )
         negatives.forEach { assertTrue("unexpected finding in '${it.subject}': ${analyze(it)}", analyze(it).isEmpty()) }
     }
+
+    @Test
+    fun `whole amounts with thousands are read in full`() {
+        val f = analyze(mail("Your bill is ready", "City Power", plain = "Amount due \$1,234 · Due 2 January")).single()
+        assertEquals("\$1,234", f.amount)
+    }
 }

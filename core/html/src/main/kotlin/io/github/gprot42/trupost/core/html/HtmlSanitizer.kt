@@ -77,7 +77,9 @@ object HtmlSanitizer {
     fun withInlineImages(document: String, images: Map<String, String>): String {
         if (images.isEmpty() || "cid:" !in document) return document
         return CID_SRC.replace(document) { m ->
-            val id = java.net.URLDecoder.decode(m.groupValues[2], "UTF-8")
+            // A plus sign is an ordinary character in a Content-ID, and a badly written one must not stop the message opening.
+            val written = m.groupValues[2]
+            val id = runCatching { java.net.URLDecoder.decode(written.replace("+", "%2B"), "UTF-8") }.getOrDefault(written)
             images[id]?.let { "src=${m.groupValues[1]}$it${m.groupValues[1]}" } ?: m.value
         }
     }

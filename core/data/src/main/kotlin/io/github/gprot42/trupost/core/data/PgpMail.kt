@@ -35,6 +35,9 @@ class Signer(val state: State, val name: String? = null) {
         /** The signature is right, but the certificate isn't vouched for by an authority the phone trusts, or names another address. */
         UNVOUCHED,
 
+        /** The signature is right, but the key isn't known to be the sender's. */
+        OTHER_KEY,
+
         /** The signature does not match: altered, or not from who it says. */
         BAD,
     }
@@ -108,12 +111,13 @@ class PgpMail @Inject constructor(
                 OpenedMail(
                     OpenedMail.Outcome.READ,
                     MessageBody(content.html, content.text),
-                    signer(opened.signature),
+                    signer(opened.signature, message.summary.from.address),
                     content.attachments.map { OpenedFile(it.filename, it.mimeType, it.bytes) },
                 )
             } else {
                 val opened = decrypt(checkNotNull(inlineBlock(message)).toByteArray())
-                OpenedMail(OpenedMail.Outcome.READ, MessageBody(null, opened.plain.toString(Charsets.UTF_8)), signer(opened.signature))
+                val signer = signer(opened.signature, message.summary.from.address)
+                OpenedMail(OpenedMail.Outcome.READ, MessageBody(null, opened.plain.toString(Charsets.UTF_8)), signer)
             }
         } catch (e: NeedsSecurityKeyException) {
             OpenedMail(OpenedMail.Outcome.NEEDS_SECURITY_KEY)
@@ -131,8 +135,10 @@ class PgpMail @Inject constructor(
         }
     }
 
-    private fun signer(signature: PgpSignature): Signer = when (signature) {
-        is PgpSignature.Good -> Signer(Signer.State.GOOD, signature.userId ?: Pgp.formatFingerprint(signature.fingerprint))
+    /** A right signature only says who wrote it if the key is known to be the sender's: keys can carry any name. */
+    private suspend fun signer(signature: PgpSignature, from: String): Signer = when (signature) {
+        is PgpSignature.Good -> pgp.signerName(signature.fingerprint, from)?.let { Signer(Signer.State.GOOD, it) }
+            ?: Signer(Signer.State.OTHER_KEY, Pgp.formatFingerprint(signature.fingerprint))
         is PgpSignature.UnknownKey -> Signer(Signer.State.UNKNOWN)
         PgpSignature.Bad -> Signer(Signer.State.BAD)
         PgpSignature.None -> Signer(Signer.State.NONE)
